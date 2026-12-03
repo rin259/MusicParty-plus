@@ -80,10 +80,11 @@
             <span>LYRICS</span><span>SYNC</span>
           </div>
           <LyricStage
-              compact
               :lines="parsedLyrics"
               :active-index="currentLineIndex"
               :track-key="player.nowPlaying?.music?.id || ''"
+              :max-history="6"
+              viewport-class="h-40"
           />
         </div>
 
