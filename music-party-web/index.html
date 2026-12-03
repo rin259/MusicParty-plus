@@ -22,6 +22,9 @@
                 root.style.setProperty('--' + key, rgb.join(' '));
               }
             }
+            const safeFont = value => typeof value === 'string' && value.length > 0 && value.length <= 512 && !/[;{}()\\<>]/.test(value);
+            if (safeFont(cached.fonts?.sans)) root.style.setProperty('--font-sans', cached.fonts.sans);
+            if (safeFont(cached.fonts?.mono)) root.style.setProperty('--font-mono', cached.fonts.mono);
           }
         } catch { /* Restricted/corrupt storage falls back to the CSS defaults. */ }
       })();

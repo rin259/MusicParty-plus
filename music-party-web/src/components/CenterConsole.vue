@@ -79,7 +79,7 @@
           <div class="mb-2 flex items-center justify-between font-mono text-[9px] tracking-[0.16em] text-medical-500">
             <span>LYRICS</span><span>SYNC</span>
           </div>
-          <div class="flex min-h-[3.5rem] flex-col justify-center gap-1 text-center">
+          <div class="flex min-h-[3.5rem] flex-col justify-center gap-1 text-center font-mono">
             <p class="line-clamp-2 min-h-[2.5rem] text-sm font-bold leading-5 text-medical-900">{{ mobileCurrentLine || '…' }}</p>
             <p class="line-clamp-1 min-h-[1rem] text-[11px] leading-4 text-medical-500">{{ mobileNextLine }}</p>
           </div>
