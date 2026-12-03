@@ -166,3 +166,21 @@ test('theme-linked spectral wordmark uses the current theme endpoint', async () 
     assert.match(letters[0].style.color, /^rgb\(/);
     wordmark.unmount();
 });
+
+test('AudioVisualizer gain scales energy and band response monotonically', () => {
+    const runWithGain = (gain) => {
+        const vis = new AudioVisualizer();
+        vis.setGain(gain);
+        vis.setPlaying(true);
+        const payload = { data: new Uint8Array(1024).fill(120), sampleRate: 48000, fftSize: 2048 };
+        for (let i = 0; i < 6; i++) vis.setSpectrum(payload);
+        return { energy: vis.energy, low: vis.band.low };
+    };
+    const lowGain = runWithGain(0.5);
+    const stdGain = runWithGain(1.0);
+    const highGain = runWithGain(2.0);
+    assert.ok(lowGain.energy < stdGain.energy && stdGain.energy < highGain.energy,
+        `expected monotonic energy: ${lowGain.energy} < ${stdGain.energy} < ${highGain.energy}`);
+    assert.ok(lowGain.low < stdGain.low && stdGain.low < highGain.low,
+        `expected monotonic low band: ${lowGain.low} < ${stdGain.low} < ${highGain.low}`);
+});

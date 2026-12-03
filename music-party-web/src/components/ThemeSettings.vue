@@ -50,6 +50,39 @@
           </fieldset>
         </section>
 
+        <section aria-labelledby="visualizer-settings-title" class="border-t border-medical-200 pt-5">
+          <div class="flex items-baseline justify-between gap-2">
+            <h3 id="visualizer-settings-title" class="text-sm font-bold">可视化增益</h3>
+            <span class="font-mono text-xs font-bold tabular-nums text-accent-text">{{ visualizerDraft.gain.toFixed(2) }}×</span>
+          </div>
+          <p class="mt-1.5 text-xs leading-relaxed text-medical-600">调节圆环波前、背景点光源与频谱字标对音乐能量的响应灵敏度，拖动即可实时预览。</p>
+          <div class="mt-3 flex items-center gap-3 border border-medical-200 bg-medical-50 px-3 py-2">
+            <span class="font-mono text-[10px] text-medical-500">{{ MIN_VISUALIZER_GAIN.toFixed(1) }}×</span>
+            <input
+                v-model.number="visualizerDraft.gain"
+                type="range"
+                :min="MIN_VISUALIZER_GAIN"
+                :max="MAX_VISUALIZER_GAIN"
+                step="0.05"
+                class="mp-range flex-1"
+                aria-label="可视化增益"
+                @input="previewVisualizer"
+            />
+            <span class="font-mono text-[10px] text-medical-500">{{ MAX_VISUALIZER_GAIN.toFixed(1) }}×</span>
+          </div>
+          <div class="mt-2 grid grid-cols-4 gap-2">
+            <button
+                v-for="preset in visualizerPresets"
+                :key="preset.gain"
+                type="button"
+                :aria-pressed="Math.abs(visualizerDraft.gain - preset.gain) < 0.01"
+                class="min-h-10 border px-2 text-xs font-bold"
+                :class="selected(Math.abs(visualizerDraft.gain - preset.gain) < 0.01)"
+                @click="visualizerDraft.gain = preset.gain; previewVisualizer()"
+            >{{ preset.label }} {{ preset.gain.toFixed(1) }}×</button>
+          </div>
+        </section>
+
         <fieldset>
           <legend class="mb-2 text-sm font-bold">配色来源</legend>
           <div class="grid grid-cols-2 gap-2">
@@ -110,20 +143,33 @@ import { computed, nextTick, onBeforeUnmount, reactive, ref, watch } from 'vue';
 import { Check, X, Sun, Moon, Monitor } from 'lucide-vue-next';
 import { useAppearanceStore } from '../stores/appearance.js';
 import { useWallpaperStore } from '../stores/wallpaper.js';
+import { useVisualizerStore } from '../stores/visualizer.js';
 import { normalizeWallpaperSettings, WALLPAPER_EDGES, WALLPAPER_EDGE_LABELS, WALLPAPER_MAX_DISTANCE } from '../logic/wallpaper.js';
+import {
+    MIN_VISUALIZER_GAIN,
+    MAX_VISUALIZER_GAIN,
+    VISUALIZER_GAIN_PRESETS,
+    normalizeVisualizerSettings
+} from '../logic/visualizerSettings.js';
 import { DEFAULT_APPEARANCE, THEME_PRESETS, normalizeAppearance, normalizeHex, parseAppearance, readableColor, hexRgb, rgbHex } from '../logic/theme.js';
 import ThemeColorField from './ThemeColorField.vue';
 import { useFocusTrap } from '../composables/useFocusTrap.js';
 
 const appearance = useAppearanceStore();
 const wallpaper = useWallpaperStore();
+const visualizerStore = useVisualizerStore();
 const wallpaperDraft = reactive(normalizeWallpaperSettings(wallpaper.settings));
+const visualizerDraft = reactive(normalizeVisualizerSettings(visualizerStore.settings));
+const visualizerPresets = VISUALIZER_GAIN_PRESETS;
 const wallpaperMetrics = [
     { key: 'deadZone', label: '死区', min: 0 },
     { key: 'reaction', label: '反应距离', min: 1 }
 ];
 function syncWallpaperEdges(metric) {
     wallpaperDraft[metric] = normalizeWallpaperSettings(wallpaperDraft)[metric];
+}
+function previewVisualizer() {
+    Object.assign(visualizerDraft, visualizerStore.preview(visualizerDraft));
 }
 const dialog = ref(null), error = ref(''), notice = ref(''), jsonDraft = ref('');
 let fileRequest = 0;
@@ -144,6 +190,8 @@ const preview = () => {
 const reset = () => {
     Object.assign(draft, normalizeAppearance(DEFAULT_APPEARANCE));
     Object.assign(wallpaperDraft, normalizeWallpaperSettings());
+    Object.assign(visualizerDraft, normalizeVisualizerSettings());
+    visualizerStore.preview(visualizerDraft);
     notice.value = '已恢复默认值，点击保存后生效。';
     preview();
 };
@@ -152,6 +200,11 @@ const save = () => {
     const next = normalizeWallpaperSettings(wallpaperDraft);
     if (JSON.stringify(next) !== JSON.stringify(wallpaper.settings) && !wallpaper.save(next)) {
         error.value = '无法保存壁纸设置，请检查浏览器存储权限后重试。';
+        return;
+    }
+    const nextVis = normalizeVisualizerSettings(visualizerDraft);
+    if (JSON.stringify(nextVis) !== JSON.stringify(visualizerStore.settings) && !visualizerStore.save(nextVis)) {
+        error.value = '无法保存可视化增益设置，请检查浏览器存储权限后重试。';
         return;
     }
     appearance.save();
@@ -191,10 +244,14 @@ watch(() => appearance.isOpen, async open => {
     if (open) {
         Object.assign(draft, normalizeAppearance(appearance.snapshot.appearance));
         Object.assign(wallpaperDraft, normalizeWallpaperSettings(wallpaper.settings));
+        Object.assign(visualizerDraft, normalizeVisualizerSettings(visualizerStore.settings));
         error.value = notice.value = jsonDraft.value = '';
         await nextTick();
         if (appearance.isOpen && !dialog.value.open) dialog.value.showModal();
-    } else dialog.value?.close();
+    } else {
+        visualizerStore.cancel();
+        dialog.value?.close();
+    }
 }, { flush: 'post' });
 watch(() => appearance.externalRevision, () => {
     fileRequest++;
