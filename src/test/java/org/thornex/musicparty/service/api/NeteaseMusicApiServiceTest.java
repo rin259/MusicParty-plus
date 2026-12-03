@@ -199,11 +199,11 @@ class NeteaseMusicApiServiceTest {
     }
 
     /**
-     * 传输超时的自救：重试必须换更小的文件，否则 320kbps 的 10MB 在慢节点上
-     * 每次都会撞同一条传输预算，三次重试注定全灭（线上 netease_2749240712 即如此）。
+     * 传输超时的自救：先续传同一份数据（URL 不变才续得上），确实不行再换更小的文件。
+     * 320kbps 的 10MB 在慢节点上每次都撞同一条传输预算，光靠重试注定全灭。
      */
     @Test
-    void eachRetryAsksForALowerQuality() {
+    void retryKeepsThePreferredQualityOnceSoThePartialCanBeResumedThenDegrades() {
         LocalCacheService cache = mock(LocalCacheService.class);
         NeteaseMusicApiService api = service(cache);
 
@@ -218,12 +218,10 @@ class NeteaseMusicApiServiceTest {
                 org.mockito.ArgumentMatchers.eq(LocalCacheService.DownloadPriority.URGENT));
 
         reactor.core.publisher.Mono<LocalCacheService.DownloadSource> provider = captor.getValue();
-        // 四次订阅 = 首发 + 三次重试；每次都应当比上一次低一档，到底后停住。
-        provider.block();
-        provider.block();
-        provider.block();
-        provider.block();
+        // 五次订阅 = 首发 + 四次重试。第一次重试仍是 exhigh（续传断点），
+        // 之后逐级降档，到底后停住。
+        for (int i = 0; i < 5; i++) provider.block();
 
-        assertThat(levelsSeen).containsExactly("exhigh", "higher", "standard", "standard");
+        assertThat(levelsSeen).containsExactly("exhigh", "exhigh", "higher", "standard", "standard");
     }
 }

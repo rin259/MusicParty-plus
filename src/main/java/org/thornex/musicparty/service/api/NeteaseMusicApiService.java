@@ -308,13 +308,15 @@ public class NeteaseMusicApiService implements IMusicApiService {
         }
 
         List<String> levels = qualityLevels();
-        // 每一次重试（provider 被重新订阅）都从更低一档音质开始。
+        // 第一次重试留在首选音质：下载器会从断点续传同一份数据，续传只有在 URL 不变时
+        // 才成立，降档反而让已经到手的字节作废。首选音质确实是慢节点的锅，再往下降。
+        //
         // 解析失败本来就会在内部逐级降档；这里补的是「解析成功但传输超时」——
         // 320kbps 约 10MB，在某个 CDN 节点上只跑到 ~200KB/s 时就必然撞 45s 预算，
-        // 而三次重试都取同一档只会次次失败。降到 128kbps（约 4MB）才有机会下完。
+        // 而重试都取同一档只会次次失败。降到 128kbps（约 4MB）才是最后的退路。
         java.util.concurrent.atomic.AtomicInteger attempt = new java.util.concurrent.atomic.AtomicInteger();
         Mono<LocalCacheService.DownloadSource> source = Mono.defer(() -> {
-            int start = Math.min(attempt.getAndIncrement(), levels.size() - 1);
+            int start = Math.min(Math.max(0, attempt.getAndIncrement() - 1), levels.size() - 1);
             return resolveMusicUrl(musicId, levels, start)
                     .timeout(resolveTimeout)
                     .onErrorMap(TimeoutException.class, error -> new ApiRequestException(
