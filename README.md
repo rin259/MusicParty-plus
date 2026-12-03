@@ -5,6 +5,12 @@
 > 
 > [演示地址](https://music.thornex.uk/)  [视频演示](https://www.bilibili.com/video/BV1LCVJ6QEmk)
 
+> **本仓库是 [PluvIIter/MusicParty](https://github.com/PluvIIter/MusicParty) 的分支：MusicParty-plus。**
+> 在原作者代码基础上加入了队列公平性（严格轮转）、跨源解析失败自动降级、可视化与遥测的一批改动。
+> 上游仓库未声明开源许可证，本分支不改变这一状态；二次分发前请先与上游作者确认。
+
+***
+
 ***
 
 ![Java](https://img.shields.io/badge/Java-21-orange) ![Spring Boot](https://img.shields.io/badge/Spring_Boot-3.2.5-green) ![Vue](https://img.shields.io/badge/Vue.js-3-4FC08D) ![Docker](https://img.shields.io/badge/Docker-Ready-blue)
