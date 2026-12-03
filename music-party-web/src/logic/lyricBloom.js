@@ -91,3 +91,35 @@ export function resolveLyricTransition(prevIdx, nextIdx, { trackChanged = false,
     if (Math.abs(nextIdx - prevIdx) > 3) return 'instant';
     return 'bloom';
 }
+
+/**
+ * Computes the vertical extent (px above the bottom edge) occupied by the
+ * currently visible chronological slice of rows (oldest -> newest).
+ * Tracking the topmost row (`rows[0]`) keeps the header locked 1:1 to the top
+ * lyric line during Bloom spring motion without jumping when a tall line enters
+ * below at opacity 0, and matches the exact total stack height once settled.
+ */
+export function computeVisibleStackExtent(rows) {
+    if (!Array.isArray(rows) || rows.length === 0) return 0;
+    const topRow = rows[0];
+    const height = Math.max(0, topRow?.height || 0);
+    const p = Number.isFinite(topRow?.p) ? topRow.p : 0;
+    return Math.max(0, height - p);
+}
+
+/**
+ * Resolves viewport height and smooth top-fade depth from the live stack extent
+ * and optional max-height ceiling. Below the ceiling, height hugs the content
+ * and top fade is disabled (`fadePx = 0`); once overflowing, height clamps at
+ * `maxHeight` and `fadePx` ramps smoothly up to `maxHeight * fadeRatio`.
+ */
+export function computeStageViewportMetrics(rawExtent, maxHeight, { fadeRatio = 0.22 } = {}) {
+    const extent = Math.max(0, Number.isFinite(rawExtent) ? rawExtent : 0);
+    if (Number.isFinite(maxHeight) && maxHeight > 0) {
+        const height = Math.min(maxHeight, extent);
+        const overflow = Math.max(0, extent - maxHeight);
+        const fadePx = Math.min(maxHeight * fadeRatio, overflow);
+        return { height, overflow, fadePx, isCapped: extent >= maxHeight };
+    }
+    return { height: extent, overflow: 0, fadePx: 0, isCapped: false };
+}
