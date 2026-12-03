@@ -74,15 +74,17 @@
           </p>
         </div>
 
-        <!-- 歌词：固定两行高度，当前句原地替换，不再整块上下移动 -->
+        <!-- 歌词：固定两行高度，当前句微位移从模糊渐显，不顶动外层流式布局 -->
         <div v-if="parsedLyrics.length" class="mx-auto w-full max-w-[19rem] border border-medical-200 bg-surface-1/85 p-3">
           <div class="mb-2 flex items-center justify-between font-mono text-[9px] tracking-[0.16em] text-medical-500">
             <span>LYRICS</span><span>SYNC</span>
           </div>
-          <div class="flex min-h-[3.5rem] flex-col justify-center gap-1 text-center font-mono">
-            <p class="line-clamp-2 min-h-[2.5rem] text-sm font-bold leading-5 text-medical-900">{{ mobileCurrentLine || '…' }}</p>
-            <p class="line-clamp-1 min-h-[1rem] text-[11px] leading-4 text-medical-500">{{ mobileNextLine }}</p>
-          </div>
+          <LyricStage
+              compact
+              :lines="parsedLyrics"
+              :active-index="currentLineIndex"
+              :track-key="player.nowPlaying?.music?.id || ''"
+          />
         </div>
 
         <!-- 无歌词：两列曲目信息，不再做成横跨整屏的键值行 -->
@@ -161,18 +163,14 @@
               <span class="text-accent-text mr-2 text-[10px]">></span>IDLE · NO TRACK
             </div>
           </template>
-          <div
+          <LyricStage
               v-else
-              v-for="(line, i) in activeLines"
-              :key="line.time"
-              class="transition-all duration-300 flex items-center md:justify-start justify-center"
-              :class="i === activeLines.length - 1 ? 'opacity-100 text-medical-900 font-bold' : 'opacity-100 text-medical-500'"
-          >
-            <span class="hidden md:inline text-accent-text mr-2 text-[10px]" :class="{'animate-pulse': i === activeLines.length - 1}">></span>
-            <span :class="{'bg-ink text-ink-fg px-1': i === activeLines.length - 1 && isMobile}">
-                     {{ line.text }}
-            </span>
-          </div>
+              :lines="parsedLyrics"
+              :active-index="currentLineIndex"
+              :track-key="player.nowPlaying?.music?.id || ''"
+              :max-history="10"
+              viewport-class="h-56"
+          />
         </div>
       </div>
 
@@ -355,6 +353,7 @@ import { useUserStore } from '../stores/user';
 import { useWallpaperStore } from '../stores/wallpaper.js';
 import {useEventListener, useWindowSize} from '@vueuse/core';
 import { parseLyrics } from '../utils/parser';
+import { findActiveLyricIndex } from '../logic/lyricBloom.js';
 import { AudioVisualizer } from '../logic/AudioVisualizer';
 import { SpectralWordmark } from '../logic/SpectralWordmark.js';
 import { globalGate } from '../logic/Glitch.js';
@@ -363,6 +362,7 @@ import { AudioTelemetry } from '../logic/AudioTelemetry.js';
 import { PointLights } from '../logic/PointLights.js';
 import { useUiStore } from '../stores/ui';
 import CoverImage from './CoverImage.vue';
+import LyricStage from './LyricStage.vue';
 import SignalLight from './SignalLight.vue';
 import SignalRail from './SignalRail.vue';
 import { formatDuration, PLATFORM_LABEL } from '../logic/searchMerge.js';
@@ -658,14 +658,10 @@ onMounted(() => {
 
   // 3. 启动高频更新循环 (歌词进度 & 视觉同步)
   updateInterval = setInterval(() => {
-    // 歌词进度更新
-    if (player.nowPlaying && !player.isPaused && parsedLyrics.value.length > 0) {
+    // 歌词进度更新（暂停状态下拖动进度条也能同步更新）
+    if (player.nowPlaying && parsedLyrics.value.length > 0) {
       const currentTime = player.getCurrentProgress();
-      let activeIdx = -1;
-      for (let i = 0; i < parsedLyrics.value.length; i++) {
-        if (currentTime >= parsedLyrics.value[i].time) activeIdx = i;
-        else break;
-      }
+      const activeIdx = findActiveLyricIndex(parsedLyrics.value, currentTime);
       if (activeIdx !== currentLineIndex.value) currentLineIndex.value = activeIdx;
     }
     // 音频遥测：内部节流到 12.5Hz；无频谱时电平自然回落
