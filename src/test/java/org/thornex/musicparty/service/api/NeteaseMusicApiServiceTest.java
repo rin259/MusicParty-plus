@@ -203,7 +203,30 @@ class NeteaseMusicApiServiceTest {
      * 320kbps 的 10MB 在慢节点上每次都撞同一条传输预算，光靠重试注定全灭。
      */
     @Test
-    void retryKeepsThePreferredQualityOnceSoThePartialCanBeResumedThenDegrades() {
+    void retryStaysOnThePreferredQualityWhileTheTransferKeepsProgressing() {
+        LocalCacheService cache = mock(LocalCacheService.class);
+        // 断点一直在变长：续传路走得通，降档会把已有字节作废。
+        org.mockito.Mockito.when(cache.hasTransferProgress(org.mockito.ArgumentMatchers.anyString())).thenReturn(true);
+        NeteaseMusicApiService api = service(cache);
+
+        api.prefetchMusic("2749240712", LocalCacheService.DownloadPriority.URGENT);
+
+        @SuppressWarnings("unchecked")
+        org.mockito.ArgumentCaptor<reactor.core.publisher.Mono<LocalCacheService.DownloadSource>> captor =
+                org.mockito.ArgumentCaptor.forClass(reactor.core.publisher.Mono.class);
+        org.mockito.Mockito.verify(cache).submitDownload(
+                org.mockito.ArgumentMatchers.eq("netease_2749240712"),
+                captor.capture(),
+                org.mockito.ArgumentMatchers.eq(LocalCacheService.DownloadPriority.URGENT));
+
+        reactor.core.publisher.Mono<LocalCacheService.DownloadSource> provider = captor.getValue();
+        for (int i = 0; i < 4; i++) provider.block();
+
+        assertThat(levelsSeen).containsOnly("exhigh");
+    }
+
+    @Test
+    void eachRetryAsksForALowerQuality() {
         LocalCacheService cache = mock(LocalCacheService.class);
         NeteaseMusicApiService api = service(cache);
 
@@ -218,10 +241,9 @@ class NeteaseMusicApiServiceTest {
                 org.mockito.ArgumentMatchers.eq(LocalCacheService.DownloadPriority.URGENT));
 
         reactor.core.publisher.Mono<LocalCacheService.DownloadSource> provider = captor.getValue();
-        // 五次订阅 = 首发 + 四次重试。第一次重试仍是 exhigh（续传断点），
-        // 之后逐级降档，到底后停住。
+        // 一直没进展（mock 默认 false）：首发 exhigh，之后每次重试降一档，到底后停住。
         for (int i = 0; i < 5; i++) provider.block();
 
-        assertThat(levelsSeen).containsExactly("exhigh", "exhigh", "higher", "standard", "standard");
+        assertThat(levelsSeen).containsExactly("exhigh", "higher", "standard", "standard", "standard");
     }
 }

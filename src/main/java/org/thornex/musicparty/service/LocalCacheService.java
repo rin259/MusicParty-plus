@@ -57,6 +57,9 @@ public class LocalCacheService {
      */
     private static final Duration TRANSFER_IDLE_TIMEOUT = Duration.ofSeconds(30);
 
+    /** 续传进展顺利时的重试上限；普通的「换个地址再来」仍是 2 次。 */
+    private static final int RESUME_RETRY_LIMIT = 6;
+
     // 内存中维护缓存文件的元数据
     private final Map<String, CacheEntry> cacheIndex = new ConcurrentHashMap<>();
     private final AtomicLong currentTotalSize = new AtomicLong(0);
@@ -194,6 +197,12 @@ public class LocalCacheService {
         /** 该曲目的总字节数；Range 响应拿不到或前后不一致时为空，表示不续传。 */
         private volatile long expectedSize;
         private volatile String resumeUrl;
+        /** 是否出现过「续传又有新进展」，用来决定还值不值得再试。 */
+        private final java.util.concurrent.atomic.AtomicBoolean resumeProgress =
+                new java.util.concurrent.atomic.AtomicBoolean();
+
+        void markResumeProgress() { resumeProgress.set(true); }
+        boolean hasResumeProgress() { return resumeProgress.get(); }
     }
 
     @PostConstruct
@@ -329,7 +338,7 @@ public class LocalCacheService {
             if (failure != null && entry.getStatus() != CacheStatus.COMPLETED) {
                 long delay = retryDelay(failure, entry.getRetryCount());
                 if (isRateLimit(failure)) scheduler.penalize(id, delay);
-                if (running && entry.getRetryCount() < 2 && isRetryableDownloadFailure(failure)
+                if (running && entry.getRetryCount() < retryLimit(entry) && isRetryableDownloadFailure(failure)
                         && elapsedMillis(entry.getStartedAtNanos()) + delay < taskBudgetMillis()
                         && scheduler.defer(id, delay, cooldown)) {
                     entry.setRetryCount(entry.getRetryCount() + 1);
@@ -486,7 +495,8 @@ public class LocalCacheService {
                             // 如果它已经完整却没通过长度核对，就丢掉断点，下一趟整份重来。
                             .onErrorResume(error -> {
                                 if (error instanceof TransferTooSlowException) {
-                                    stashPartial(entry, target);
+                                    // 续传若比上次更长，说明这条路走通了，值得多给几次机会。
+                                    if (stashPartial(entry, target) != null && resumeOffset > 0) entry.markResumeProgress();
                                     return Mono.error(error);
                                 }
                                 Path stashed = stashPartial(entry, target);
@@ -634,6 +644,15 @@ public class LocalCacheService {
         }
         return false;
     }
+    /**
+     * 续传有进展就多给几次机会。2 次是「换条路走」的经验值，但在慢节点上
+     * 分段续传要靠好几次才凑得完整份，用同一个数字会把差一点下完的歌判死。
+     * 每轮都有独立的传输预算，所以这里只是在次数上放宽，不放松单轮上限。
+     */
+    private static int retryLimit(CacheEntry entry) {
+        return entry.hasResumeProgress() ? RESUME_RETRY_LIMIT : 2;
+    }
+
     private long retryDelay(Throwable error, int retries) {
         long delay = (1000L << retries) + java.util.concurrent.ThreadLocalRandom.current().nextLong(250);
         for (Throwable cause = error; cause != null; cause = cause.getCause()) {
@@ -771,6 +790,12 @@ public class LocalCacheService {
             return "/media/" + entry.getFileName();
         }
         return null;
+    }
+
+    /** 该曲目是否至少成功续传过一次（即传输确实在推进，值得留在同一档音质）。 */
+    public boolean hasTransferProgress(String musicId) {
+        CacheEntry entry = cacheIndex.get(musicId);
+        return entry != null && entry.hasResumeProgress();
     }
 
     public CacheStatus getStatus(String musicId) {
