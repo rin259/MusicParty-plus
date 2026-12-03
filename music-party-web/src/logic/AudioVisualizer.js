@@ -244,11 +244,12 @@ export class AudioVisualizer {
         this.isPlaying = isPlaying;
     }
 
-    fitResolution() {
+    fitResolution(maxResolution = 1000) {
         if (!this.canvas || !this.ctx) return;
         const cssSize = this.canvas.clientWidth || 0;
         if (!cssSize) return;
-        const target = Math.min(1000, Math.max(600, Math.round(cssSize * 1.5 / 4) * 4));
+        const cap = Math.max(600, Number(maxResolution) || 1000);
+        const target = Math.min(cap, Math.max(600, Math.round(cssSize * 1.5 / 4) * 4));
         this.worldPerCss = 1200 / cssSize;
         if (Math.abs(target - this.canvas.width) < 40) return;
         this.canvas.width = target;
@@ -310,6 +311,38 @@ export class AudioVisualizer {
             ring.radius = inner + step * slot--;
             // 充分释放动态间距，并确保邻环相谐
             ring.spaceCap = keep > 1 ? step * 0.72 : ring.baseWidth * 1.8;
+        });
+    }
+
+    /**
+     * Lays out the 4 acoustic rings using explicit CSS radii (outermost -> innermost),
+     * preserving the full physical ODE/Bessel/theme rendering pipeline with custom spacing.
+     */
+    layoutCustomRings(radiiCss) {
+        if (!this.canvas || !Array.isArray(radiiCss) || radiiCss.length === 0) return;
+        const cssSize = this.canvas.clientWidth || 0;
+        if (!cssSize) return;
+        const worldPerCss = 1200 / cssSize;
+        this.worldPerCss = worldPerCss;
+
+        const radiiWorld = radiiCss.map(r => Math.max(10, Number(r) || 0) * worldPerCss);
+        this.innerRadius = Math.min(...radiiWorld);
+        this.maxOuter = Math.max(...radiiWorld);
+        this.radialSpan = Math.max(20, this.maxOuter - this.innerRadius);
+
+        this.rings.forEach((ring, i) => {
+            ring.visible = i < radiiWorld.length;
+            if (!ring.visible) return;
+            const r = radiiWorld[i];
+            ring.radius = r;
+            let nearestGap = Infinity;
+            for (let j = 0; j < radiiWorld.length; j++) {
+                if (j === i) continue;
+                const gap = Math.abs(radiiWorld[j] - r);
+                if (gap > 0 && gap < nearestGap) nearestGap = gap;
+            }
+            const safeGap = Number.isFinite(nearestGap) ? nearestGap : 40;
+            ring.spaceCap = Math.max(ring.baseWidth * 1.6, Math.min(42, safeGap * 0.42));
         });
     }
 

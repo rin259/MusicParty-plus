@@ -1,0 +1,191 @@
+// Pure logic for Mobile Landscape Immersive (Bedside) Mode.
+
+const MOBILE_UA_RE = /Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini|Mobile|HarmonyOS/i;
+
+export const BEDSIDE_MIN_ASPECT_RATIO = 0.8;
+
+// Progressive cumulative fractions matching the 4 acoustic arcs in the Bedside SVG
+// (_Image5.._Image2 widths: 1016, 1111, 1281, 1549 -> gaps 95 : 170 : 268).
+export const BEDSIDE_RING_FRACTIONS = [1.0, 0.497, 0.178, 0.0];
+
+/**
+ * Returns true when the browser presents a mobile/tablet user agent
+ * (including iPadOS Safari desktop-class UA with multi-touch).
+ */
+export function isMobileUserAgent(nav = typeof navigator !== 'undefined' ? navigator : null) {
+    if (!nav) return false;
+    if (nav.userAgentData && typeof nav.userAgentData.mobile === 'boolean') {
+        if (nav.userAgentData.mobile) return true;
+    }
+    const ua = typeof nav.userAgent === 'string' ? nav.userAgent : '';
+    if (MOBILE_UA_RE.test(ua)) return true;
+    return /Macintosh/i.test(ua) && Number(nav.maxTouchPoints) > 1;
+}
+
+/**
+ * Unified Bedside viewport check: aspect ratio width / height >= 0.8
+ * (covers landscape phones, landscape tablets, and unfolded foldables in any orientation).
+ */
+export function isBedsideViewport(width, height) {
+    return Boolean(width > 0 && height > 0 && (width / height) >= BEDSIDE_MIN_ASPECT_RATIO);
+}
+
+/**
+ * Mobile Bedside Mode applies only when immersive/wallpaper mode is active,
+ * the browser has a mobile UA, and width / height >= 0.8.
+ */
+export function isBedsideActive({ wallpaperActive, mobileUA, width, height }) {
+    return Boolean(wallpaperActive && mobileUA && isBedsideViewport(width, height));
+}
+
+/**
+ * The bottom-right circular fullscreen button appears only when needed:
+ * active in Bedside Mode, browser supports Fullscreen API, not currently fullscreen,
+ * and not already running as a standalone/fullscreen PWA.
+ */
+export function shouldShowFullscreenButton({ isBedside, fullscreenSupported, isFullscreen, isStandalone }) {
+    return Boolean(isBedside && fullscreenSupported && !isFullscreen && !isStandalone);
+}
+
+/**
+ * Computes the 4-ring acoustic arc geometry matching the Bedside SVG layout.
+ * Radii are ordered outermost -> innermost to align with AudioVisualizer.rings
+ * ([radiator, woofer, mid, tweeter]).
+ */
+export function computeBedsideRingLayout({ viewportWidth, viewportHeight, coverRight, coverSize, lyricLeft }) {
+    const W = Math.max(1, Number(viewportWidth) || 0);
+    const H = Math.max(1, Number(viewportHeight) || 0);
+    const size = Math.max(0, Number(coverSize) || 0);
+    const cRight = Number.isFinite(coverRight) ? coverRight : W * 0.37;
+    const lLeft = Number.isFinite(lyricLeft) ? lyricLeft : W * 0.54;
+
+    const innerRight = cRight - size * 0.065;
+    const outerRight = Math.max(
+        innerRight + 48,
+        Math.min(lLeft - Math.max(8, W * 0.01), W * 0.56)
+    );
+    const span = Math.max(48, outerRight - innerRight);
+    const outerRadius = Math.max(H * 1.22, outerRight + W * 0.035);
+    const centerX = outerRight - outerRadius;
+    const centerY = H * 0.5;
+    const innerRadius = outerRadius - span;
+
+    const radiiCss = BEDSIDE_RING_FRACTIONS.map(fraction => innerRadius + span * fraction);
+    const canvasSize = Math.ceil((outerRadius + 40) * 2);
+
+    return {
+        centerX,
+        centerY,
+        canvasSize,
+        outerRadius,
+        innerRadius,
+        radiiCss
+    };
+}
+
+/**
+ * Computes leftward (negative) horizontal offset for a lyric line at vertical offset `dy`
+ * from the stage center so lines above and below follow the curvature of the left acoustic ring.
+ */
+export function computeBedsideLyricArcShift(dy, arcRadius, maxShift = 56) {
+    if (!(arcRadius > 0) || !Number.isFinite(dy)) return 0;
+    const clamped = Math.min(Math.abs(dy), arcRadius * 0.85);
+    const chord = arcRadius - Math.sqrt(Math.max(0, arcRadius * arcRadius - clamped * clamped));
+    const shift = Math.min(Math.max(0, maxShift), chord * 1.15);
+    return shift === 0 ? 0 : -shift;
+}
+
+/**
+ * Groups consecutive parsed lyric entries sharing the exact same timestamp into
+ * bilingual display couplets. Single-language lines keep `secondary: ''`.
+ */
+export function groupBilingualLyrics(lines) {
+    if (!Array.isArray(lines) || lines.length === 0) return [];
+    const groups = [];
+    let i = 0;
+    while (i < lines.length) {
+        const first = lines[i];
+        let j = i + 1;
+        while (j < lines.length && lines[j].time === first.time) {
+            j++;
+        }
+        const secondary = j > i + 1
+            ? lines.slice(i + 1, j).map(item => item.text).filter(Boolean).join('\n')
+            : '';
+        groups.push({
+            id: first.id ?? i,
+            time: first.time,
+            primary: first.text,
+            secondary,
+            startIndex: i,
+            endIndex: j - 1
+        });
+        i = j;
+    }
+    return groups;
+}
+
+/**
+ * Maps a raw active line index (from findActiveLyricIndex) to its grouped index.
+ */
+export function findActiveGroupIndex(groups, activeLineIndex) {
+    if (!Array.isArray(groups) || groups.length === 0 || activeLineIndex < 0) return -1;
+    for (let i = 0; i < groups.length; i++) {
+        if (activeLineIndex >= groups[i].startIndex && activeLineIndex <= groups[i].endIndex) {
+            return i;
+        }
+    }
+    return groups.length - 1;
+}
+
+/**
+ * Spicy Lyrics Bloom visual target state (blur, opacity, scale) by line distance from active focus.
+ */
+export function computeBedsideLyricVisuals(distanceFromActive) {
+    const d = Math.abs(Number(distanceFromActive) || 0);
+    if (d === 0) {
+        return { blur: 0, opacity: 1, scale: 1 };
+    }
+    if (d === 1) {
+        return { blur: 1.4, opacity: 0.46, scale: 0.96 };
+    }
+    if (d === 2) {
+        return { blur: 2.8, opacity: 0.28, scale: 0.93 };
+    }
+    return {
+        blur: Math.min(6.2, 1.35 * d),
+        opacity: Math.max(0.11, 0.34 / Math.pow(d, 0.72)),
+        scale: Math.max(0.89, 1 - d * 0.03)
+    };
+}
+
+/**
+ * Ping-pong marquee timing for overflowing titles/artists:
+ * dwells at start (right edge faded), pans smoothly to end (both edges faded),
+ * dwells at end (left edge faded), then pans smoothly back to start.
+ */
+export function computeMarqueeState(elapsedMs, overflowPx, { speedPxPerSec = 34, dwellMs = 1500 } = {}) {
+    if (!(overflowPx > 1)) {
+        return { offsetPx: 0, edge: 'none' };
+    }
+    const safeSpeed = Math.max(10, Number(speedPxPerSec) || 34);
+    const safeDwell = Math.max(200, Number(dwellMs) || 1500);
+    const travelMs = Math.max(800, (overflowPx / safeSpeed) * 1000);
+    const cycleMs = safeDwell * 2 + travelMs * 2;
+    const t = ((Number(elapsedMs) || 0) % cycleMs + cycleMs) % cycleMs;
+
+    if (t < safeDwell) {
+        return { offsetPx: 0, edge: 'right' };
+    }
+    if (t < safeDwell + travelMs) {
+        const u = (t - safeDwell) / travelMs;
+        const eased = 0.5 - 0.5 * Math.cos(Math.PI * u);
+        return { offsetPx: overflowPx * eased, edge: 'both' };
+    }
+    if (t < safeDwell * 2 + travelMs) {
+        return { offsetPx: overflowPx, edge: 'left' };
+    }
+    const u = (t - (safeDwell * 2 + travelMs)) / travelMs;
+    const eased = 0.5 - 0.5 * Math.cos(Math.PI * u);
+    return { offsetPx: overflowPx * (1 - eased), edge: 'both' };
+}
