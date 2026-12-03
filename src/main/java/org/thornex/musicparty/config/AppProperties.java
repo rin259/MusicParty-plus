@@ -48,6 +48,14 @@ public class AppProperties {
          * per-source 并发闸门控速，只需一个很短的礼貌间隔，避免同源瞬间连发。
          */
         private long directSourceCooldownMs = 1200;
+        /**
+         * 直链源传输超时后，下一次重试从已落盘的字节处续传（HTTP Range），而不是整首重下。
+         *
+         * <p>网易云 CDN 节点对同一对象的速度能在 0.15s 与 30s+ 之间摆几个数量级，45s 总预算
+         * 会因此误杀本可在几秒内完成的下载；而降音质会把「这首能放」换成「这首变小」。
+         * 续传让重试承接已有进度：一段一段凑齐完整文件，成品仍是首选音质。
+         */
+        private boolean resumePartialTransfers = true;
     }
 
     @Data

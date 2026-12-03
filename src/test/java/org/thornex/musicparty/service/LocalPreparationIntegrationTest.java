@@ -165,4 +165,106 @@ class LocalPreparationIntegrationTest {
         } finally { cache.cleanup(); server.stop(0); }
         }
     }
+
+    /** 第一次故意只吐一半就挂起，第二次必须带 Range 从断点接上，最终文件完整且只有一次首尾相接。 */
+    @Test void timedOutTransferResumesFromTheBytesAlreadyOnDisk() throws Exception {
+        byte[] whole = new byte[4096];
+        for (int i = 0; i < whole.length; i++) whole[i] = (byte) (i % 251);
+        HttpServer server = HttpServer.create(new java.net.InetSocketAddress("127.0.0.1", 0), 0);
+        List<String> ranges = Collections.synchronizedList(new ArrayList<>());
+        AtomicInteger requests = new AtomicInteger();
+        server.createContext("/audio", exchange -> {
+            int attempt = requests.incrementAndGet();
+            String range = exchange.getRequestHeaders().getFirst("Range");
+            ranges.add(range == null ? "" : range);
+            try {
+                if (attempt == 1) {
+                    // 声明整份长度，却只给一半就不动了：客户端只能靠总预算放弃。
+                    exchange.sendResponseHeaders(200, whole.length);
+                    var output = exchange.getResponseBody();
+                    output.write(whole, 0, whole.length / 2);
+                    output.flush();
+                    Thread.sleep(2500);
+                    output.close();
+                    return;
+                }
+                long from = range == null ? 0 : Long.parseLong(range.substring("bytes=".length(), range.indexOf('-')));
+                if (from > 0) {
+                    exchange.getResponseHeaders().add("Content-Range", "bytes " + from + "-" + (whole.length - 1) + "/" + whole.length);
+                    exchange.sendResponseHeaders(206, whole.length - from);
+                } else {
+                    exchange.sendResponseHeaders(200, whole.length);
+                }
+                try (var output = exchange.getResponseBody()) {
+                    output.write(whole, (int) from, (int) (whole.length - from));
+                }
+            } catch (InterruptedException | java.io.IOException error) {
+                Thread.currentThread().interrupt();
+            }
+        });
+        AppProperties props = new AppProperties();
+        props.getPreparation().setTransferTimeoutSeconds(1);
+        props.getPreparation().setDirectSourceCooldownMs(0);
+        var cache = new LocalCacheService(WebClient.create(), event -> {}, props, null, directory);
+        try (var executor = Executors.newVirtualThreadPerTaskExecutor()) {
+            server.setExecutor(executor);
+            server.start();
+            String url = "http://127.0.0.1:" + server.getAddress().getPort() + "/audio";
+            try {
+                cache.init();
+                cache.submitDownload("netease_resume", Mono.just(new LocalCacheService.DownloadSource(url, Map.of(), ".mp3")), URGENT);
+                await(() -> cache.getStatus("netease_resume") == CacheStatus.COMPLETED);
+                assertThat(ranges).hasSizeGreaterThanOrEqualTo(2);
+                assertThat(ranges.get(0)).isEmpty();
+                assertThat(ranges.get(1)).isEqualTo("bytes=" + (whole.length / 2) + "-");
+                assertThat(java.nio.file.Files.readAllBytes(directory.resolve("netease_resume.mp3"))).isEqualTo(whole);
+                try (var files = java.nio.file.Files.list(directory)) {
+                    assertThat(files.noneMatch(path -> path.toString().endsWith(".part"))).isTrue();
+                }
+            } finally { cache.cleanup(); server.stop(0); }
+        }
+    }
+
+    /** 对端无视 Range 回 200 整份时，要整份重写而不是接着旧字节追加，否则文件会翻倍。 */
+    @Test void rangeIgnoringServerRewritesTheFileInsteadOfAppending() throws Exception {
+        byte[] whole = new byte[2048];
+        Arrays.fill(whole, (byte) 7);
+        HttpServer server = HttpServer.create(new java.net.InetSocketAddress("127.0.0.1", 0), 0);
+        AtomicInteger requests = new AtomicInteger();
+        server.createContext("/audio", exchange -> {
+            int attempt = requests.incrementAndGet();
+            try {
+                if (attempt == 1) {
+                    exchange.sendResponseHeaders(200, whole.length);
+                    var output = exchange.getResponseBody();
+                    output.write(whole, 0, whole.length / 2);
+                    output.flush();
+                    Thread.sleep(2500);
+                    output.close();
+                    return;
+                }
+                // 第二次即使收到 Range 也只回 200 + 整份。
+                exchange.sendResponseHeaders(200, whole.length);
+                try (var output = exchange.getResponseBody()) { output.write(whole); }
+            } catch (InterruptedException | java.io.IOException error) {
+                Thread.currentThread().interrupt();
+            }
+        });
+        AppProperties props = new AppProperties();
+        props.getPreparation().setTransferTimeoutSeconds(1);
+        props.getPreparation().setDirectSourceCooldownMs(0);
+        var cache = new LocalCacheService(WebClient.create(), event -> {}, props, null, directory);
+        try (var executor = Executors.newVirtualThreadPerTaskExecutor()) {
+            server.setExecutor(executor);
+            server.start();
+            String url = "http://127.0.0.1:" + server.getAddress().getPort() + "/audio";
+            try {
+                cache.init();
+                cache.submitDownload("netease_ignore_range", Mono.just(new LocalCacheService.DownloadSource(url, Map.of(), ".mp3")), URGENT);
+                await(() -> cache.getStatus("netease_ignore_range") == CacheStatus.COMPLETED);
+                assertThat(requests.get()).isEqualTo(2);
+                assertThat(java.nio.file.Files.size(directory.resolve("netease_ignore_range.mp3"))).isEqualTo(whole.length);
+            } finally { cache.cleanup(); server.stop(0); }
+        }
+    }
 }

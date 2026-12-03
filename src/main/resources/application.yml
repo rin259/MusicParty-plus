@@ -89,6 +89,8 @@ app:
       task-timeout-seconds: ${PREPARATION_TASK_TIMEOUT_SECONDS:240}
       broadcast-interval-ms: ${PREPARATION_BROADCAST_INTERVAL_MS:200}
       direct-source-cooldown-ms: ${PREPARATION_DIRECT_COOLDOWN_MS:1200}
+      # 直链源传输超时后从已落盘字节续传（HTTP Range），而不是整首重下。
+      resume-partial-transfers: ${PREPARATION_RESUME_PARTIAL:true}
     yt-dlp:
       enabled: ${YT_DLP_ENABLED:true}
       path: ${YT_DLP_PATH:yt-dlp}
