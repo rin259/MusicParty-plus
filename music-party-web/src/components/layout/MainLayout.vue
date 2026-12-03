@@ -216,14 +216,18 @@ const handleSearchClick = () => {
             ref="wallpaperButton"
             type="button"
             @click="toggleWallpaper"
-            class="flex h-11 w-11 items-center justify-center rounded-sm border border-medical-200 bg-medical-50 text-medical-600 hover:bg-medical-100"
+            class="flex items-center justify-center w-11 h-11 border transition-all rounded-sm"
+            :class="wallpaper.active
+              ? 'border-accent bg-accent/10 text-accent-text'
+              : 'border-medical-200 bg-medical-50 hover:bg-medical-100 text-medical-600'"
+            :aria-pressed="wallpaper.active"
             :aria-label="wallpaper.active ? '退出壁纸模式' : '进入壁纸模式'"
             :title="wallpaper.active ? '退出壁纸模式' : '壁纸模式'"
         >
-          <ImageIcon class="h-4 w-4" aria-hidden="true" />
+          <ImageIcon class="w-4 h-4" aria-hidden="true" />
         </button>
-        <button v-if="wallpaper.active" type="button" @click="chatStore.toggleChat" class="flex h-11 w-11 items-center justify-center rounded-sm border border-medical-200 bg-medical-50 text-medical-600 hover:bg-medical-100" :aria-expanded="chatStore.isOpen" aria-label="聊天">
-          <MessageSquare class="h-4 w-4" aria-hidden="true" />
+        <button v-if="wallpaper.active" type="button" @click="chatStore.toggleChat" class="flex items-center justify-center w-11 h-11 border border-medical-200 bg-medical-50 hover:bg-medical-100 text-medical-600 transition-all rounded-sm" :aria-expanded="chatStore.isOpen" aria-label="聊天">
+          <MessageSquare class="w-4 h-4" aria-hidden="true" />
         </button>
         <!-- 精简模式按钮 -->
         <button
@@ -347,8 +351,19 @@ const handleSearchClick = () => {
           <button v-if="!wallpaper.active" @click="uiStore.toggleLiteMode" class="flex items-center justify-center gap-2 min-h-11 p-3 border border-medical-200 text-medical-600">
             <Minimize2 class="w-4 h-4" /><span class="text-xs font-bold">精简</span>
           </button>
-          <button type="button" @click="toggleWallpaper" class="flex h-11 w-11 items-center justify-center rounded-sm border border-medical-200 bg-medical-50 text-medical-600 hover:bg-medical-100" :aria-label="wallpaper.active ? '退出壁纸模式' : '进入壁纸模式'" :title="wallpaper.active ? '退出壁纸模式' : '壁纸模式'">
-            <ImageIcon class="h-4 w-4" aria-hidden="true" />
+          <button
+              type="button"
+              @click="toggleWallpaper"
+              class="flex items-center justify-center gap-2 min-h-11 p-3 border text-xs font-bold transition-colors"
+              :class="wallpaper.active
+                ? 'border-accent bg-accent/10 text-accent-text'
+                : 'col-span-2 border-medical-200 text-medical-600 hover:border-accent hover:text-accent-text'"
+              :aria-pressed="wallpaper.active"
+              :aria-label="wallpaper.active ? '退出壁纸模式' : '进入壁纸模式'"
+              :title="wallpaper.active ? '退出壁纸模式' : '壁纸模式'"
+          >
+            <ImageIcon class="w-4 h-4" aria-hidden="true" />
+            <span>{{ wallpaper.active ? '退出沉浸' : '沉浸壁纸' }}</span>
           </button>
           <button type="button" @click="emit('open-about')" class="col-span-2 flex items-center justify-center gap-2 min-h-11 p-3 border border-medical-200 text-medical-600"><CircleHelp class="w-4 h-4" /><span class="text-xs font-bold">使用说明</span></button>
           <button type="button" @click="replayTutorial" class="col-span-2 flex items-center justify-center gap-2 min-h-11 p-3 border border-medical-200 text-medical-600"><Sparkles class="h-4 w-4" /><span class="text-xs font-bold">重看新手引导</span></button>
@@ -485,8 +500,9 @@ const handleSearchClick = () => {
 
         <button type="button" @click="appearanceStore.open" class="flex w-full min-h-11 items-center justify-center gap-2 border border-medical-200 text-xs font-bold text-medical-600 hover:border-accent hover:text-accent-text"><Palette class="h-4 w-4" />自定义主题</button>
 
-        <button type="button" @click="toggleWallpaper" class="flex h-11 w-11 items-center justify-center rounded-sm border border-medical-200 bg-medical-50 text-medical-600 hover:bg-medical-100" aria-label="进入壁纸模式" title="壁纸模式">
+        <button type="button" @click="toggleWallpaper" class="flex w-full min-h-11 items-center justify-center gap-2 border border-medical-200 text-xs font-bold text-medical-600 hover:border-accent hover:text-accent-text" aria-label="进入壁纸模式" title="壁纸模式">
           <ImageIcon class="h-4 w-4" aria-hidden="true" />
+          沉浸壁纸模式
         </button>
 
         <!-- 退出动作（次级） -->

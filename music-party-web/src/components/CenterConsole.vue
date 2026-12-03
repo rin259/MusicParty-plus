@@ -1,10 +1,217 @@
 // ... existing code ...
 <template>
-  <div class="relative w-full h-full overflow-hidden" :class="{ 'wallpaper-console': wallpaper.active, 'wallpaper-console-compact': wallpaper.active && isMobile }">
+  <div class="relative w-full h-full overflow-hidden" :class="{ 'wallpaper-console': wallpaper.active, 'wallpaper-console-compact': wallpaper.active && isMobile && !isBedsideWallpaper, 'wallpaper-bedside': isBedsideWallpaper }">
+
+    <!-- 移动端床头柜沉浸模式：左侧封面与切歌/音量控件，中间圆环可视化，右侧歌词与音频计量 -->
+    <div v-if="isBedsideWallpaper" class="relative flex h-full w-full items-center justify-center overflow-hidden">
+      <!-- LAYER 0: 点光源 + 网格 + 频谱字标 -->
+      <div class="pointer-events-none absolute inset-0 z-0">
+        <canvas ref="lightsRef" aria-hidden="true" class="absolute inset-0 h-full w-full"></canvas>
+        <div class="absolute inset-0 bg-[linear-gradient(rgb(var(--medical-900)/0.04)_1px,transparent_1px),linear-gradient(90deg,rgb(var(--medical-900)/0.04)_1px,transparent_1px)] bg-[size:32px_32px]"></div>
+        <div aria-hidden="true" class="absolute inset-0 flex items-center justify-center select-none">
+          <div ref="wordRef" class="spectral-word text-[13vw] font-bold tracking-tighter whitespace-nowrap blur-[3px]">
+            <span v-for="(ch, i) in wordLetters" :key="i" class="spectral-letter">{{ ch === ' ' ? ' ' : ch }}</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- LAYER 1: 圆环可视化保持位于屏幕正中 -->
+      <div class="pointer-events-none absolute inset-0 z-10 flex items-center justify-center">
+        <canvas
+            ref="canvasRef"
+            width="1200"
+            height="1200"
+            class="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2"
+        ></canvas>
+      </div>
+
+      <!-- 快捷退出按钮 -->
+      <button
+          type="button"
+          class="pointer-events-auto absolute right-2 top-2 z-30 flex h-9 items-center gap-1 border border-medical-200 bg-surface-1/80 px-2.5 font-mono text-[10px] font-bold text-medical-600 backdrop-blur-sm hover:border-accent hover:text-accent-text"
+          aria-label="退出壁纸模式"
+          title="退出壁纸模式"
+          @click="wallpaper.active = false"
+      >
+        <X class="h-3.5 w-3.5" aria-hidden="true" />
+        <span>退出</span>
+      </button>
+
+      <!-- LAYER 2: 左右床头柜分栏 -->
+      <div class="relative z-20 grid h-full w-full grid-cols-2 items-center gap-3 px-3 py-3 pt-[max(0.75rem,env(safe-area-inset-top))] pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:gap-6 sm:px-6">
+        <!-- 左侧：专辑封面 + 曲目信息 + 切歌/播放/音量控件 -->
+        <div class="pointer-events-auto flex min-w-0 flex-col items-center justify-center gap-2 sm:gap-3">
+          <button
+              id="tutorial-like"
+              ref="coverBoxRef"
+              type="button"
+              :disabled="!player.nowPlaying"
+              :aria-label="!player.nowPlaying ? '当前没有歌曲' : (hasLiked ? '已点赞，再点一次再次点赞' : '为当前歌曲点赞')"
+              :aria-pressed="!!hasLiked"
+              class="relative block aspect-square w-[clamp(5.75rem,min(34vw,42dvh),13.5rem)] overflow-hidden border border-surface-1 bg-medical-50 shadow-2xl chamfer-br transition-transform duration-500"
+              :class="player.isPaused ? 'scale-95 grayscale' : 'scale-100'"
+              @click="handleCoverClick"
+          >
+            <CoverImage v-if="currentCover" :src="currentCover" class="h-full w-full" />
+            <div v-else class="absolute inset-0 flex flex-col items-center justify-center text-medical-500">
+              <div class="mb-2 h-10 w-10 rotate-45 border-2 border-medical-300"></div>
+              <span class="font-mono text-[10px] tracking-widest">NO MEDIA</span>
+            </div>
+            <div v-if="player.isLoading" class="absolute inset-x-0 bottom-0 z-50 bg-scrim/80 px-2 pb-1 pt-1 text-white">
+              <div class="flex items-center gap-1.5 font-mono text-[9px] tracking-[0.14em]">
+                <SignalLight active tick />
+                <span class="truncate">FETCHING...</span>
+              </div>
+              <SignalRail active variant="sweep" class="mt-1" />
+            </div>
+            <div class="pointer-events-none absolute inset-0 z-10 bg-[url('data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAADCAYAAABS3WWCAAAAE0lEQVQYV2NkYGD4zwABjFAQAwBATgMJy2B8NAAAAABJRU5ErkJggg==')] opacity-20"></div>
+            <div class="absolute left-0 top-0 z-20 bg-scrim/80 px-2 py-0.5 font-mono text-[9px] font-bold text-white chamfer-br">
+              {{ !player.nowPlaying ? 'IDLE' : player.isPaused ? 'PAUSED' : 'PLAYING' }}
+            </div>
+            <div v-if="isBursting" class="pointer-events-none absolute inset-0 z-30 border-2 border-accent bg-accent/20 animate-ping"></div>
+          </button>
+
+          <div class="w-full max-w-[15rem] text-center">
+            <h2 class="m-0 line-clamp-1 text-sm font-bold leading-tight text-medical-900 sm:text-base">
+              {{ player.nowPlaying?.music.name || '系统待机' }}
+            </h2>
+            <p class="mt-0.5 truncate text-[11px] text-medical-600">
+              {{ player.nowPlaying?.music.artists?.join(' / ') || 'WAITING FOR SIGNAL' }}
+            </p>
+            <div class="mt-1.5 flex items-center gap-2 font-mono text-[9px] tabular-nums text-medical-500">
+              <div class="h-1 flex-1 overflow-hidden bg-medical-200/80">
+                <div class="h-full bg-accent transition-[width] duration-200" :style="{ width: bedsideProgressPercent + '%' }"></div>
+              </div>
+              <span class="shrink-0">{{ formatDuration(player.localProgress) }} / {{ formatDuration(player.nowPlaying?.music.duration || 0) }}</span>
+            </div>
+          </div>
+
+          <!-- 播放/切歌 + 音量控件 -->
+          <div class="w-full max-w-[15rem] border border-medical-200 bg-surface-1/75 px-2.5 py-2 backdrop-blur-sm">
+            <div class="flex items-center justify-center gap-2">
+              <button
+                  type="button"
+                  :disabled="player.isPauseLocked && !player.isPaused"
+                  class="flex h-10 w-10 items-center justify-center bg-surface-strong text-white transition-colors hover:bg-accent hover:text-accent-fg disabled:opacity-45"
+                  :aria-label="player.isPaused ? '播放' : '暂停'"
+                  @click="player.togglePause"
+              >
+                <Lock v-if="player.isPauseLocked && !player.isPaused" class="h-4 w-4" />
+                <Play v-else-if="player.isPaused" class="h-4 w-4 fill-current" />
+                <Pause v-else class="h-4 w-4 fill-current" />
+              </button>
+              <button
+                  type="button"
+                  :disabled="isSkipDisabled"
+                  class="relative flex h-10 w-10 items-center justify-center border transition-colors disabled:opacity-45"
+                  :class="voteActive ? 'border-accent bg-accent text-accent-fg' : 'border-medical-200 bg-medical-50 text-medical-700 hover:border-accent hover:text-accent-text'"
+                  :aria-label="skipBtnTitle"
+                  :title="skipBtnTitle"
+                  @click="player.playNext"
+              >
+                <SkipForward class="h-4 w-4 fill-current" />
+                <span v-if="voteCountdownText" class="absolute -right-1 -top-1 bg-scrim px-1 font-mono text-[9px] leading-4 text-white">{{ voteCountdownText }}</span>
+                <span v-else-if="voteBadgeText" class="absolute -right-1 -top-1 bg-accent px-1 font-mono text-[9px] font-bold leading-4 text-accent-fg">{{ voteBadgeText }}</span>
+              </button>
+            </div>
+            <div class="mt-1.5 flex items-center gap-1.5">
+              <button
+                  type="button"
+                  class="flex h-9 w-9 shrink-0 items-center justify-center text-medical-600 hover:text-medical-900"
+                  :aria-label="uiStore.volume === 0 ? '取消静音' : '静音'"
+                  @click="toggleBedsideMute"
+              >
+                <VolumeX v-if="uiStore.volume === 0" class="h-4 w-4" />
+                <Volume1 v-else-if="uiStore.volume < 0.5" class="h-4 w-4" />
+                <Volume2 v-else class="h-4 w-4" />
+              </button>
+              <input
+                  v-model.number="uiStore.volume"
+                  type="range"
+                  min="0"
+                  max="1"
+                  step="0.01"
+                  class="mp-range h-9 flex-1 min-w-0"
+                  aria-label="音量"
+              />
+              <span class="w-8 shrink-0 text-right font-mono text-[10px] tabular-nums text-medical-600">{{ Math.round(uiStore.volume * 100) }}%</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- 右侧：同步歌词 + 音频计量组件 -->
+        <div class="pointer-events-none flex h-full min-h-0 min-w-0 flex-col justify-between gap-2 py-2 pt-8 sm:pt-6">
+          <div class="flex min-h-0 flex-1 flex-col justify-end overflow-hidden font-mono">
+            <div class="mb-1 border-b border-accent/30 pb-1 text-[10px] tracking-widest text-accent-text">
+              {{ parsedLyrics.length ? 'LYRIC_SYSTEM' : (player.nowPlaying ? 'TRACK_DATA · NO LYRIC' : 'TRACK_DATA') }}
+            </div>
+            <div class="flex min-h-0 flex-col justify-end space-y-1 text-xs font-normal leading-tight">
+              <template v-if="parsedLyrics.length === 0">
+                <div v-if="player.nowPlaying" class="w-full font-mono text-[10px]">
+                  <div
+                      v-for="fact in trackFacts"
+                      :key="fact.k"
+                      class="flex items-baseline justify-between gap-2 border-b border-medical-200/60 py-0.5 last:border-0"
+                  >
+                    <span class="tracking-[0.1em] text-medical-500">{{ fact.k }}</span>
+                    <span class="truncate text-medical-800">{{ fact.v }}</span>
+                  </div>
+                </div>
+                <div v-else class="flex items-center text-medical-500 opacity-70">
+                  <span class="mr-1.5 text-[10px] text-accent-text">&gt;</span>IDLE · NO TRACK
+                </div>
+              </template>
+              <div
+                  v-else
+                  v-for="(line, i) in activeLines"
+                  :key="line.time"
+                  class="flex items-start transition-all duration-300"
+                  :class="i === activeLines.length - 1 ? 'font-bold text-medical-900' : 'text-medical-500'"
+              >
+                <span class="mr-1.5 shrink-0 text-[10px] text-accent-text" :class="{ 'animate-pulse': i === activeLines.length - 1 }">&gt;</span>
+                <span class="min-w-0 break-words">{{ line.text }}</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- 音频计量组件（响应式适配床头柜右侧栏） -->
+          <div class="relative ml-auto w-full max-w-[240px] shrink-0 select-none font-mono text-[9.5px] text-medical-500 sm:text-[10px]" aria-label="音量计">
+            <div class="absolute inset-0 bg-medical-50/78 chamfer-tl"></div>
+            <span ref="srRef" role="status" aria-live="polite" class="sr-only"></span>
+            <div ref="telemetryRef" aria-hidden="true" class="relative flex flex-col gap-1 px-2 py-1.5">
+              <div class="flex items-baseline justify-between tracking-[0.14em] text-medical-500">
+                <span class="truncate">AUDIO_TELEMETRY</span>
+                <span class="shrink-0 text-[8.5px]">REL dB</span>
+              </div>
+              <div v-for="band in telemetryBands" :key="band.key" :data-band="band.key" class="flex items-center gap-1.5 sm:gap-2">
+                <span class="w-7 shrink-0 text-[8.5px] tracking-[0.1em]">{{ band.label }}</span>
+                <span class="relative h-1.5 flex-1 overflow-hidden bg-medical-200/70">
+                  <span class="telem-bar"></span>
+                  <span class="telem-peak"></span>
+                </span>
+                <span class="telem-value w-9 shrink-0 text-right text-[9.5px] tabular-nums text-medical-800">---</span>
+              </div>
+              <div class="flex items-baseline justify-between gap-1 border-t border-medical-200/60 pt-1 text-[8.5px] tabular-nums text-medical-600 sm:text-[9.5px]">
+                <span>C <span data-meta="crest">0.0</span></span>
+                <span>P <span data-meta="peak">0.0</span></span>
+                <span>R <span data-meta="rms">0.0</span></span>
+                <span data-meta="clip" class="text-danger" style="visibility: hidden">CLIP!</span>
+              </div>
+              <div class="hidden space-y-0.5 pt-0.5 text-[8.5px] leading-tight tabular-nums sm:block">
+                <div data-line></div>
+                <div data-line></div>
+                <div data-line></div>
+              </div>
+              <div data-meta="link" class="truncate pt-0.5 text-[8.5px] text-medical-500">LINK SEARCHING · QUEUE 0</div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
 
     <!-- 移动端：独立纵向流式布局。桌面那套绝对定位的歌词/遥测/封面在窄屏会互相压叠，
          这里不再复用，改为封面 → 标题 → 歌词/曲目信息 的自然顺序，内容可滚动。 -->
-    <div v-if="isMobile" class="relative h-full overflow-y-auto mp-scroll">
+    <div v-else-if="isMobile" class="relative h-full overflow-y-auto mp-scroll">
       <div aria-hidden="true" class="pointer-events-none absolute inset-0 opacity-40">
         <div class="absolute inset-0 bg-[linear-gradient(rgb(var(--medical-900)/0.04)_1px,transparent_1px),linear-gradient(90deg,rgb(var(--medical-900)/0.04)_1px,transparent_1px)] bg-[size:32px_32px]"></div>
       </div>
@@ -310,7 +517,7 @@
     </div>
     </div>
     <!-- 右侧：音频遥测（真实测量；B1 三频段电平 + B4 带时间戳的滚动日志） -->
-    <div v-if="!isMobile || wallpaper.active" class="console-telemetry absolute bottom-8 right-8 z-20 w-[240px] select-none font-mono text-[10px] text-medical-500 pointer-events-none" aria-label="音量计">
+    <div v-if="!isBedsideWallpaper && (!isMobile || wallpaper.active)" class="console-telemetry absolute bottom-8 right-8 z-20 w-[240px] select-none font-mono text-[10px] text-medical-500 pointer-events-none" aria-label="音量计">
       <div class="absolute inset-0 bg-medical-50/72 chamfer-tl"></div>
       <!-- 屏读摘要：视觉面板是装饰，但「音频是否在跑」是唯一可信状态，2 秒低频播报一次 -->
       <span ref="srRef" role="status" aria-live="polite" class="sr-only"></span>
@@ -365,8 +572,11 @@ import { useUiStore } from '../stores/ui';
 import CoverImage from './CoverImage.vue';
 import SignalLight from './SignalLight.vue';
 import SignalRail from './SignalRail.vue';
-import { formatDuration, PLATFORM_LABEL } from '../logic/searchMerge.js';
-import { Activity, Zap } from 'lucide-vue-next';
+import { formatDuration as formatTrackDuration, PLATFORM_LABEL } from '../logic/searchMerge.js';
+import { formatDuration } from '../utils/format';
+import { isVoteActive, skipButtonLabel, voteBadge, voteCountdown } from '../logic/voteUi';
+import { isBedsideWallpaperViewport, bedsideRingCoverBasis } from '../logic/bedsideLayout.js';
+import { Activity, Zap, Play, Pause, SkipForward, Volume2, Volume1, VolumeX, Lock, X } from 'lucide-vue-next';
 
 const userStore = useUserStore();
 const player = usePlayerStore();
@@ -388,8 +598,74 @@ const lights = new PointLights();
 const wordLetters = computed(() => Array.from((uiStore.backWords || 'MUSIC PARTY').toUpperCase()));
 const coverBoxRef = ref(null);
 const currentCover = computed(() => player.nowPlaying?.music.coverUrl);
-const { width } = useWindowSize();
+const { width, height } = useWindowSize();
+const coarsePointer = ref(typeof window !== 'undefined' && !!window.matchMedia?.('(pointer: coarse)')?.matches);
 const isMobile = computed(() => width.value < 768);
+const isBedsideWallpaper = computed(() => isBedsideWallpaperViewport({
+  wallpaperActive: wallpaper.active,
+  width: width.value,
+  height: height.value,
+  coarsePointer: coarsePointer.value
+}));
+
+const bedsideProgressPercent = computed(() => {
+  const dur = player.nowPlaying?.music?.duration || 0;
+  if (!dur) return 0;
+  return Math.min(100, (player.localProgress / dur) * 100);
+});
+
+const lastBedsideVolume = ref(0.5);
+const toggleBedsideMute = () => {
+  if (uiStore.volume > 0) {
+    lastBedsideVolume.value = uiStore.volume;
+    uiStore.setVolume(0);
+  } else {
+    uiStore.setVolume(lastBedsideVolume.value > 0 ? lastBedsideVolume.value : 0.5);
+  }
+};
+
+const canVote = computed(() => {
+  if (!player.nowPlaying || userStore.isGuest) return false;
+  return player.nowPlaying.enqueuedById !== userStore.userToken;
+});
+const waitTimeLeft = computed(() => {
+  if (!player.isVoteSkipEnabled || !player.nowPlaying) return 0;
+  const elapsedSec = Math.floor(player.localProgress / 1000);
+  return Math.max(0, player.voteSkipWaitTime - elapsedSec);
+});
+const isSkipDisabled = computed(() => {
+  if (player.isSkipLocked) return true;
+  if (player.isVoteSkipEnabled) {
+    if (!canVote.value) return false;
+    return waitTimeLeft.value > 0;
+  }
+  return false;
+});
+const voteActive = computed(() => isVoteActive({
+  enabled: player.isVoteSkipEnabled,
+  canVote: canVote.value,
+  hasVoted: player.hasVoted
+}));
+const skipBtnTitle = computed(() => skipButtonLabel({
+  locked: player.isSkipLocked,
+  enabled: player.isVoteSkipEnabled,
+  canVote: canVote.value,
+  waitSeconds: waitTimeLeft.value,
+  votes: player.currentVotes,
+  eligible: player.eligibleUsers,
+  hasVoted: player.hasVoted
+}));
+const voteBadgeText = computed(() => voteBadge({
+  enabled: player.isVoteSkipEnabled,
+  canVote: canVote.value,
+  votes: player.currentVotes,
+  eligible: player.eligibleUsers
+}));
+const voteCountdownText = computed(() => voteCountdown({
+  enabled: player.isVoteSkipEnabled,
+  canVote: canVote.value,
+  waitSeconds: waitTimeLeft.value
+}));
 
 // 无歌词时（B站 / SoundCloud / YouTube）不留空白：显示可核对的曲目事实，
 // 同时把「解析/缓存/队列」这些真实状态露出来。
@@ -405,7 +681,7 @@ const trackFacts = computed(() => {
           : item ? 'RESOLVING' : 'ON AIR';
   return [
     { k: 'SOURCE', v: PLATFORM_LABEL[music.platform] || music.platform || '—' },
-    { k: 'LENGTH', v: music.duration > 0 ? formatDuration(music.duration) : '—' },
+    { k: 'LENGTH', v: music.duration > 0 ? formatTrackDuration(music.duration) : '—' },
     { k: 'REQUEST', v: userStore.resolveName(np.enqueuedById, np.enqueuedByName) },
     { k: 'PIPELINE', v: pipeline },
     { k: 'QUEUE', v: `${player.queue.length} TRACKS` }
@@ -427,7 +703,7 @@ const metaLine = computed(() => {
   const np = player.nowPlaying;
   if (!np?.music) return '';
   const platform = PLATFORM_LABEL[np.music.platform] || np.music.platform || '';
-  const length = np.music.duration > 0 ? formatDuration(np.music.duration) : '';
+  const length = np.music.duration > 0 ? formatTrackDuration(np.music.duration) : '';
   return [platform, length, `${player.queue.length} TRACKS`].filter(Boolean).join(' · ');
 });
 
@@ -532,7 +808,10 @@ const refreshVisualizerMetrics = () => {
     canvas.style.height = `${size}px`;
   }
   visualizer.fitResolution();
-  visualizer.layoutRings(coverBoxRef.value?.offsetWidth || 0);
+  const coverBasis = isBedsideWallpaper.value && host
+    ? bedsideRingCoverBasis(host.clientWidth, host.clientHeight)
+    : (coverBoxRef.value?.offsetWidth || 0);
+  visualizer.layoutRings(coverBasis);
 };
 
 // 监听状态变化以控制 Visualizer
@@ -635,13 +914,14 @@ watch(lightsRef, (canvas) => {
   if (canvas) lights.mount(canvas);
 }, { flush: 'post' });
 
+watch(isBedsideWallpaper, async () => {
+  await nextTick();
+  refreshVisualizerMetrics();
+});
+
 watch(wordRef, (root) => {
   if (!root) wordmark.unmount();
   else wordmark.attach(root);
-}, { flush: 'post' });
-
-watch([telemetryRef, srRef], ([root, summary]) => {
-  telemetry.attach(root, summary);
 }, { flush: 'post' });
 
 onMounted(() => {
