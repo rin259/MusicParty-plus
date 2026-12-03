@@ -19,6 +19,90 @@
           <p class="mt-2 text-xs text-medical-500">当前为{{ appearance.resolvedMode === 'dark' ? '深色' : '浅色' }}，跟随系统会自动响应设备外观变化。</p>
         </fieldset>
 
+        <section aria-labelledby="typography-settings-title" class="border-t border-medical-200 pt-5">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <h3 id="typography-settings-title" class="text-sm font-bold">界面字体</h3>
+            <button
+                v-if="localFontsSupported"
+                type="button"
+                :disabled="loadingLocalFonts"
+                class="min-h-9 border border-medical-200 bg-medical-50 px-2.5 text-xs font-bold text-medical-700 hover:border-accent hover:text-accent-text disabled:opacity-50"
+                @click="loadLocalFonts"
+            >
+              {{ loadingLocalFonts ? '读取中…' : (installedFonts.length ? `已读取 ${installedFonts.length} 款本机字体` : '读取本机字体') }}
+            </button>
+          </div>
+          <p class="mt-1.5 text-xs leading-relaxed text-medical-600">从本机已安装字体中选择，即时预览；歌词与音频遥测跟随等宽字体。</p>
+          <p v-if="localFontNotice" class="mt-2 border border-medical-200 bg-medical-50 px-2.5 py-2 text-xs text-medical-600">{{ localFontNotice }}</p>
+
+          <div class="mt-3 space-y-4">
+            <div v-for="slot in fontSlots" :key="slot.key" class="border border-medical-200 bg-medical-50 p-3">
+              <div class="flex items-center justify-between gap-2">
+                <label :for="`font-input-${slot.key}`" class="text-xs font-bold text-medical-800">{{ slot.label }}</label>
+                <button
+                    type="button"
+                    class="text-xs font-bold text-medical-500 hover:text-accent-text disabled:opacity-40"
+                    :disabled="!draft.fonts[slot.key]"
+                    @click="draft.fonts[slot.key] = ''; preview()"
+                >恢复默认</button>
+              </div>
+              <div class="mt-2 flex items-center gap-2">
+                <input
+                    :id="`font-input-${slot.key}`"
+                    v-model="draft.fonts[slot.key]"
+                    type="text"
+                    maxlength="80"
+                    spellcheck="false"
+                    :placeholder="slot.placeholder"
+                    class="h-10 min-w-0 flex-1 border border-medical-200 bg-surface-1 px-2.5 text-xs text-medical-900 outline-none focus:border-accent"
+                    @input="preview"
+                />
+                <button
+                    v-if="installedFonts.length"
+                    type="button"
+                    class="h-10 shrink-0 border px-2.5 text-xs font-bold"
+                    :class="selected(activeFontPicker === slot.key)"
+                    @click="toggleFontPicker(slot.key)"
+                >{{ activeFontPicker === slot.key ? '收起列表' : '本机列表' }}</button>
+              </div>
+              <div class="mt-2 flex flex-wrap gap-1.5">
+                <button
+                    v-for="name in slot.suggestions"
+                    :key="name"
+                    type="button"
+                    :aria-pressed="draft.fonts[slot.key] === name"
+                    class="min-h-8 border px-2 text-[11px]"
+                    :class="selected(draft.fonts[slot.key] === name)"
+                    :style="{ fontFamily: name }"
+                    @click="draft.fonts[slot.key] = name; preview()"
+                >{{ name }}</button>
+              </div>
+              <div v-if="installedFonts.length && activeFontPicker === slot.key" class="mt-2.5 border border-medical-200 bg-surface-1 p-2">
+                <input
+                    v-model="fontSearch"
+                    type="search"
+                    placeholder="筛选本机字体名…"
+                    aria-label="筛选本机字体名"
+                    class="h-9 w-full border border-medical-200 bg-medical-50 px-2.5 text-xs text-medical-900 outline-none focus:border-accent"
+                />
+                <div class="mt-2 max-h-40 space-y-1 overflow-y-auto pr-1">
+                  <button
+                      v-for="family in filteredInstalledFonts"
+                      :key="family"
+                      type="button"
+                      class="flex min-h-9 w-full items-center justify-between gap-2 border px-2.5 py-1.5 text-left text-xs"
+                      :class="selected(draft.fonts[slot.key] === family)"
+                      @click="draft.fonts[slot.key] = family; preview()"
+                  >
+                    <span class="truncate" :style="{ fontFamily: JSON.stringify(family) }">{{ family }}</span>
+                    <span class="shrink-0 font-mono text-[10px] text-medical-500" :style="{ fontFamily: JSON.stringify(family) }">Aa 永</span>
+                  </button>
+                  <p v-if="!filteredInstalledFonts.length" class="py-3 text-center text-xs text-medical-500">没有匹配的本机字体</p>
+                </div>
+              </div>
+            </div>
+          </div>
+        </section>
         <section aria-labelledby="wallpaper-settings-title" class="border-t border-medical-200 pt-5">
           <h3 id="wallpaper-settings-title" class="text-sm font-bold">壁纸模式</h3>
           <p class="mt-1.5 text-xs leading-relaxed text-medical-600">死区是从屏幕边缘向内的偏移。鼠标越过死区、进入反应距离内时，对应栏会展开。</p>
@@ -111,13 +195,13 @@
 
         <section aria-label="主题预览" class="border border-medical-200 bg-medical-50 p-3">
           <div class="flex items-center gap-2"><span class="h-2.5 w-2.5 bg-accent" aria-hidden="true"></span><span class="text-sm font-bold">MUSIC PARTY</span><span class="ml-auto text-xs text-medical-500">主题预览</span></div>
-          <div class="mt-3 flex items-center gap-3 border border-medical-200 bg-surface-1 p-3"><div class="flex-1"><p class="text-sm font-bold">一起听歌</p><p class="text-xs text-medical-500">正文、面板、焦点和按钮同步更新</p></div><span class="shrink-0 bg-accent px-3 py-2 text-xs font-bold text-accent-fg">主操作</span></div>
+          <div class="mt-3 flex items-center gap-3 border border-medical-200 bg-surface-1 p-3"><div class="flex-1"><p class="text-sm font-bold">一起听歌</p><p class="text-xs text-medical-500">正文、面板、焦点和按钮同步更新</p><p class="mt-1 font-mono text-[11px] text-medical-600">&gt; LYRIC_SYSTEM · 01:24 / 03:45 同步歌词</p><p class="mt-1 font-mono text-[11px] text-medical-600">&gt; LYRIC_SYSTEM · 01:24 / 03:45 同步歌词</p></div><span class="shrink-0 bg-accent px-3 py-2 text-xs font-bold text-accent-fg">主操作</span></div>
           <div class="mt-2 flex flex-wrap gap-3 text-xs"><span class="text-accent-text">强调文字</span><span class="text-success">成功</span><span class="text-warn">警告</span><span class="text-danger">错误</span></div>
         </section>
 
         <details class="border-t border-medical-200 pt-3">
           <summary class="flex min-h-11 cursor-pointer items-center text-sm font-bold">导入／导出主题</summary>
-          <p class="my-2 text-xs text-medical-500">JSON 只包含配色，不含账号、房间或歌曲信息。导入后先预览，再点保存。</p>
+          <p class="my-2 text-xs text-medical-500">JSON 只包含配色与字体，不含账号、房间或歌曲信息。导入后先预览，再点保存。</p>
           <label class="block text-xs text-medical-600" for="theme-json">主题 JSON</label>
           <textarea id="theme-json" v-model="jsonDraft" rows="5" spellcheck="false" class="mt-1 w-full resize-y border border-medical-200 bg-medical-50 p-2 font-mono text-xs text-medical-900" placeholder="粘贴主题 JSON"></textarea>
           <div class="mt-2 flex flex-wrap gap-2">
@@ -151,7 +235,8 @@ import {
     VISUALIZER_GAIN_PRESETS,
     normalizeVisualizerSettings
 } from '../logic/visualizerSettings.js';
-import { DEFAULT_APPEARANCE, THEME_PRESETS, normalizeAppearance, normalizeHex, parseAppearance, readableColor, hexRgb, rgbHex } from '../logic/theme.js';
+import { DEFAULT_APPEARANCE, THEME_PRESETS, LOCAL_SANS_SUGGESTIONS, LOCAL_MONO_SUGGESTIONS, normalizeAppearance, normalizeHex, parseAppearance, readableColor, hexRgb, rgbHex } from '../logic/theme.js';
+import { supportsLocalFontAccess, queryInstalledFontFamilies } from '../logic/localFonts.js';
 import ThemeColorField from './ThemeColorField.vue';
 import { useFocusTrap } from '../composables/useFocusTrap.js';
 
@@ -161,6 +246,34 @@ const visualizerStore = useVisualizerStore();
 const wallpaperDraft = reactive(normalizeWallpaperSettings(wallpaper.settings));
 const visualizerDraft = reactive(normalizeVisualizerSettings(visualizerStore.settings));
 const visualizerPresets = VISUALIZER_GAIN_PRESETS;
+const localFontsSupported = supportsLocalFontAccess();
+const installedFonts = ref([]);
+const loadingLocalFonts = ref(false);
+const localFontNotice = ref(localFontsSupported ? '' : '当前浏览器不支持自动读取本机字体列表，可直接选择推荐项或输入本机已安装字体名。');
+const activeFontPicker = ref('');
+const fontSearch = ref('');
+const fontSlots = [
+    { key: 'sans', label: '界面正文字体 (Sans)', placeholder: '默认：Noto Sans SC', suggestions: LOCAL_SANS_SUGGESTIONS },
+    { key: 'mono', label: '等宽与歌词字体 (Mono)', placeholder: '默认：JetBrains Mono', suggestions: LOCAL_MONO_SUGGESTIONS }
+];
+const filteredInstalledFonts = computed(() => {
+    const q = fontSearch.value.trim().toLowerCase();
+    const list = q ? installedFonts.value.filter(name => name.toLowerCase().includes(q)) : installedFonts.value;
+    return list.slice(0, 120);
+});
+async function loadLocalFonts() {
+    loadingLocalFonts.value = true;
+    localFontNotice.value = '';
+    const res = await queryInstalledFontFamilies();
+    installedFonts.value = res.families;
+    localFontNotice.value = res.error;
+    if (res.families.length && !activeFontPicker.value) activeFontPicker.value = 'sans';
+    loadingLocalFonts.value = false;
+}
+function toggleFontPicker(slotKey) {
+    activeFontPicker.value = activeFontPicker.value === slotKey ? '' : slotKey;
+    fontSearch.value = '';
+}
 const wallpaperMetrics = [
     { key: 'deadZone', label: '死区', min: 0 },
     { key: 'reaction', label: '反应距离', min: 1 }

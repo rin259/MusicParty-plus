@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { APPEARANCE_KEY, APPEARANCE_BOOT_KEY, DEFAULT_APPEARANCE, normalizeHex, normalizeAppearance, parseAppearance, buildTheme, contrast } from './theme.js';
+import { APPEARANCE_KEY, APPEARANCE_BOOT_KEY, DEFAULT_APPEARANCE, DEFAULT_FONT_STACKS, normalizeHex, normalizeFontFamily, buildFontStack, normalizeAppearance, parseAppearance, buildTheme, contrast } from './theme.js';
 import { createThemeRuntime } from './themeRuntime.js';
 import { seedFromPixels, extractCoverColor } from './monet.js';
 
@@ -123,5 +123,33 @@ test('setMonetAccent is idempotent and does not dispatch redundant events', () =
     assert.equal(events, 1, 'identical accent must not re-dispatch or recalculate');
     f.runtime.setMonetAccent('#00ff00');
     assert.equal(events, 2);
+    f.runtime.dispose();
+});
+
+test('custom local fonts sanitize unsafe input, stay backward-compatible, and sync to CSS variables', () => {
+    assert.equal(normalizeFontFamily('  LXGW   WenKai '), 'LXGW WenKai');
+    assert.equal(normalizeFontFamily('Bad;url(x)'), '');
+    assert.throws(() => normalizeFontFamily('Bad;url(x)', { strict: true }));
+    assert.throws(() => normalizeFontFamily('inherit', { strict: true }));
+    assert.equal(buildFontStack('', 'sans'), DEFAULT_FONT_STACKS.sans);
+    assert.ok(buildFontStack('Consolas', 'mono').startsWith('"Consolas", '));
+    assert.ok(buildFontStack('system-ui', 'sans').startsWith('system-ui, '));
+
+    // Legacy v1 JSON without fonts field remains strictly valid
+    const legacy = { ...DEFAULT_APPEARANCE };
+    delete legacy.fonts;
+    const parsedLegacy = parseAppearance(JSON.stringify(legacy));
+    assert.deepEqual(parsedLegacy.fonts, { sans: '', mono: '' });
+
+    const f = fakeRuntime();
+    f.runtime.preview({ ...DEFAULT_APPEARANCE, fonts: { sans: 'PingFang SC', mono: 'Consolas' } });
+    assert.ok(f.css.get('--font-sans').startsWith('"PingFang SC", '));
+    assert.ok(f.css.get('--font-mono').startsWith('"Consolas", '));
+    f.runtime.cancel();
+    assert.equal(f.css.get('--font-sans'), DEFAULT_FONT_STACKS.sans);
+    f.runtime.save({ ...DEFAULT_APPEARANCE, fonts: { sans: 'MiSans', mono: 'Fira Code' } });
+    const boot = JSON.parse(f.storageMap.get(APPEARANCE_BOOT_KEY));
+    assert.ok(boot.fonts.sans.startsWith('"MiSans", '));
+    assert.ok(boot.fonts.mono.startsWith('"Fira Code", '));
     f.runtime.dispose();
 });
