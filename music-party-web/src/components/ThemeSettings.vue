@@ -103,6 +103,7 @@
             </div>
           </div>
         </section>
+
         <section aria-labelledby="wallpaper-settings-title" class="border-t border-medical-200 pt-5">
           <h3 id="wallpaper-settings-title" class="text-sm font-bold">壁纸模式</h3>
           <p class="mt-1.5 text-xs leading-relaxed text-medical-600">死区是从屏幕边缘向内的偏移。鼠标越过死区、进入反应距离内时，对应栏会展开。</p>

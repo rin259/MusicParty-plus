@@ -433,18 +433,6 @@ const metaLine = computed(() => {
 
 const mobileFacts = computed(() => trackFacts.value.filter((fact) => fact.k !== 'REQUEST'));
 
-const mobileCurrentLine = computed(() => {
-  if (!parsedLyrics.value.length) return '';
-  const idx = currentLineIndex.value;
-  return (idx < 0 ? parsedLyrics.value[0] : parsedLyrics.value[idx])?.text || '';
-});
-
-const mobileNextLine = computed(() => {
-  if (!parsedLyrics.value.length) return '';
-  const idx = Math.max(0, currentLineIndex.value);
-  return parsedLyrics.value[idx + 1]?.text || '';
-});
-
 const danmakuMessages = ref([]);
 const danmakuTimers = new Set();
 
@@ -495,16 +483,6 @@ const triggerBurst = () => {
 // === 歌词逻辑 ===
 const parsedLyrics = ref([]);
 const currentLineIndex = ref(-1);
-
-const activeLines = computed(() => {
-  const idx = currentLineIndex.value;
-  if (parsedLyrics.value.length === 0) return [];
-  const historyCount = isMobile.value ? 5 : 10;
-  const start = Math.max(0, idx - historyCount);
-  const end = Math.min(parsedLyrics.value.length, idx + 1);
-  if (idx === -1) return parsedLyrics.value.slice(0, 3);
-  return parsedLyrics.value.slice(start, end);
-});
 
 
 watch(() => player.lyricText, (newVal) => {
