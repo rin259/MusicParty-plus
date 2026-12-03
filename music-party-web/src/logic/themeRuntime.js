@@ -24,6 +24,10 @@ export function createThemeRuntime({ win, doc, storage }) {
         root.dataset.theme = mode;
         root.style.colorScheme = mode;
         for (const [key, rgb] of Object.entries(palette.tokens)) root.style.setProperty(`--${key}`, rgb.join(' '));
+        if (palette.fonts) {
+            root.style.setProperty('--font-sans', palette.fonts.sans);
+            root.style.setProperty('--font-mono', palette.fonts.mono);
+        }
         for (const meta of doc.querySelectorAll('meta[name="theme-color"]')) meta.setAttribute('content', palette.background);
         root.dataset.accent = palette.accent.join(' ');
         const snapshot = getSnapshot();
@@ -46,10 +50,12 @@ export function createThemeRuntime({ win, doc, storage }) {
             // Pre-paint cache is derived data, not a second source of truth.
             // Cache both modes; never persist a remote cover URL or extracted art.
             try {
+                const lightTheme = buildTheme(current, 'light');
                 storage.setItem(APPEARANCE_BOOT_KEY, JSON.stringify({
                     preference: JSON.stringify(current), mode: current.mode,
-                    light: buildTheme(current, 'light').tokens,
-                    dark: buildTheme(current, 'dark').tokens
+                    light: lightTheme.tokens,
+                    dark: buildTheme(current, 'dark').tokens,
+                    fonts: lightTheme.fonts
                 }));
             } catch { /* Optional pre-paint cache must not invalidate a saved preference. */ }
         }

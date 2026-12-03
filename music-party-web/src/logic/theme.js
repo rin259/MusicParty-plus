@@ -2,10 +2,55 @@ import { CorePalette, argbFromHex, hexFromArgb } from '@material/material-color-
 
 export const APPEARANCE_KEY = 'mp_appearance_v1';
 export const APPEARANCE_BOOT_KEY = 'mp_appearance_boot_v1';
+export const DEFAULT_FONT_STACKS = {
+    sans: '"Noto Sans SC", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "微软雅黑", system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif',
+    mono: '"JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace, "PingFang SC", "Microsoft YaHei"'
+};
+export const LOCAL_SANS_SUGGESTIONS = [
+    'PingFang SC', 'Microsoft YaHei', 'HarmonyOS Sans SC', 'MiSans',
+    'LXGW WenKai', 'Source Han Sans SC', 'Segoe UI', 'system-ui'
+];
+export const LOCAL_MONO_SUGGESTIONS = [
+    'Cascadia Mono', 'Consolas', 'SF Mono', 'Fira Code',
+    'Sarasa Mono SC', 'Maple Mono', 'ui-monospace'
+];
+const GENERIC_FONT_FAMILIES = new Set([
+    'sans-serif', 'serif', 'monospace', 'system-ui', 'ui-sans-serif',
+    'ui-serif', 'ui-monospace', 'cursive', 'fantasy'
+]);
+const CSS_WIDE_KEYWORDS = new Set(['inherit', 'initial', 'unset', 'revert', 'revert-layer']);
+const SAFE_FONT_FAMILY_RE = /^[\p{L}\p{N}\s._+-]+$/u;
+
+export function normalizeFontFamily(value, { strict = false } = {}) {
+    if (value === undefined || value === null || value === '') return '';
+    if (typeof value !== 'string') {
+        if (strict) throw new Error('字体名称必须是字符串');
+        return '';
+    }
+    const cleaned = value.trim().replace(/\s+/g, ' ');
+    if (!cleaned) return '';
+    if (cleaned.length > 80 || CSS_WIDE_KEYWORDS.has(cleaned.toLowerCase()) || !SAFE_FONT_FAMILY_RE.test(cleaned)) {
+        if (strict) throw new Error('字体名称包含不支持的字符或过长');
+        return '';
+    }
+    return cleaned;
+}
+
+export function buildFontStack(family, kind = 'sans') {
+    const fallback = kind === 'mono' ? DEFAULT_FONT_STACKS.mono : DEFAULT_FONT_STACKS.sans;
+    const normalized = normalizeFontFamily(family);
+    if (!normalized) return fallback;
+    const lead = GENERIC_FONT_FAMILIES.has(normalized.toLowerCase())
+        ? normalized.toLowerCase()
+        : `"${normalized}"`;
+    return `${lead}, ${fallback}`;
+}
+
 export const DEFAULT_APPEARANCE = {
     version: 1, mode: 'system', source: 'manual', accent: '#f97316',
     light: { background: '#f9fafb', surface: '#ffffff' },
-    dark: { background: '#0e1116', surface: '#161a22' }
+    dark: { background: '#0e1116', surface: '#161a22' },
+    fonts: { sans: '', mono: '' }
 };
 export const THEME_PRESETS = [
     { name: '标志橙', color: '#f97316' }, { name: '海洋蓝', color: '#2563eb' },
@@ -63,6 +108,17 @@ export function normalizeAppearance(raw = {}, { strict = false } = {}) {
         result[name] = {};
         for (const key of ['background', 'surface']) result[name][key] = color(raw[name]?.[key], DEFAULT_APPEARANCE[name][key]);
     }
+    if (raw.fonts === undefined) {
+        result.fonts = { sans: '', mono: '' };
+    } else if (!raw.fonts || typeof raw.fonts !== 'object' || Array.isArray(raw.fonts)) {
+        if (strict) throw new Error('字体配置格式无效');
+        result.fonts = { sans: '', mono: '' };
+    } else {
+        result.fonts = {
+            sans: normalizeFontFamily(raw.fonts.sans, { strict }),
+            mono: normalizeFontFamily(raw.fonts.mono, { strict })
+        };
+    }
     return result;
 }
 export function parseAppearance(text) {
@@ -112,5 +168,9 @@ export function buildTheme(appearance, resolvedMode = 'light', accentOverride = 
         tokens[`${name}-border`] = mixRgb(surface, tokens[name], 0.4);
         tokens[`${name}-fg`] = readableColor([255, 255, 255], [tokens[name]]);
     }
-    return { mode, tokens, background: rgbHex(background), accent, hover, glow: tokens['accent-glow'] };
+    const fonts = {
+        sans: buildFontStack(prefs.fonts.sans, 'sans'),
+        mono: buildFontStack(prefs.fonts.mono, 'mono')
+    };
+    return { mode, tokens, fonts, background: rgbHex(background), accent, hover, glow: tokens['accent-glow'] };
 }
