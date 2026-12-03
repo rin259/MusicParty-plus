@@ -1,0 +1,258 @@
+// Headless Playwright verification for Mobile Landscape Immersive (Bedside) Mode.
+import assert from 'node:assert/strict';
+import { fileURLToPath } from 'node:url';
+import { createServer } from 'vite';
+import { createMockRoomPlugin } from '../scripts/bedside-preview.mjs';
+
+const { chromium } = await import(process.env.PLAYWRIGHT_MODULE || 'playwright');
+
+const ANDROID_UA = 'Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Mobile Safari/537.36';
+const IPHONE_UA = 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1';
+const DESKTOP_UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36';
+
+const WEB_ROOT = fileURLToPath(new URL('..', import.meta.url));
+process.chdir(WEB_ROOT);
+
+const server = await createServer({
+    root: WEB_ROOT,
+    plugins: [createMockRoomPlugin()],
+    server: { host: '127.0.0.1', port: 0, open: false, proxy: {} }
+});
+
+let browser;
+try {
+    await server.listen();
+    const origin = `http://127.0.0.1:${server.httpServer.address().port}`;
+    browser = await chromium.launch({
+        headless: true,
+        ...(process.env.CHROMIUM_PATH ? { executablePath: process.env.CHROMIUM_PATH } : {}),
+        args: ['--no-sandbox']
+    });
+
+    async function openRoom({ userAgent, viewport, stubFullscreen = 'supported' }) {
+        const context = await browser.newContext({ userAgent, viewport, colorScheme: 'dark' });
+        await context.route('https://fonts.googleapis.com/**', route => route.abort());
+        await context.route('https://fonts.gstatic.com/**', route => route.abort());
+        await context.addInitScript((fsMode) => {
+            localStorage.setItem('mp_tutorial_done_v1', 'true');
+            localStorage.setItem('mp_username', 'Tester');
+            window.__fsCalls = 0;
+            if (fsMode === 'unsupported') {
+                Object.defineProperty(document, 'fullscreenEnabled', { configurable: true, get: () => false });
+                Object.defineProperty(Element.prototype, 'requestFullscreen', { configurable: true, value: undefined });
+                Object.defineProperty(Element.prototype, 'webkitRequestFullscreen', { configurable: true, value: undefined });
+            } else if (fsMode === 'supported') {
+                let fsEl = null;
+                Object.defineProperty(document, 'fullscreenEnabled', { configurable: true, get: () => true });
+                Object.defineProperty(document, 'fullscreenElement', { configurable: true, get: () => fsEl });
+                Object.defineProperty(Element.prototype, 'requestFullscreen', {
+                    configurable: true,
+                    value: async function () {
+                        window.__fsCalls++;
+                        fsEl = this;
+                        document.dispatchEvent(new Event('fullscreenchange'));
+                    }
+                });
+                document.exitFullscreen = async () => {
+                    fsEl = null;
+                    document.dispatchEvent(new Event('fullscreenchange'));
+                };
+            }
+        }, stubFullscreen);
+        const page = await context.newPage();
+        const errors = [];
+        page.on('pageerror', e => errors.push(e.message));
+        await page.goto(`${origin}/?room=bedside-demo`);
+        await page.waitForSelector('#tutorial-like', { timeout: 10000 });
+        return { context, page, errors };
+    }
+
+    // 1. Desktop UA landscape + wallpaper mode must NOT activate Bedside Mode.
+    {
+        const { context, page, errors } = await openRoom({
+            userAgent: DESKTOP_UA,
+            viewport: { width: 956, height: 440 }
+        });
+        await page.getByRole('button', { name: '进入壁纸模式' }).click();
+        await page.waitForTimeout(200);
+        assert.equal(await page.locator('.bedside-stage').count(), 0, 'Desktop UA must not enter Bedside Mode');
+        assert.ok(await page.locator('.spectral-word').count() > 0, 'Desktop wallpaper keeps spectral wordmark');
+        assert.deepEqual(errors, []);
+        await context.close();
+    }
+
+    // 2. Mobile UA portrait + wallpaper mode: stays portrait (no Bedside Mode, no fullscreen),
+    //    then rotating to landscape enters Bedside Mode with circular fullscreen button,
+    //    and exiting fullscreen stays in Bedside Mode (decoupled).
+    {
+        const { context, page, errors } = await openRoom({
+            userAgent: ANDROID_UA,
+            viewport: { width: 440, height: 956 }
+        });
+        await page.getByRole('button', { name: '打开菜单' }).click();
+        await page.getByRole('button', { name: '进入壁纸模式' }).click();
+        await page.waitForTimeout(200);
+        assert.equal(await page.locator('.bedside-stage').count(), 0, 'Portrait must not enter Bedside Mode');
+        assert.equal(await page.evaluate(() => window.__fsCalls), 0, 'Portrait entry must not request fullscreen');
+
+        // Rotate phone to landscape
+        await page.setViewportSize({ width: 956, height: 440 });
+        await page.waitForSelector('.bedside-stage');
+        await page.waitForSelector('.bedside-lyric-row');
+        await page.waitForTimeout(350);
+
+        const checks = await page.evaluate(() => {
+            const stage = document.querySelector('.bedside-stage');
+            const spectralWord = document.querySelector('.spectral-word');
+            const canvases = stage.querySelectorAll('canvas');
+            const cover = stage.querySelector('.studio-cover');
+            const badge = cover?.textContent?.includes('PLAYING');
+            const pauseBtn = stage.querySelector('.bedside-pause-btn');
+            const pauseBg = pauseBtn ? getComputedStyle(pauseBtn).backgroundColor : '';
+            const range = stage.querySelector('input.mp-range');
+            const lyricPane = stage.querySelector('.bedside-lyric-pane');
+            const lyricZ = Number(getComputedStyle(lyricPane).zIndex) || 0;
+            const dock = document.querySelector('.bedside-bottom-right-dock');
+            const dockZ = Number(getComputedStyle(dock).zIndex) || 0;
+            const telemetryCard = document.querySelector('.bedside-telemetry');
+            const telemetryRect = telemetryCard?.getBoundingClientRect();
+            const glass = document.querySelector('.bedside-telemetry-glass');
+            const backdrop = glass ? (getComputedStyle(glass).backdropFilter || getComputedStyle(glass).webkitBackdropFilter) : '';
+            const fsBtn = document.querySelector('.bedside-fullscreen-btn');
+            const titleBox = stage.querySelector('.bedside-title-marquee');
+            const artistBox = stage.querySelector('.bedside-artist-marquee');
+            const addBtn = stage.querySelector('.bedside-add-btn');
+            const reqBy = stage.querySelector('.bedside-req-by');
+            const titleRect = titleBox?.getBoundingClientRect();
+            const addBtnRect = addBtn?.getBoundingClientRect();
+            const artistRect = artistBox?.getBoundingClientRect();
+            const reqByRect = reqBy?.getBoundingClientRect();
+            const artistFontPx = artistBox ? parseFloat(getComputedStyle(artistBox.querySelector('.bedside-marquee-track')).fontSize) : 0;
+            const reqByFontPx = reqBy ? parseFloat(getComputedStyle(reqBy).fontSize) : 0;
+            const rows = [...stage.querySelectorAll('.bedside-lyric-row')].map(el => ({
+                active: el.dataset.active === 'true',
+                distance: Number(el.dataset.distance),
+                transform: el.style.transform,
+                filter: el.style.filter,
+                opacity: Number(el.style.opacity)
+            }));
+            return {
+                hasSpectralWord: Boolean(spectralWord),
+                canvasCount: canvases.length,
+                hasChamfer: cover?.classList.contains('chamfer-br'),
+                badge,
+                pauseBg,
+                hasRange: Boolean(range),
+                lyricZ,
+                dockZ,
+                telemetryHeight: telemetryRect?.height ?? 0,
+                backdrop,
+                hasFsBtn: Boolean(fsBtn),
+                titleCenterY: titleRect ? titleRect.top + titleRect.height / 2 : 0,
+                addBtnCenterY: addBtnRect ? addBtnRect.top + addBtnRect.height / 2 : 0,
+                artistBottom: artistRect ? artistRect.bottom : 0,
+                reqByBottom: reqByRect ? reqByRect.bottom : 0,
+                artistFontPx,
+                reqByFontPx,
+                titleOverflow: titleBox?.dataset.overflow === 'true',
+                artistOverflow: artistBox?.dataset.overflow === 'true',
+                titleMask: titleBox ? (titleBox.style.maskImage || titleBox.style.webkitMaskImage) : '',
+                artistMask: artistBox ? (artistBox.style.maskImage || artistBox.style.webkitMaskImage) : '',
+                rows
+            };
+        });
+
+        assert.equal(checks.hasSpectralWord, false, 'MUSIC PARTY wordmark must be hidden in Bedside Mode');
+        assert.equal(checks.canvasCount, 2, 'PointLights + AudioVisualizer canvases must both mount');
+        assert.equal(checks.hasChamfer, true, 'StudioCover chamfer-br must be reused');
+        assert.equal(checks.badge, true, 'PLAYING badge must be reused');
+        assert.equal(checks.pauseBg, 'rgba(0, 0, 0, 0)', 'Play/Pause button must have no background box');
+        assert.equal(checks.hasRange, true, 'Volume slider must be reused');
+        assert.ok(checks.dockZ > checks.lyricZ, `Telemetry z-index (${checks.dockZ}) must be above lyrics (${checks.lyricZ})`);
+        assert.ok(checks.telemetryHeight > 0 && checks.telemetryHeight <= 440 / 3 + 1, `Telemetry height (${checks.telemetryHeight}) must be <= 1/3 viewport height`);
+        assert.match(checks.backdrop, /blur\(/, 'Telemetry backdrop must have frosted glass blur');
+        assert.equal(checks.hasFsBtn, true, 'Circular fullscreen button must appear when not fullscreen');
+        assert.ok(Math.abs(checks.titleCenterY - checks.addBtnCenterY) <= 4, `Title center (${checks.titleCenterY}) must align with Add Song button center (${checks.addBtnCenterY})`);
+        assert.ok(Math.abs(checks.artistBottom - checks.reqByBottom) <= 3, `Artist bottom (${checks.artistBottom}) must align with REQ_BY bottom (${checks.reqByBottom})`);
+        assert.ok(checks.reqByFontPx > 0 && checks.reqByFontPx < checks.artistFontPx, `REQ_BY font (${checks.reqByFontPx}px) must be smaller than artist font (${checks.artistFontPx}px)`);
+        assert.equal(checks.titleOverflow, true, 'Long filename title must trigger marquee overflow');
+        assert.equal(checks.artistOverflow, true, 'Multi-artist string must trigger marquee overflow');
+        assert.match(checks.titleMask, /linear-gradient/, 'Overflowing title must have edge fade mask');
+        assert.match(checks.artistMask, /linear-gradient/, 'Overflowing artists must have edge fade mask');
+
+        // Wait past initial dwell (1500ms) and verify ping-pong marquee actually scrolls
+        await page.waitForTimeout(1900);
+        const marqueeMotion = await page.evaluate(() => ({
+            titleTransform: document.querySelector('.bedside-title-marquee .bedside-marquee-track')?.style.transform || '',
+            artistTransform: document.querySelector('.bedside-artist-marquee .bedside-marquee-track')?.style.transform || ''
+        }));
+        assert.match(marqueeMotion.titleTransform, /translate3d\(-[0-9.]+px/, `Title marquee must scroll: ${marqueeMotion.titleTransform}`);
+        assert.match(marqueeMotion.artistTransform, /translate3d\(-[0-9.]+px/, `Artist marquee must scroll: ${marqueeMotion.artistTransform}`);
+
+        const activeRow = checks.rows.find(r => r.active);
+        const aboveRow = checks.rows.find(r => r.distance < -1);
+        const belowRow = checks.rows.find(r => r.distance > 1);
+        assert.ok(activeRow, 'Must have an active lyric row');
+        assert.equal(activeRow.filter, 'none', 'Active lyric must be sharp');
+        assert.ok(activeRow.opacity > 0.95, 'Active lyric must be full opacity');
+        assert.ok(aboveRow && /translate3d\(-[0-9.]+px/.test(aboveRow.transform), `Above lyric must curve left: ${aboveRow?.transform}`);
+        assert.ok(belowRow && /translate3d\(-[0-9.]+px/.test(belowRow.transform), `Below lyric must curve left: ${belowRow?.transform}`);
+        assert.ok(aboveRow.filter.includes('blur(') && belowRow.filter.includes('blur('), 'Distant lyrics must blur');
+
+        // Tap circular fullscreen button -> enters fullscreen and button hides
+        await page.locator('.bedside-fullscreen-btn').click();
+        await page.waitForTimeout(100);
+        assert.equal(await page.evaluate(() => window.__fsCalls), 1);
+        assert.equal(await page.locator('.bedside-fullscreen-btn').count(), 0, 'Fullscreen button must hide once fullscreen');
+
+        // Exit fullscreen externally -> decoupled: stays in Bedside Mode and fullscreen button reappears
+        await page.evaluate(() => document.exitFullscreen());
+        await page.waitForTimeout(100);
+        assert.equal(await page.locator('.bedside-stage').count(), 1, 'Exiting fullscreen must stay in Bedside Mode');
+        assert.equal(await page.locator('.bedside-fullscreen-btn').count(), 1, 'Fullscreen button must reappear after exiting fullscreen');
+
+        // Click cover -> triggers like burst; click Add Song -> opens search modal
+        await page.locator('.bedside-stage .studio-cover').click();
+        await page.waitForTimeout(100);
+        await page.getByRole('button', { name: '添加歌曲' }).click();
+        await page.waitForSelector('[role="dialog"]', { timeout: 5000 });
+        await page.keyboard.press('Escape');
+
+        assert.deepEqual(errors, []);
+        await context.close();
+    }
+
+    // 3. Unfolded foldable portrait (680x800, ratio 0.85 >= 0.8) activates Bedside Mode.
+    {
+        const { context, page, errors } = await openRoom({
+            userAgent: ANDROID_UA,
+            viewport: { width: 680, height: 800 }
+        });
+        await page.getByRole('button', { name: '打开菜单' }).click();
+        await page.getByRole('button', { name: '进入壁纸模式' }).click();
+        await page.waitForSelector('.bedside-stage');
+        assert.equal(await page.locator('.bedside-stage').count(), 1, 'Unfolded foldable (ratio 0.85) must enter Bedside Mode');
+        assert.deepEqual(errors, []);
+        await context.close();
+    }
+
+    // 4. iPhone Safari (Fullscreen API unsupported) -> circular fullscreen button must NOT appear.
+    {
+        const { context, page, errors } = await openRoom({
+            userAgent: IPHONE_UA,
+            viewport: { width: 852, height: 393 },
+            stubFullscreen: 'unsupported'
+        });
+        await page.getByRole('button', { name: '进入壁纸模式' }).click();
+        await page.waitForSelector('.bedside-stage');
+        await page.waitForTimeout(200);
+        assert.equal(await page.locator('.bedside-fullscreen-btn').count(), 0, 'iPhone Safari must not show fullscreen button');
+        assert.deepEqual(errors, []);
+        await context.close();
+    }
+
+    console.log('✔ Bedside Mode Playwright verification passed');
+} finally {
+    await browser?.close();
+    await server.close();
+}

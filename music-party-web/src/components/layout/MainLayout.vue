@@ -17,6 +17,7 @@ import { roomMailApi } from '../../api/rooms';
 import { useAppearanceStore } from '../../stores/appearance';
 import { useWallpaperStore } from '../../stores/wallpaper.js';
 import { useWallpaperEdges } from '../../composables/useWallpaperEdges.js';
+import { useBedsideMode } from '../../composables/useBedsideMode.js';
 import { WALLPAPER_EDGES } from '../../logic/wallpaper.js';
 
 const emit = defineEmits(['search', 'switch-room', 'open-about']);
@@ -32,21 +33,35 @@ const adminStore = useAdminStore();
 const appearanceStore = useAppearanceStore();
 const { success } = useToast();
 const wallpaper = useWallpaperStore();
+const { isBedsideEligible, isBedside, enterFullscreen, exitFullscreen } = useBedsideMode();
 const showLite = computed(() => uiStore.isLiteMode && !wallpaper.active);
 const layout = ref(null);
 const wallpaperButton = ref(null);
 const panels = { top: ref(null), right: ref(null), bottom: ref(null), left: ref(null) };
 const { top: topPanel, right: rightPanel, bottom: bottomPanel, left: leftPanel } = panels;
-const { shown, handlePointer, leave, focusOut } = useWallpaperEdges(wallpaper, layout, panels);
+const disabledWallpaperEdges = computed(() => (isBedside.value ? ['bottom'] : []));
+const { shown, handlePointer, leave, focusOut } = useWallpaperEdges(wallpaper, layout, panels, {
+  disabledEdges: disabledWallpaperEdges
+});
 const offsets = computed(() => Object.fromEntries(WALLPAPER_EDGES.map(edge => [
   '--wallpaper-' + edge,
   `min(${wallpaper.settings.deadZone.edges[edge]}px, ${edge === 'top' || edge === 'bottom' ? '25dvh' : '25vw'})`
 ])));
-const edgeHidden = edge => wallpaper.active && !shown[edge];
+const edgeHidden = edge => wallpaper.active && (!shown[edge] || (edge === 'bottom' && isBedside.value));
 
 async function toggleWallpaper(event) {
   const shouldRestoreFocus = event.detail === 0;
-  wallpaper.active = !wallpaper.active;
+  const entering = !wallpaper.active;
+  wallpaper.active = entering;
+  if (entering) {
+    // Scheme B: if already in a Bedside-eligible viewport (mobile UA + width/height >= 0.8),
+    // bind to fullscreen immediately inside this user gesture; narrow portrait stays non-fullscreen.
+    if (isBedsideEligible.value) {
+      enterFullscreen();
+    }
+  } else {
+    exitFullscreen();
+  }
   await nextTick();
   if (!shouldRestoreFocus) return;
   if (wallpaper.active) layout.value?.focus({ preventScroll: true });
@@ -266,6 +281,16 @@ const handleSearchClick = () => {
       </div>
 
       <div class="room-header-compact flex md:hidden items-center gap-2 flex-shrink-0">
+        <button
+            v-if="wallpaper.active"
+            type="button"
+            @click="toggleWallpaper"
+            class="flex items-center justify-center w-11 h-11 bg-accent/10 border border-accent text-accent-text transition-colors rounded-sm"
+            aria-label="退出壁纸模式"
+            title="退出壁纸模式"
+        >
+          <ImageIcon class="w-5 h-5" aria-hidden="true" />
+        </button>
         <!-- 移动端聊天入口放在头部：不再用浮动 launcher，避免它压在歌词/曲目卡片和播放器上 -->
         <button
             id="tutorial-chat-mobile"

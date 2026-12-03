@@ -1,13 +1,20 @@
-import { onBeforeUnmount, reactive, watch } from 'vue';
+import { onBeforeUnmount, reactive, unref, watch } from 'vue';
 import { isInWallpaperBand, WALLPAPER_EDGES } from '../logic/wallpaper.js';
 
 const HIDE_DELAY_MS = 550;
 
-export function useWallpaperEdges(wallpaper, layout, panels) {
+export function useWallpaperEdges(wallpaper, layout, panels, options = {}) {
     const shown = reactive({});
     const timers = new Map();
     const hovered = new Set();
     let touchMode = false;
+    const ignoreSelector = options.ignoreSelector ?? '[data-bedside-interactive]';
+
+    function getDisabledSet() {
+        const raw = unref(options.disabledEdges);
+        if (!raw) return new Set();
+        return raw instanceof Set ? raw : new Set(raw);
+    }
 
     function cancel(edge) {
         clearTimeout(timers.get(edge));
@@ -29,12 +36,21 @@ export function useWallpaperEdges(wallpaper, layout, panels) {
 
     function handlePointer(event) {
         if (!wallpaper.active || !layout.value) return;
+        touchMode = event.pointerType === 'touch';
+        if (touchMode && ignoreSelector && event.target?.closest?.(ignoreSelector)) {
+            return;
+        }
+        const disabled = getDisabledSet();
         const { top, right, bottom, left, width, height } = layout.value.getBoundingClientRect();
         const distances = { top: event.clientY - top, right: right - event.clientX,
             bottom: bottom - event.clientY, left: event.clientX - left };
-        touchMode = event.pointerType === 'touch';
         hovered.clear();
         for (const edge of WALLPAPER_EDGES) {
+            if (disabled.has(edge)) {
+                cancel(edge);
+                shown[edge] = false;
+                continue;
+            }
             const span = edge === 'top' || edge === 'bottom' ? height : width;
             const reaction = wallpaper.settings.reaction.edges[edge];
             const inside = panels[edge].value?.contains(event.target)
@@ -74,6 +90,15 @@ export function useWallpaperEdges(wallpaper, layout, panels) {
     }
 
     watch(() => wallpaper.active, reset);
+    if (options.disabledEdges) {
+        watch(() => [...getDisabledSet()], (edges) => {
+            for (const edge of edges) {
+                cancel(edge);
+                hovered.delete(edge);
+                shown[edge] = false;
+            }
+        });
+    }
     onBeforeUnmount(reset);
 
     return { shown, handlePointer, leave, focusOut };

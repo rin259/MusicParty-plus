@@ -1,211 +1,111 @@
 // ... existing code ...
 <template>
-  <div class="relative w-full h-full overflow-hidden" :class="{ 'wallpaper-console': wallpaper.active, 'wallpaper-console-compact': wallpaper.active && isMobile && !isBedsideWallpaper, 'wallpaper-bedside': isBedsideWallpaper }">
+  <div
+      class="relative w-full h-full overflow-hidden"
+      :class="{
+          'wallpaper-console': wallpaper.active,
+          'wallpaper-console-compact': wallpaper.active && isMobile && !isBedside,
+          'bedside-console': isBedside
+      }"
+  >
 
-    <!-- 移动端床头柜沉浸模式：左侧封面与切歌/音量控件，中间圆环可视化，右侧歌词与音频计量 -->
-    <div v-if="isBedsideWallpaper" class="relative flex h-full w-full items-center justify-center overflow-hidden">
-      <!-- LAYER 0: 点光源 + 网格 + 频谱字标 -->
+    <!-- 移动端横屏沉浸模式（Bedside Mode）：仅移动设备 UA + 横屏 + 沉浸模式生效 -->
+    <div v-if="isBedside" ref="bedsideStageRef" class="bedside-stage relative h-full w-full overflow-hidden">
+      <!-- LAYER 0: 继承方格网格与可视化点光源，不显示 MUSIC PARTY 字标 -->
       <div class="pointer-events-none absolute inset-0 z-0">
         <canvas ref="lightsRef" aria-hidden="true" class="absolute inset-0 h-full w-full"></canvas>
-        <div class="absolute inset-0 bg-[linear-gradient(rgb(var(--medical-900)/0.04)_1px,transparent_1px),linear-gradient(90deg,rgb(var(--medical-900)/0.04)_1px,transparent_1px)] bg-[size:32px_32px]"></div>
-        <div aria-hidden="true" class="absolute inset-0 flex items-center justify-center select-none">
-          <div ref="wordRef" class="spectral-word text-[13vw] font-bold tracking-tighter whitespace-nowrap blur-[3px]">
-            <span v-for="(ch, i) in wordLetters" :key="i" class="spectral-letter">{{ ch === ' ' ? ' ' : ch }}</span>
-          </div>
-        </div>
+        <div class="absolute inset-0 bg-[linear-gradient(rgb(var(--medical-900)/0.04)_1px,transparent_1px),linear-gradient(90deg,rgb(var(--medical-900)/0.04)_1px,transparent_1px)] bg-[size:40px_40px]"></div>
       </div>
 
-      <!-- LAYER 1: 圆环可视化保持位于屏幕正中 -->
-      <div class="pointer-events-none absolute inset-0 z-10 flex items-center justify-center">
+      <!-- LAYER 1: 声波圆弧（继承 AudioVisualizer，按 SVG 渐进间隔与左侧圆心排版） -->
+      <div class="pointer-events-none absolute inset-0 z-10 overflow-hidden">
         <canvas
             ref="canvasRef"
             width="1200"
             height="1200"
-            class="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2"
+            class="absolute -translate-x-1/2 -translate-y-1/2"
+            :style="bedsideCanvasStyle"
         ></canvas>
       </div>
 
-      <!-- 快捷退出按钮 -->
-      <button
-          type="button"
-          class="pointer-events-auto absolute right-2 top-2 z-30 flex h-9 items-center gap-1 border border-medical-200 bg-surface-1/80 px-2.5 font-mono text-[10px] font-bold text-medical-600 backdrop-blur-sm hover:border-accent hover:text-accent-text"
-          aria-label="退出壁纸模式"
-          title="退出壁纸模式"
-          @click="wallpaper.active = false"
+      <!-- LAYER 2: 右侧全高沉浸歌词（Spicy Lyrics Bloom 动效 + 随左侧圆环曲率前移） -->
+      <div
+          ref="bedsideLyricPaneRef"
+          class="bedside-lyric-pane pointer-events-none absolute inset-y-0 z-20 right-[max(1rem,env(safe-area-inset-right))]"
       >
-        <X class="h-3.5 w-3.5" aria-hidden="true" />
-        <span>退出</span>
-      </button>
+        <BedsideLyrics
+            v-if="parsedLyrics.length"
+            :lines="parsedLyrics"
+            :active-index="currentLineIndex"
+            :track-key="player.nowPlaying?.music?.id || ''"
+            :arc-radius="bedsideArcRadius"
+            :max-arc-shift="bedsideMaxArcShift"
+        />
+        <div v-else class="flex h-full items-center pl-10 pr-4 font-mono">
+          <div v-if="player.nowPlaying" class="w-full max-w-sm">
+            <div class="mb-2 border-b border-accent/30 pb-1 text-[10px] tracking-widest text-accent-text">
+              TRACK_DATA · NO LYRIC
+            </div>
+            <div
+                v-for="fact in trackFacts"
+                :key="fact.k"
+                class="flex items-baseline justify-between gap-3 border-b border-medical-200/60 py-1 text-[11px] last:border-0"
+            >
+              <span class="tracking-[0.12em] text-medical-500">{{ fact.k }}</span>
+              <span class="truncate text-medical-800">{{ fact.v }}</span>
+            </div>
+          </div>
+          <div v-else class="flex items-center text-xs text-medical-500 opacity-75">
+            <span class="mr-2 text-[10px] text-accent-text">&gt;</span>IDLE · NO TRACK
+          </div>
+        </div>
+      </div>
 
-      <!-- LAYER 2: 左右床头柜分栏 -->
-      <div class="relative z-20 grid h-full w-full grid-cols-2 items-center gap-3 px-3 py-3 pt-[max(0.75rem,env(safe-area-inset-top))] pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:gap-6 sm:px-6">
-        <!-- 左侧：专辑封面 + 曲目信息 + 切歌/播放/音量控件 -->
-        <div class="pointer-events-auto flex min-w-0 flex-col items-center justify-center gap-2 sm:gap-3">
+      <!-- LAYER 3: 左侧主控列（顶部标题/点歌 + 复用封面 + 底部精简播控） -->
+      <div class="bedside-left-col absolute top-1/2 z-30 flex -translate-y-1/2 flex-col">
+        <!-- 顶部信息与点歌入口（与封面左右边沿对齐；标题与添加歌曲按钮严格垂直居中对齐，标题/歌手超宽时边缘渐隐+来回滚动） -->
+        <div class="mb-2 grid w-full grid-cols-[minmax(0,1fr)_auto] items-center gap-x-2.5 gap-y-1">
+          <BedsideMarquee
+              tag="h2"
+              :text="player.nowPlaying?.music.name || '系统待机'"
+              text-class="text-[clamp(1.05rem,min(3.6dvh,3.1vw),1.55rem)] font-bold leading-tight tracking-tight text-medical-900"
+              class="bedside-title-marquee"
+          />
           <button
-              id="tutorial-like"
-              ref="coverBoxRef"
               type="button"
-              :disabled="!player.nowPlaying"
-              :aria-label="!player.nowPlaying ? '当前没有歌曲' : (hasLiked ? '已点赞，再点一次再次点赞' : '为当前歌曲点赞')"
-              :aria-pressed="!!hasLiked"
-              class="relative block aspect-square w-[clamp(5.75rem,min(34vw,42dvh),13.5rem)] overflow-hidden border border-surface-1 bg-medical-50 shadow-2xl chamfer-br transition-transform duration-500"
-              :class="player.isPaused ? 'scale-95 grayscale' : 'scale-100'"
-              @click="handleCoverClick"
+              data-bedside-interactive
+              @click="$emit('search')"
+              class="bedside-add-btn flex min-h-9 items-center justify-center rounded-full bg-accent px-3.5 text-xs font-bold text-accent-fg shadow-sm transition-colors hover:bg-accent-hover whitespace-nowrap"
           >
-            <CoverImage v-if="currentCover" :src="currentCover" class="h-full w-full" />
-            <div v-else class="absolute inset-0 flex flex-col items-center justify-center text-medical-500">
-              <div class="mb-2 h-10 w-10 rotate-45 border-2 border-medical-300"></div>
-              <span class="font-mono text-[10px] tracking-widest">NO MEDIA</span>
-            </div>
-            <div v-if="player.isLoading" class="absolute inset-x-0 bottom-0 z-50 bg-scrim/80 px-2 pb-1 pt-1 text-white">
-              <div class="flex items-center gap-1.5 font-mono text-[9px] tracking-[0.14em]">
-                <SignalLight active tick />
-                <span class="truncate">FETCHING...</span>
-              </div>
-              <SignalRail active variant="sweep" class="mt-1" />
-            </div>
-            <div class="pointer-events-none absolute inset-0 z-10 bg-[url('data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAADCAYAAABS3WWCAAAAE0lEQVQYV2NkYGD4zwABjFAQAwBATgMJy2B8NAAAAABJRU5ErkJggg==')] opacity-20"></div>
-            <div class="absolute left-0 top-0 z-20 bg-scrim/80 px-2 py-0.5 font-mono text-[9px] font-bold text-white chamfer-br">
-              {{ !player.nowPlaying ? 'IDLE' : player.isPaused ? 'PAUSED' : 'PLAYING' }}
-            </div>
-            <div v-if="isBursting" class="pointer-events-none absolute inset-0 z-30 border-2 border-accent bg-accent/20 animate-ping"></div>
+            添加歌曲
           </button>
-
-          <div class="w-full max-w-[15rem] text-center">
-            <h2 class="m-0 line-clamp-1 text-sm font-bold leading-tight text-medical-900 sm:text-base">
-              {{ player.nowPlaying?.music.name || '系统待机' }}
-            </h2>
-            <p class="mt-0.5 truncate text-[11px] text-medical-600">
-              {{ player.nowPlaying?.music.artists?.join(' / ') || 'WAITING FOR SIGNAL' }}
-            </p>
-            <div class="mt-1.5 flex items-center gap-2 font-mono text-[9px] tabular-nums text-medical-500">
-              <div class="h-1 flex-1 overflow-hidden bg-medical-200/80">
-                <div class="h-full bg-accent transition-[width] duration-200" :style="{ width: bedsideProgressPercent + '%' }"></div>
-              </div>
-              <span class="shrink-0">{{ formatDuration(player.localProgress) }} / {{ formatDuration(player.nowPlaying?.music.duration || 0) }}</span>
-            </div>
-          </div>
-
-          <!-- 播放/切歌 + 音量控件 -->
-          <div class="w-full max-w-[15rem] border border-medical-200 bg-surface-1/75 px-2.5 py-2 backdrop-blur-sm">
-            <div class="flex items-center justify-center gap-2">
-              <button
-                  type="button"
-                  :disabled="player.isPauseLocked && !player.isPaused"
-                  class="flex h-10 w-10 items-center justify-center bg-surface-strong text-white transition-colors hover:bg-accent hover:text-accent-fg disabled:opacity-45"
-                  :aria-label="player.isPaused ? '播放' : '暂停'"
-                  @click="player.togglePause"
-              >
-                <Lock v-if="player.isPauseLocked && !player.isPaused" class="h-4 w-4" />
-                <Play v-else-if="player.isPaused" class="h-4 w-4 fill-current" />
-                <Pause v-else class="h-4 w-4 fill-current" />
-              </button>
-              <button
-                  type="button"
-                  :disabled="isSkipDisabled"
-                  class="relative flex h-10 w-10 items-center justify-center border transition-colors disabled:opacity-45"
-                  :class="voteActive ? 'border-accent bg-accent text-accent-fg' : 'border-medical-200 bg-medical-50 text-medical-700 hover:border-accent hover:text-accent-text'"
-                  :aria-label="skipBtnTitle"
-                  :title="skipBtnTitle"
-                  @click="player.playNext"
-              >
-                <SkipForward class="h-4 w-4 fill-current" />
-                <span v-if="voteCountdownText" class="absolute -right-1 -top-1 bg-scrim px-1 font-mono text-[9px] leading-4 text-white">{{ voteCountdownText }}</span>
-                <span v-else-if="voteBadgeText" class="absolute -right-1 -top-1 bg-accent px-1 font-mono text-[9px] font-bold leading-4 text-accent-fg">{{ voteBadgeText }}</span>
-              </button>
-            </div>
-            <div class="mt-1.5 flex items-center gap-1.5">
-              <button
-                  type="button"
-                  class="flex h-9 w-9 shrink-0 items-center justify-center text-medical-600 hover:text-medical-900"
-                  :aria-label="uiStore.volume === 0 ? '取消静音' : '静音'"
-                  @click="toggleBedsideMute"
-              >
-                <VolumeX v-if="uiStore.volume === 0" class="h-4 w-4" />
-                <Volume1 v-else-if="uiStore.volume < 0.5" class="h-4 w-4" />
-                <Volume2 v-else class="h-4 w-4" />
-              </button>
-              <input
-                  v-model.number="uiStore.volume"
-                  type="range"
-                  min="0"
-                  max="1"
-                  step="0.01"
-                  class="mp-range h-9 flex-1 min-w-0"
-                  aria-label="音量"
-              />
-              <span class="w-8 shrink-0 text-right font-mono text-[10px] tabular-nums text-medical-600">{{ Math.round(uiStore.volume * 100) }}%</span>
-            </div>
+          <BedsideMarquee
+              tag="p"
+              :text="player.nowPlaying?.music.artists?.join(', ') || '选择一首歌，或者等下一首'"
+              text-class="text-[clamp(0.68rem,min(2dvh,1.8vw),0.82rem)] leading-tight text-medical-500"
+              class="bedside-artist-marquee"
+          />
+          <div class="bedside-req-by self-end translate-y-[1px] max-w-[9rem] truncate text-right font-mono text-[clamp(0.5rem,1.45dvh,0.5625rem)] leading-tight text-medical-500">
+            <template v-if="player.nowPlaying?.enqueuedById">
+              REQ_BY {{ userStore.resolveName(player.nowPlaying.enqueuedById, player.nowPlaying.enqueuedByName) }}
+            </template>
           </div>
         </div>
 
-        <!-- 右侧：同步歌词 + 音频计量组件 -->
-        <div class="pointer-events-none flex h-full min-h-0 min-w-0 flex-col justify-between gap-2 py-2 pt-8 sm:pt-6">
-          <div class="flex min-h-0 flex-1 flex-col justify-end overflow-hidden font-mono">
-            <div class="mb-1 border-b border-accent/30 pb-1 text-[10px] tracking-widest text-accent-text">
-              {{ parsedLyrics.length ? 'LYRIC_SYSTEM' : (player.nowPlaying ? 'TRACK_DATA · NO LYRIC' : 'TRACK_DATA') }}
-            </div>
-            <div class="flex min-h-0 flex-col justify-end space-y-1 text-xs font-normal leading-tight">
-              <template v-if="parsedLyrics.length === 0">
-                <div v-if="player.nowPlaying" class="w-full font-mono text-[10px]">
-                  <div
-                      v-for="fact in trackFacts"
-                      :key="fact.k"
-                      class="flex items-baseline justify-between gap-2 border-b border-medical-200/60 py-0.5 last:border-0"
-                  >
-                    <span class="tracking-[0.1em] text-medical-500">{{ fact.k }}</span>
-                    <span class="truncate text-medical-800">{{ fact.v }}</span>
-                  </div>
-                </div>
-                <div v-else class="flex items-center text-medical-500 opacity-70">
-                  <span class="mr-1.5 text-[10px] text-accent-text">&gt;</span>IDLE · NO TRACK
-                </div>
-              </template>
-              <div
-                  v-else
-                  v-for="(line, i) in activeLines"
-                  :key="line.time"
-                  class="flex items-start transition-all duration-300"
-                  :class="i === activeLines.length - 1 ? 'font-bold text-medical-900' : 'text-medical-500'"
-              >
-                <span class="mr-1.5 shrink-0 text-[10px] text-accent-text" :class="{ 'animate-pulse': i === activeLines.length - 1 }">&gt;</span>
-                <span class="min-w-0 break-words">{{ line.text }}</span>
-              </div>
-            </div>
-          </div>
+        <!-- 中部：完全复用 StudioCover（缺角、PLAYING 标签、点赞与爆发效果） -->
+        <StudioCover
+            ref="coverBoxRef"
+            cover-class="w-full aspect-square"
+            :is-hovering="false"
+            :is-bursting="isBursting"
+            :has-liked="hasLiked"
+            :allow-hover="false"
+            :interactive-attr="true"
+            @like="handleCoverClick"
+        />
 
-          <!-- 音频计量组件（响应式适配床头柜右侧栏） -->
-          <div class="relative ml-auto w-full max-w-[240px] shrink-0 select-none font-mono text-[9.5px] text-medical-500 sm:text-[10px]" aria-label="音量计">
-            <div class="absolute inset-0 bg-medical-50/78 chamfer-tl"></div>
-            <span ref="srRef" role="status" aria-live="polite" class="sr-only"></span>
-            <div ref="telemetryRef" aria-hidden="true" class="relative flex flex-col gap-1 px-2 py-1.5">
-              <div class="flex items-baseline justify-between tracking-[0.14em] text-medical-500">
-                <span class="truncate">AUDIO_TELEMETRY</span>
-                <span class="shrink-0 text-[8.5px]">REL dB</span>
-              </div>
-              <div v-for="band in telemetryBands" :key="band.key" :data-band="band.key" class="flex items-center gap-1.5 sm:gap-2">
-                <span class="w-7 shrink-0 text-[8.5px] tracking-[0.1em]">{{ band.label }}</span>
-                <span class="relative h-1.5 flex-1 overflow-hidden bg-medical-200/70">
-                  <span class="telem-bar"></span>
-                  <span class="telem-peak"></span>
-                </span>
-                <span class="telem-value w-9 shrink-0 text-right text-[9.5px] tabular-nums text-medical-800">---</span>
-              </div>
-              <div class="flex items-baseline justify-between gap-1 border-t border-medical-200/60 pt-1 text-[8.5px] tabular-nums text-medical-600 sm:text-[9.5px]">
-                <span>C <span data-meta="crest">0.0</span></span>
-                <span>P <span data-meta="peak">0.0</span></span>
-                <span>R <span data-meta="rms">0.0</span></span>
-                <span data-meta="clip" class="text-danger" style="visibility: hidden">CLIP!</span>
-              </div>
-              <div class="hidden space-y-0.5 pt-0.5 text-[8.5px] leading-tight tabular-nums sm:block">
-                <div data-line></div>
-                <div data-line></div>
-                <div data-line></div>
-              </div>
-              <div data-meta="link" class="truncate pt-0.5 text-[8.5px] text-medical-500">LINK SEARCHING · QUEUE 0</div>
-            </div>
-          </div>
-        </div>
+        <!-- 底部：复用 PlayerControl bedside 变体（无框暂停/播放 + 切歌 + 音量滑块与百分比） -->
+        <PlayerControl variant="bedside" class="mt-2.5" />
       </div>
     </div>
 
@@ -371,11 +271,11 @@
           <div
               v-else
               v-for="(line, i) in activeLines"
-              :key="line.time"
+              :key="line.id ?? line.time"
               class="transition-all duration-300 flex items-center md:justify-start justify-center"
               :class="i === activeLines.length - 1 ? 'opacity-100 text-medical-900 font-bold' : 'opacity-100 text-medical-500'"
           >
-            <span class="hidden md:inline text-accent-text mr-2 text-[10px]" :class="{'animate-pulse': i === activeLines.length - 1}">></span>
+            <span class="hidden md:inline text-accent-text mr-2 text-[10px]" :class="{'animate-pulse': i === activeLines.length - 1}">&gt;</span>
             <span :class="{'bg-ink text-ink-fg px-1': i === activeLines.length - 1 && isMobile}">
                      {{ line.text }}
             </span>
@@ -406,109 +306,15 @@
           </span>
         </div>
 
-        <button
-            id="tutorial-like"
+        <StudioCover
             ref="coverBoxRef"
-            type="button"
-            class="studio-cover relative w-64 h-64 md:w-[clamp(196px,26vh,288px)] md:h-[clamp(196px,26vh,288px)] bg-medical-50 chamfer-br flex items-center justify-center overflow-hidden transition-all duration-500 cursor-pointer border border-surface-1 shadow-2xl"
-            :class="[
-                 // 仅保留暂停时的缩放/灰度
-                 player.isPaused ? 'scale-95 grayscale' : 'scale-100',
-                  'cursor-pointer'
-             ]"
-            :aria-label="!player.nowPlaying ? '当前没有歌曲' : (hasLiked ? '已点赞，再点一次再次点赞' : '为当前歌曲点赞')"
-            :aria-pressed="!!hasLiked"
-            :disabled="!player.nowPlaying"
-            @mouseenter="!isMobile && player.nowPlaying && (isHovering = true)"
-            @mouseleave="!isMobile && (isHovering = false)"
-            @click="handleCoverClick"
-        >
-          <!-- 取流中：保留封面，只在底边显示状态灯与细刻度，避免整块遮罩 -->
-          <div v-if="player.isLoading" class="absolute inset-x-0 bottom-0 z-50 bg-scrim/80 px-2 pb-1.5 pt-1 text-white">
-            <div class="flex items-center gap-1.5 font-mono text-[9px] tracking-[0.16em]">
-              <SignalLight active tick />
-              <span class="truncate">FETCHING_AUDIO...</span>
-            </div>
-            <SignalRail active variant="sweep" class="mt-1" />
-          </div>
-
-          <!-- [MODIFIED START] 交互遮罩层：全息HUD风格 -->
-          <Transition
-              enter-active-class="transition-all duration-300 ease-out"
-              enter-from-class="opacity-0 scale-90"
-              enter-to-class="opacity-100 scale-100"
-              leave-active-class="transition-all duration-300 ease-in"
-              leave-from-class="opacity-100 scale-100"
-              leave-to-class="opacity-0 scale-95"
-          >
-            <div
-                v-if="player.nowPlaying && (isBursting || isHovering)"
-                class="absolute inset-0 z-40 flex items-center justify-center select-none"
-                :class="[
-                    // 已点赞状态下，只显示极淡的角落标记，不遮挡封面
-                    // 交互或爆发时，增加暗色扫描背景
-                    (isBursting || isHovering) ? 'bg-scrim/65' : ''
-                ]"
-            >
-              <!-- 1. 动态网格背景 (仅在交互时显示) -->
-              <div class="absolute inset-0 bg-[linear-gradient(rgba(255,255,255,0.1)_1px,transparent_1px),linear-gradient(90deg,rgba(255,255,255,0.1)_1px,transparent_1px)] bg-[size:20px_20px] opacity-20"></div>
-
-              <!-- 2. 四角瞄准器 (HUD) -->
-              <div class="absolute top-2 left-2 w-2 h-2 border-t border-l border-white/50 transition-all duration-300" :class="isBursting ? 'w-4 h-4 border-accent' : ''"></div>
-              <div class="absolute top-2 right-2 w-2 h-2 border-t border-r border-white/50 transition-all duration-300" :class="isBursting ? 'w-4 h-4 border-accent' : ''"></div>
-              <div class="absolute bottom-2 left-2 w-2 h-2 border-b border-l border-white/50 transition-all duration-300" :class="isBursting ? 'w-4 h-4 border-accent' : ''"></div>
-              <div class="absolute bottom-2 right-2 w-2 h-2 border-b border-r border-white/50 transition-all duration-300" :class="isBursting ? 'w-4 h-4 border-accent' : ''"></div>
-
-              <!-- 3. 中央核心交互区 -->
-              <div class="relative flex flex-col items-center justify-center gap-2 group">
-
-                <!-- [MODIFIED START] 爆发动画：方形扩散 (去掉 rounded-full, 增加 border) -->
-                <!-- -inset-6 确保方形初始大小包裹住文字和图标 -->
-                <div v-if="isBursting" class="absolute -inset-6 border border-accent bg-accent/20 animate-ping duration-700 z-0"></div>
-                <!-- [MODIFIED END] -->
-
-                <!-- 图标逻辑: 闪电 -->
-                <div
-                    class="relative transition-all duration-300 transform z-10"
-                    :class="[
-                      isBursting ? 'scale-125 text-accent-text drop-shadow-[0_0_15px_rgb(var(--accent))]' :
-                       'text-white scale-100 group-hover:scale-110 group-hover:text-white'
-                  ]"
-                >
-                  <Activity
-                      v-if="isHovering && !isBursting"
-                      class="w-10 h-10 animate-pulse"
-                  />
-
-                  <Zap v-else class="w-10 h-10" :class="isBursting ? 'fill-current stroke-none' : ''" />
-                </div>
-
-
-                <!-- 状态文字 -->
-                <div class="flex items-center gap-1 font-mono text-[10px] tracking-[0.2em] transition-colors duration-300"
-                     :class="isBursting ? 'text-accent-text' : 'text-white'"
-                >
-                  <span v-if="isBursting">INJECTING...</span>
-                  <span v-else>REACT_TO_BEAT</span>
-                </div>
-              </div>
-            </div>
-          </Transition>
-
-          <img v-if="currentCover" :src="currentCover" alt="" class="absolute inset-0 w-full h-full object-cover opacity-80" :class="player.isPaused ? '' : 'animate-[pulse_4s_ease-in-out_infinite]'" />
-          <div v-else class="flex flex-col items-center text-medical-500">
-            <div class="w-16 h-16 border-2 border-medical-300 mb-2 rotate-45"></div>
-            <span class="font-mono text-xs tracking-widest">NO MEDIA</span>
-          </div>
-          <div class="absolute inset-0 bg-[url('data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAADCAYAAABS3WWCAAAAE0lEQVQYV2NkYGD4zwABjFAQAwBATgMJy2B8NAAAAABJRU5ErkJggg==')] opacity-20 pointer-events-none z-20"></div>
-
-          <!-- 状态标签：悬停或点赞时隐藏 -->
-          <div
-              class="absolute top-0 left-0 z-50 px-3 py-1 font-mono text-xs font-bold chamfer-br transition-colors duration-300 bg-scrim/80 backdrop-blur-sm text-white"
-          >
-            {{ !player.nowPlaying ? 'IDLE' : (player.isPaused ? 'PAUSED' : 'PLAYING') }}
-          </div>
-        </button>
+            :is-hovering="isHovering"
+            :is-bursting="isBursting"
+            :has-liked="hasLiked"
+            :allow-hover="!isMobile"
+            @hover-change="v => (isHovering = v)"
+            @like="handleCoverClick"
+        />
       </div>
       <div v-if="wallpaper.active && player.nowPlaying" class="wallpaper-track px-4 text-center">
         <h2 class="line-clamp-2 text-[clamp(1.25rem,3vmin,2.25rem)] font-bold leading-tight text-medical-900">{{ player.nowPlaying.music.name }}</h2>
@@ -516,41 +322,76 @@
       </div>
     </div>
     </div>
-    <!-- 右侧：音频遥测（真实测量；B1 三频段电平 + B4 带时间戳的滚动日志） -->
-    <div v-if="!isBedsideWallpaper && (!isMobile || wallpaper.active)" class="console-telemetry absolute bottom-8 right-8 z-20 w-[240px] select-none font-mono text-[10px] text-medical-500 pointer-events-none" aria-label="音量计">
-      <div class="absolute inset-0 bg-medical-50/72 chamfer-tl"></div>
-      <!-- 屏读摘要：视觉面板是装饰，但「音频是否在跑」是唯一可信状态，2 秒低频播报一次 -->
-      <span ref="srRef" role="status" aria-live="polite" class="sr-only"></span>
-      <div ref="telemetryRef" aria-hidden="true" class="relative flex flex-col gap-1 px-2 py-1.5">
-        <div class="flex items-baseline justify-between tracking-[0.18em] text-medical-500">
-          <span>AUDIO_TELEMETRY</span>
-          <span class="text-[9px]">REL dB</span>
-        </div>
+    <!-- 右侧：音频遥测（真实测量；B1 三频段电平 + B4 带时间戳的滚动日志）；横屏沉浸态附带磨砂背板并位于歌词之上 -->
+    <div
+        v-if="isBedside || !isMobile || wallpaper.active"
+        :class="isBedside
+            ? 'bedside-bottom-right-dock pointer-events-none absolute bottom-[max(0.75rem,env(safe-area-inset-bottom))] right-[max(0.75rem,env(safe-area-inset-right))] z-30 flex items-end gap-2.5'
+            : 'contents'"
+    >
+      <div
+          ref="telemetryCardRef"
+          class="console-telemetry select-none font-mono text-[10px] text-medical-500 pointer-events-none"
+          :class="isBedside
+              ? 'bedside-telemetry relative w-[min(196px,32vw)]'
+              : 'absolute bottom-8 right-8 z-20 w-[240px]'"
+          :style="isBedside && bedsideTelemetryScale < 0.995
+              ? { transform: `scale(${bedsideTelemetryScale.toFixed(4)})`, transformOrigin: 'bottom right' }
+              : undefined"
+          aria-label="音量计"
+      >
+        <div
+            class="absolute inset-0 chamfer-tl"
+            :class="isBedside
+                ? 'bedside-telemetry-glass bg-surface-1/78 backdrop-blur-md border border-medical-200/75 shadow-lg'
+                : 'bg-medical-50/72'"
+        ></div>
+        <!-- 屏读摘要：视觉面板是装饰，但「音频是否在跑」是唯一可信状态，2 秒低频播报一次 -->
+        <span ref="srRef" role="status" aria-live="polite" class="sr-only"></span>
+        <div ref="telemetryRef" aria-hidden="true" class="relative flex flex-col gap-1 px-2 py-1.5">
+          <div class="flex items-baseline justify-between tracking-[0.18em] text-medical-500">
+            <span>AUDIO_TELEMETRY</span>
+            <span class="text-[9px]">REL dB</span>
+          </div>
 
-        <div v-for="band in telemetryBands" :key="band.key" :data-band="band.key" class="flex items-center gap-2">
-          <span class="w-8 shrink-0 text-[9px] tracking-[0.12em]">{{ band.label }}</span>
-          <span class="relative h-1.5 flex-1 overflow-hidden bg-medical-200/70">
-            <span class="telem-bar"></span>
-            <span class="telem-peak"></span>
-          </span>
-          <span class="telem-value w-10 shrink-0 text-right text-[10.5px] tabular-nums text-medical-800">---</span>
-        </div>
+          <div v-for="band in telemetryBands" :key="band.key" :data-band="band.key" class="flex items-center gap-2">
+            <span class="w-8 shrink-0 text-[9px] tracking-[0.12em]">{{ band.label }}</span>
+            <span class="relative h-1.5 flex-1 overflow-hidden bg-medical-200/70">
+              <span class="telem-bar"></span>
+              <span class="telem-peak"></span>
+            </span>
+            <span class="telem-value w-10 shrink-0 text-right text-[10.5px] tabular-nums text-medical-800">---</span>
+          </div>
 
-        <div class="flex items-baseline justify-between border-t border-medical-200/60 pt-1 tabular-nums text-medical-600">
-          <span>CREST <span data-meta="crest">0.0</span></span>
-          <span>PEAK <span data-meta="peak">0.0</span></span>
-          <span>RMS <span data-meta="rms">0.0</span></span>
-          <span data-meta="clip" class="text-danger" style="visibility: hidden">CLIP!</span>
-        </div>
+          <div class="flex items-baseline justify-between border-t border-medical-200/60 pt-1 tabular-nums text-medical-600">
+            <span>CREST <span data-meta="crest">0.0</span></span>
+            <span>PEAK <span data-meta="peak">0.0</span></span>
+            <span>RMS <span data-meta="rms">0.0</span></span>
+            <span data-meta="clip" class="text-danger" style="visibility: hidden">CLIP!</span>
+          </div>
 
-        <div class="space-y-0.5 pt-0.5 text-[8.5px] leading-tight tabular-nums">
-          <div data-line></div>
-          <div data-line></div>
-          <div data-line></div>
-        </div>
+          <div class="space-y-0.5 pt-0.5 text-[8.5px] leading-tight tabular-nums">
+            <div data-line></div>
+            <div data-line></div>
+            <div data-line></div>
+          </div>
 
-        <div data-meta="link" class="pt-0.5 text-[9px] text-medical-500">LINK SEARCHING · QUEUE 0</div>
+          <div data-meta="link" class="pt-0.5 text-[9px] text-medical-500">LINK SEARCHING · QUEUE 0</div>
+        </div>
       </div>
+
+      <!-- 仅在需要时出现：移动端横屏沉浸态 + 浏览器支持全屏 + 当前未全屏 + 非独立 PWA -->
+      <button
+          v-if="showFullscreenButton"
+          type="button"
+          data-bedside-interactive
+          @click="enterFullscreen"
+          class="bedside-fullscreen-btn pointer-events-auto flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-medical-200/80 bg-surface-1/80 text-medical-700 shadow-lg backdrop-blur-md transition-colors hover:border-accent hover:text-accent-text active:scale-95"
+          aria-label="进入全屏"
+          title="进入全屏"
+      >
+        <Maximize2 class="h-4 w-4" aria-hidden="true" />
+      </button>
     </div>
   </div>
 </template>
@@ -560,8 +401,9 @@ import { ref, onMounted, onUnmounted, computed, watch, nextTick } from 'vue';
 import { usePlayerStore } from '../stores/player';
 import { useUserStore } from '../stores/user';
 import { useWallpaperStore } from '../stores/wallpaper.js';
-import {useEventListener, useWindowSize} from '@vueuse/core';
+import { useEventListener } from '@vueuse/core';
 import { parseLyrics } from '../utils/parser';
+import { findActiveLyricIndex } from '../logic/lyricBloom.js';
 import { AudioVisualizer } from '../logic/AudioVisualizer';
 import { SpectralWordmark } from '../logic/SpectralWordmark.js';
 import { globalGate } from '../logic/Glitch.js';
@@ -570,23 +412,34 @@ import { AudioTelemetry } from '../logic/AudioTelemetry.js';
 import { PointLights } from '../logic/PointLights.js';
 import { useUiStore } from '../stores/ui';
 import CoverImage from './CoverImage.vue';
-import SignalLight from './SignalLight.vue';
-import SignalRail from './SignalRail.vue';
-import { formatDuration as formatTrackDuration, PLATFORM_LABEL } from '../logic/searchMerge.js';
-import { formatDuration } from '../utils/format';
-import { isVoteActive, skipButtonLabel, voteBadge, voteCountdown } from '../logic/voteUi';
-import { isBedsideWallpaperViewport, bedsideRingCoverBasis } from '../logic/bedsideLayout.js';
-import { Activity, Zap, Play, Pause, SkipForward, Volume2, Volume1, VolumeX, Lock, X } from 'lucide-vue-next';
+import BedsideLyrics from './BedsideLyrics.vue';
+import BedsideMarquee from './BedsideMarquee.vue';
+import StudioCover from './StudioCover.vue';
+import PlayerControl from './PlayerControl.vue';
+import { useBedsideMode } from '../composables/useBedsideMode.js';
+import { computeBedsideRingLayout } from '../logic/bedsideMode.js';
+import { formatDuration, PLATFORM_LABEL } from '../logic/searchMerge.js';
+import { Maximize2, Zap } from 'lucide-vue-next';
+
+defineEmits(['search']);
 
 const userStore = useUserStore();
 const player = usePlayerStore();
 const wallpaper = useWallpaperStore();
 const uiStore = useUiStore();
+const { width, height, isBedside, showFullscreenButton, enterFullscreen } = useBedsideMode();
 const canvasRef = ref(null);
 const wordRef = ref(null);
 const lightsRef = ref(null);
 const telemetryRef = ref(null);
+const telemetryCardRef = ref(null);
 const srRef = ref(null);
+const bedsideStageRef = ref(null);
+const bedsideLyricPaneRef = ref(null);
+const bedsideTelemetryScale = ref(1);
+const bedsideArcRadius = ref(540);
+const bedsideMaxArcShift = ref(44);
+const bedsideCanvasStyle = ref({});
 const telemetry = new AudioTelemetry();
 const telemetryBands = [
   { key: 'low', label: 'LOW' },
@@ -597,75 +450,9 @@ const wordmark = new SpectralWordmark();
 const lights = new PointLights();
 const wordLetters = computed(() => Array.from((uiStore.backWords || 'MUSIC PARTY').toUpperCase()));
 const coverBoxRef = ref(null);
+const resolveCoverEl = () => coverBoxRef.value?.el || coverBoxRef.value || null;
 const currentCover = computed(() => player.nowPlaying?.music.coverUrl);
-const { width, height } = useWindowSize();
-const coarsePointer = ref(typeof window !== 'undefined' && !!window.matchMedia?.('(pointer: coarse)')?.matches);
 const isMobile = computed(() => width.value < 768);
-const isBedsideWallpaper = computed(() => isBedsideWallpaperViewport({
-  wallpaperActive: wallpaper.active,
-  width: width.value,
-  height: height.value,
-  coarsePointer: coarsePointer.value
-}));
-
-const bedsideProgressPercent = computed(() => {
-  const dur = player.nowPlaying?.music?.duration || 0;
-  if (!dur) return 0;
-  return Math.min(100, (player.localProgress / dur) * 100);
-});
-
-const lastBedsideVolume = ref(0.5);
-const toggleBedsideMute = () => {
-  if (uiStore.volume > 0) {
-    lastBedsideVolume.value = uiStore.volume;
-    uiStore.setVolume(0);
-  } else {
-    uiStore.setVolume(lastBedsideVolume.value > 0 ? lastBedsideVolume.value : 0.5);
-  }
-};
-
-const canVote = computed(() => {
-  if (!player.nowPlaying || userStore.isGuest) return false;
-  return player.nowPlaying.enqueuedById !== userStore.userToken;
-});
-const waitTimeLeft = computed(() => {
-  if (!player.isVoteSkipEnabled || !player.nowPlaying) return 0;
-  const elapsedSec = Math.floor(player.localProgress / 1000);
-  return Math.max(0, player.voteSkipWaitTime - elapsedSec);
-});
-const isSkipDisabled = computed(() => {
-  if (player.isSkipLocked) return true;
-  if (player.isVoteSkipEnabled) {
-    if (!canVote.value) return false;
-    return waitTimeLeft.value > 0;
-  }
-  return false;
-});
-const voteActive = computed(() => isVoteActive({
-  enabled: player.isVoteSkipEnabled,
-  canVote: canVote.value,
-  hasVoted: player.hasVoted
-}));
-const skipBtnTitle = computed(() => skipButtonLabel({
-  locked: player.isSkipLocked,
-  enabled: player.isVoteSkipEnabled,
-  canVote: canVote.value,
-  waitSeconds: waitTimeLeft.value,
-  votes: player.currentVotes,
-  eligible: player.eligibleUsers,
-  hasVoted: player.hasVoted
-}));
-const voteBadgeText = computed(() => voteBadge({
-  enabled: player.isVoteSkipEnabled,
-  canVote: canVote.value,
-  votes: player.currentVotes,
-  eligible: player.eligibleUsers
-}));
-const voteCountdownText = computed(() => voteCountdown({
-  enabled: player.isVoteSkipEnabled,
-  canVote: canVote.value,
-  waitSeconds: waitTimeLeft.value
-}));
 
 // 无歌词时（B站 / SoundCloud / YouTube）不留空白：显示可核对的曲目事实，
 // 同时把「解析/缓存/队列」这些真实状态露出来。
@@ -681,7 +468,7 @@ const trackFacts = computed(() => {
           : item ? 'RESOLVING' : 'ON AIR';
   return [
     { k: 'SOURCE', v: PLATFORM_LABEL[music.platform] || music.platform || '—' },
-    { k: 'LENGTH', v: music.duration > 0 ? formatTrackDuration(music.duration) : '—' },
+    { k: 'LENGTH', v: music.duration > 0 ? formatDuration(music.duration) : '—' },
     { k: 'REQUEST', v: userStore.resolveName(np.enqueuedById, np.enqueuedByName) },
     { k: 'PIPELINE', v: pipeline },
     { k: 'QUEUE', v: `${player.queue.length} TRACKS` }
@@ -703,7 +490,7 @@ const metaLine = computed(() => {
   const np = player.nowPlaying;
   if (!np?.music) return '';
   const platform = PLATFORM_LABEL[np.music.platform] || np.music.platform || '';
-  const length = np.music.duration > 0 ? formatTrackDuration(np.music.duration) : '';
+  const length = np.music.duration > 0 ? formatDuration(np.music.duration) : '';
   return [platform, length, `${player.queue.length} TRACKS`].filter(Boolean).join(' · ');
 });
 
@@ -783,9 +570,20 @@ const activeLines = computed(() => {
 });
 
 
+const syncActiveLyricLine = () => {
+  if (player.nowPlaying && parsedLyrics.value.length > 0) {
+    const currentTime = player.getCurrentProgress();
+    const activeIdx = findActiveLyricIndex(parsedLyrics.value, currentTime);
+    if (activeIdx !== currentLineIndex.value) currentLineIndex.value = activeIdx;
+  } else {
+    currentLineIndex.value = -1;
+  }
+};
+
 watch(() => player.lyricText, (newVal) => {
   parsedLyrics.value = parseLyrics(newVal);
   currentLineIndex.value = -1;
+  syncActiveLyricLine();
 });
 
 // === 系统日志逻辑 (Realtime) ===
@@ -795,12 +593,68 @@ const visualizer = new AudioVisualizer();
 let resizeObserver = null;
 const isVisualizerActive = computed(() => !!player.nowPlaying && !player.isPaused);
 
+const updateBedsideTelemetryScale = (stageHeight) => {
+  if (!isBedside.value) {
+    bedsideTelemetryScale.value = 1;
+    return;
+  }
+  const card = telemetryCardRef.value;
+  const vh = stageHeight || height.value || 0;
+  if (!card || !(vh > 0)) {
+    bedsideTelemetryScale.value = 1;
+    return;
+  }
+  const naturalHeight = card.offsetHeight || 112;
+  const maxAllowed = Math.max(68, vh / 3);
+  bedsideTelemetryScale.value = naturalHeight > maxAllowed ? maxAllowed / naturalHeight : 1;
+};
+
 // 画布 CSS 尺寸变化（断点/旋屏/侧栏收合）时重设内部分辨率与环场几何。
 // 画布恒为「容器内最大正方形」（封顶 1000px），由 JS 定尺寸而非 CSS aspect-ratio，
 // 免短容器把方格压成矩形（矩形画布会把圆环画成椭圆）。
 const refreshVisualizerMetrics = () => {
   const canvas = canvasRef.value;
   if (!canvas) return;
+  const coverEl = resolveCoverEl();
+
+  if (isBedside.value) {
+    const stage = bedsideStageRef.value || canvas.parentElement;
+    if (!stage) return;
+    const stageRect = stage.getBoundingClientRect();
+    const vw = stageRect.width || width.value;
+    const vh = stageRect.height || height.value;
+    const coverRect = coverEl?.getBoundingClientRect?.();
+    const lyricRect = bedsideLyricPaneRef.value?.getBoundingClientRect?.();
+    const coverSize = coverRect?.width || Math.min(vh * 0.58, vw * 0.3);
+    const coverRight = coverRect ? (coverRect.right - stageRect.left) : vw * 0.37;
+    const lyricLeft = lyricRect ? (lyricRect.left - stageRect.left) : vw * 0.53;
+
+    const plan = computeBedsideRingLayout({
+      viewportWidth: vw,
+      viewportHeight: vh,
+      coverRight,
+      coverSize,
+      lyricLeft
+    });
+
+    bedsideArcRadius.value = plan.outerRadius;
+    bedsideMaxArcShift.value = Math.round(Math.min(48, Math.max(20, (vw - lyricLeft) * 0.11)));
+    bedsideCanvasStyle.value = {
+      left: `${plan.centerX.toFixed(1)}px`,
+      top: `${plan.centerY.toFixed(1)}px`,
+      width: `${plan.canvasSize}px`,
+      height: `${plan.canvasSize}px`
+    };
+    canvas.style.width = `${plan.canvasSize}px`;
+    canvas.style.height = `${plan.canvasSize}px`;
+    visualizer.fitResolution(1400);
+    visualizer.layoutCustomRings(plan.radiiCss);
+    updateBedsideTelemetryScale(vh);
+    return;
+  }
+
+  bedsideTelemetryScale.value = 1;
+  bedsideCanvasStyle.value = {};
   const host = canvas.parentElement;
   if (host) {
     const size = Math.max(200, Math.min(host.clientWidth, host.clientHeight, 1000));
@@ -808,10 +662,7 @@ const refreshVisualizerMetrics = () => {
     canvas.style.height = `${size}px`;
   }
   visualizer.fitResolution();
-  const coverBasis = isBedsideWallpaper.value && host
-    ? bedsideRingCoverBasis(host.clientWidth, host.clientHeight)
-    : (coverBoxRef.value?.offsetWidth || 0);
-  visualizer.layoutRings(coverBasis);
+  visualizer.layoutRings(coverEl?.offsetWidth || 0);
 };
 
 // 监听状态变化以控制 Visualizer
@@ -899,14 +750,22 @@ watch(canvasRef, (canvas) => {
   if (typeof ResizeObserver !== 'function') return;
   resizeObserver = new ResizeObserver(() => refreshVisualizerMetrics());
   resizeObserver.observe(canvas.parentElement || canvas);
-  if (coverBoxRef.value) resizeObserver.observe(coverBoxRef.value);
+  const coverEl = resolveCoverEl();
+  if (coverEl) resizeObserver.observe(coverEl);
 }, { flush: 'post' });
 
-// The cover node is recreated when the layout switches between mobile and
+// The cover node is recreated when the layout switches between mobile, bedside and
 // desktop, so the observer has to be re-pointed at the new element.
-watch(coverBoxRef, (cover) => {
-  if (!cover || !resizeObserver) return;
-  resizeObserver.observe(cover);
+watch(coverBoxRef, () => {
+  const coverEl = resolveCoverEl();
+  if (!coverEl || !resizeObserver) return;
+  resizeObserver.observe(coverEl);
+  refreshVisualizerMetrics();
+}, { flush: 'post' });
+
+watch([isBedside, width, height, telemetryCardRef], () => {
+  refreshVisualizerMetrics();
+  updateBedsideTelemetryScale();
 }, { flush: 'post' });
 
 watch(lightsRef, (canvas) => {
@@ -914,14 +773,13 @@ watch(lightsRef, (canvas) => {
   if (canvas) lights.mount(canvas);
 }, { flush: 'post' });
 
-watch(isBedsideWallpaper, async () => {
-  await nextTick();
-  refreshVisualizerMetrics();
-});
-
 watch(wordRef, (root) => {
   if (!root) wordmark.unmount();
   else wordmark.attach(root);
+}, { flush: 'post' });
+
+watch([telemetryRef, srRef], ([root, summary]) => {
+  telemetry.attach(root, summary);
 }, { flush: 'post' });
 
 onMounted(() => {
@@ -938,15 +796,9 @@ onMounted(() => {
 
   // 3. 启动高频更新循环 (歌词进度 & 视觉同步)
   updateInterval = setInterval(() => {
-    // 歌词进度更新
-    if (player.nowPlaying && !player.isPaused && parsedLyrics.value.length > 0) {
-      const currentTime = player.getCurrentProgress();
-      let activeIdx = -1;
-      for (let i = 0; i < parsedLyrics.value.length; i++) {
-        if (currentTime >= parsedLyrics.value[i].time) activeIdx = i;
-        else break;
-      }
-      if (activeIdx !== currentLineIndex.value) currentLineIndex.value = activeIdx;
+    // 歌词进度更新（暂停状态下拖动进度条也能同步更新）
+    if (player.nowPlaying && parsedLyrics.value.length > 0) {
+      syncActiveLyricLine();
     }
     // 音频遥测：内部节流到 12.5Hz；无频谱时电平自然回落
     telemetry.setState({ connected: player.connected, queue: player.queue.length });
@@ -955,7 +807,10 @@ onMounted(() => {
   }, 100);
 
   // 初始化歌词
-  if (player.lyricText) parsedLyrics.value = parseLyrics(player.lyricText);
+  if (player.lyricText) {
+    parsedLyrics.value = parseLyrics(player.lyricText);
+    syncActiveLyricLine();
+  }
 });
 
 onUnmounted(() => {
@@ -970,9 +825,42 @@ onUnmounted(() => {
 
 <style scoped>
 .wallpaper-console { --wallpaper-cover-size: clamp(8rem, 46vmin, 32rem); }
-.wallpaper-console .studio-cover { width: var(--wallpaper-cover-size); height: auto; aspect-ratio: 1; }
-.wallpaper-console:not(.wallpaper-console-compact) :is(.console-lyrics, .console-telemetry) {
+.wallpaper-console:not(.bedside-console) .studio-cover { width: var(--wallpaper-cover-size); height: auto; aspect-ratio: 1; }
+.wallpaper-console:not(.wallpaper-console-compact):not(.bedside-console) :is(.console-lyrics, .console-telemetry) {
   max-width: calc((100% - var(--wallpaper-cover-size)) / 2 - 3rem);
+}
+.bedside-stage {
+  --bedside-cover: clamp(150px, min(58dvh, 30vw), 310px);
+  --bedside-left-inset: max(env(safe-area-inset-left), 6vw);
+  --bedside-lyric-left: max(51%, calc(var(--bedside-left-inset) + var(--bedside-cover) + 12vw));
+}
+.bedside-left-col {
+  left: var(--bedside-left-inset);
+  width: var(--bedside-cover);
+}
+.bedside-lyric-pane {
+  left: var(--bedside-lyric-left);
+}
+.bedside-telemetry {
+  font-size: 8.5px;
+  line-height: 1.15;
+}
+.bedside-telemetry > .relative {
+  gap: 2px;
+  padding: 4px 6px;
+}
+.bedside-telemetry [data-band] > span:nth-child(2) {
+  height: 4px;
+}
+.bedside-telemetry .telem-value {
+  font-size: 9px;
+}
+.bedside-telemetry [data-line] {
+  font-size: 7.5px;
+  line-height: 1.15;
+}
+.bedside-telemetry [data-meta="link"] {
+  font-size: 8px;
 }
 .wallpaper-console-compact { display: grid; grid-template-rows: minmax(0, 1fr) auto; }
 .wallpaper-console-compact .console-telemetry {
