@@ -337,7 +337,7 @@ export function usePlaylistLogic(platformRef, songsRef, listModeRef, loadingRef,
                 if (!resynced && raw.length === 0) break;
                 if (!resynced && cursor == null) break;
                 // 已重新核对完手里这段，再往下就是纯新增，留给滚动加载
-                if (resynced && confirmed >= target && quiet > 0) break;
+                if (resynced && confirmed >= target) break;
             }
             if (!resynced) throw new Error('源未回传锚点，已停止并保留原列表');
 
