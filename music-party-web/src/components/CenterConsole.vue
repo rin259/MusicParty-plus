@@ -280,7 +280,7 @@
                 :active-index="currentLineIndex"
                 :track-key="player.nowPlaying?.music?.id || ''"
                 :max-history="30"
-                viewport-class="max-h-[34rem] md:max-h-none md:h-full"
+                viewport-class="max-h-[34rem]"
             />
           </div>
         </div>
@@ -957,6 +957,8 @@ onUnmounted(() => {
     justify-content: flex-start;
   }
   .console-lyrics > .console-lyrics-head { display: block; flex-shrink: 0; }
+  /* 视口自己也跟随内容；这里只给天花板，别用 h-full（父层是 auto 会算成 0） */
+  .console-lyrics .lyric-stage-viewport { max-height: calc(100dvh - 12rem); }
   .console-lyrics > .console-lyrics-body {
     flex: 0 1 auto;
     display: flex;
