@@ -336,12 +336,13 @@ export function usePlaylistLogic(platformRef, songsRef, listModeRef, loadingRef,
                     // 连续几页都没动静，就没必要陪跑到歌单尽头
                     quiet = outcome.added > 0 || outcome.removed > 0 ? 0 : quiet + 1;
                     if (quiet >= QUIET_PAGES) break;
+                    // 服务端游标越过「已加载长度」＝手里这段已经全部核对过，
+                    // 再往下是纯新增，留给滚动加载
+                    if (cursor != null && cursor >= target) break;
                 }
                 if (!serverHasMore) break;
                 if (!resynced && raw.length === 0) break;
                 if (!resynced && cursor == null) break;
-                // 已重新核对完手里这段，再往下就是纯新增，留给滚动加载
-                if (resynced && confirmed >= target) break;
             }
             if (!resynced) throw new Error('源未回传锚点，已停止并保留原列表');
 
