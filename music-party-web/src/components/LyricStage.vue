@@ -42,6 +42,8 @@ import {
     BLOOM_CONFIG,
     computeBottomStackTargets,
     computeCascadeDelay,
+    computeStageViewportMetrics,
+    computeVisibleStackExtent,
     isSpringSettled,
     resolveLyricTransition,
     stepCriticallyDampedSpring
@@ -52,8 +54,9 @@ const props = defineProps({
     activeIndex: { type: Number, default: -1 },
     trackKey: { type: [String, Number], default: '' },
     compact: { type: Boolean, default: false },
-    maxHistory: { type: Number, default: 10 },
-    viewportClass: { type: String, default: 'h-56' }
+    maxHistory: { type: Number, default: 15 },
+    maxHeight: { type: Number, default: null },
+    viewportClass: { type: String, default: 'max-h-56' }
 });
 
 const ROW_GAP_PX = 4;
@@ -115,9 +118,12 @@ const renderedItems = computed(() => {
 let rafId = null;
 let lastFrameAt = 0;
 let resizeObserver = null;
+let lastViewportWidth = 0;
 let lastActiveIndex = props.activeIndex;
 let lastTrackKey = props.trackKey;
+let lastLines = props.lines;
 let prevVisibleSlice = [];
+let layoutToken = 0;
 
 function writeRowStyle(id, state) {
     const el = rowEls.get(id);
@@ -130,8 +136,60 @@ function writeRowStyle(id, state) {
 function measureHeights(slice) {
     return slice.map((line) => {
         const el = rowEls.get(line.id);
-        return el ? el.offsetHeight : 16;
+        if (!el) return 16;
+        const rectHeight = el.getBoundingClientRect?.().height || 0;
+        return Math.ceil(Math.max(rectHeight, el.offsetHeight || 0)) || 16;
     });
+}
+
+function resolveCapHeight() {
+    if (typeof props.maxHeight === 'number' && props.maxHeight > 0) {
+        return { cap: props.maxHeight, dynamicHeight: true };
+    }
+    const el = viewportRef.value;
+    if (el && typeof window !== 'undefined' && typeof window.getComputedStyle === 'function') {
+        const cssMax = parseFloat(window.getComputedStyle(el).maxHeight);
+        if (Number.isFinite(cssMax) && cssMax > 0) {
+            return { cap: cssMax, dynamicHeight: true };
+        }
+        return { cap: el.clientHeight || 0, dynamicHeight: false };
+    }
+    return { cap: 224, dynamicHeight: true };
+}
+
+function applyViewportMetrics(slice) {
+    const el = viewportRef.value;
+    if (!el) return;
+    const { cap, dynamicHeight } = resolveCapHeight();
+    const rows = [];
+    for (const line of slice) {
+        const state = springs.get(line.id);
+        if (state) rows.push({ height: state.height, p: state.p });
+    }
+    const rawExtent = computeVisibleStackExtent(rows);
+    const metrics = computeStageViewportMetrics(rawExtent, cap);
+
+    if (dynamicHeight) {
+        el.style.height = `${metrics.height.toFixed(2)}px`;
+    } else {
+        el.style.height = '';
+    }
+
+    if (metrics.fadePx > 0.5) {
+        const mask = `linear-gradient(to bottom, transparent 0px, #000 ${metrics.fadePx.toFixed(1)}px, #000 100%)`;
+        el.style.webkitMaskImage = mask;
+        el.style.maskImage = mask;
+    } else {
+        el.style.webkitMaskImage = 'none';
+        el.style.maskImage = 'none';
+    }
+}
+
+function stopLoop() {
+    if (rafId !== null && typeof cancelAnimationFrame === 'function') {
+        cancelAnimationFrame(rafId);
+        rafId = null;
+    }
 }
 
 function startLoop() {
@@ -191,6 +249,8 @@ function startLoop() {
             }
         }
 
+        applyViewportMetrics(activeSlice.value);
+
         if (anyMoving) {
             rafId = requestAnimationFrame(tick);
         } else {
@@ -202,12 +262,16 @@ function startLoop() {
 
 async function syncLayout({ instant = false, prevSlice = [] } = {}) {
     if (props.compact) return;
+    const token = ++layoutToken;
     await nextTick();
+    if (token !== layoutToken) return;
     const slice = activeSlice.value;
     if (!slice.length) {
+        stopLoop();
         springs.clear();
         exitingIds.value = new Map();
         prevVisibleSlice = [];
+        applyViewportMetrics([]);
         return;
     }
 
@@ -217,11 +281,13 @@ async function syncLayout({ instant = false, prevSlice = [] } = {}) {
     const activeIds = new Set(slice.map(l => l.id));
 
     if (instant) {
+        stopLoop();
         exitingIds.value = new Map();
         springs.clear();
         slice.forEach((line, i) => {
             const y = targets[i];
             const state = {
+                height: heights[i],
                 p: y, v: 0, goal: y, nextGoal: y, at: 0,
                 opacity: 1, targetOpacity: 1, nextOpacity: 1,
                 blur: 0, targetBlur: 0, nextBlur: 0
@@ -230,6 +296,7 @@ async function syncLayout({ instant = false, prevSlice = [] } = {}) {
             writeRowStyle(line.id, state);
         });
         prevVisibleSlice = [...slice];
+        applyViewportMetrics(slice);
         return;
     }
 
@@ -263,6 +330,7 @@ async function syncLayout({ instant = false, prevSlice = [] } = {}) {
 
         if (existing) {
             // Existing history line: lift upward in staggered Bloom cascade
+            existing.height = heights[i];
             const delay = computeCascadeDelay(Math.max(0, rankFromBottom - 1));
             if (delay === 0) {
                 existing.goal = y;
@@ -283,6 +351,7 @@ async function syncLayout({ instant = false, prevSlice = [] } = {}) {
             // Newly appearing bottom line: glide upward while unblurring & fading in
             const startY = y + BLOOM_CONFIG.enterOffsetPx;
             const state = {
+                height: heights[i],
                 p: startY,
                 v: 0,
                 goal: startY,
@@ -300,6 +369,7 @@ async function syncLayout({ instant = false, prevSlice = [] } = {}) {
         } else {
             // Newly mounted historical row (e.g. backward seek)
             const state = {
+                height: heights[i],
                 p: y - 10,
                 v: 0,
                 goal: y,
@@ -318,19 +388,21 @@ async function syncLayout({ instant = false, prevSlice = [] } = {}) {
     });
 
     prevVisibleSlice = [...slice];
+    applyViewportMetrics(slice);
     startLoop();
 }
 
 watch(
     () => [props.activeIndex, props.lines, props.trackKey, props.compact],
-    ([nextIdx, , nextTrack], _prev, onCleanup) => {
+    ([nextIdx, nextLines, nextTrack], _prev, onCleanup) => {
         let cancelled = false;
         onCleanup(() => { cancelled = true; });
         const prevSlice = prevVisibleSlice;
-        const trackChanged = nextTrack !== lastTrackKey;
+        const trackChanged = nextTrack !== lastTrackKey || nextLines !== lastLines;
         const mode = resolveLyricTransition(lastActiveIndex, nextIdx, { trackChanged });
         lastActiveIndex = nextIdx;
         lastTrackKey = nextTrack;
+        lastLines = nextLines;
         if (!cancelled) {
             syncLayout({ instant: mode === 'instant', prevSlice });
         }
@@ -341,7 +413,13 @@ watch(viewportRef, (el) => {
     resizeObserver?.disconnect();
     resizeObserver = null;
     if (el && typeof ResizeObserver === 'function') {
-        resizeObserver = new ResizeObserver(() => syncLayout({ instant: true }));
+        lastViewportWidth = Math.round(el.clientWidth);
+        resizeObserver = new ResizeObserver((entries) => {
+            const nextWidth = Math.round(entries[0]?.contentRect?.width ?? el.clientWidth);
+            if (nextWidth === lastViewportWidth) return;
+            lastViewportWidth = nextWidth;
+            syncLayout({ instant: true });
+        });
         resizeObserver.observe(el);
     }
     if (el) syncLayout({ instant: true });
@@ -360,10 +438,7 @@ onMounted(() => {
 });
 
 onUnmounted(() => {
-    if (rafId !== null && typeof cancelAnimationFrame === 'function') {
-        cancelAnimationFrame(rafId);
-        rafId = null;
-    }
+    stopLoop();
     resizeObserver?.disconnect();
     resizeObserver = null;
     if (typeof window !== 'undefined') {
@@ -373,11 +448,6 @@ onUnmounted(() => {
 </script>
 
 <style scoped>
-.lyric-stage-viewport {
-  -webkit-mask-image: linear-gradient(to bottom, transparent 0%, #000 22%, #000 100%);
-  mask-image: linear-gradient(to bottom, transparent 0%, #000 22%, #000 100%);
-}
-
 .lyric-stage-row {
   will-change: transform, opacity, filter;
   transition: color 360ms cubic-bezier(0.4, 0.1, 0, 1);

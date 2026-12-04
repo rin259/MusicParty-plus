@@ -8,7 +8,9 @@ import {
     isSpringSettled,
     computeCascadeDelay,
     computeBottomStackTargets,
-    resolveLyricTransition
+    resolveLyricTransition,
+    computeVisibleStackExtent,
+    computeStageViewportMetrics
 } from './lyricBloom.js';
 
 test('parseLyrics expands multi-timestamp lines, preserves duplicate timestamps, and assigns unique ids', () => {
@@ -80,4 +82,68 @@ test('resolveLyricTransition snaps on track change, resize, init, and large jump
     assert.equal(resolveLyricTransition(2, 10), 'instant');
     assert.equal(resolveLyricTransition(2, 3, { trackChanged: true }), 'instant');
     assert.equal(resolveLyricTransition(2, 3, { resized: true }), 'instant');
+});
+
+test('computeVisibleStackExtent tracks topmost row height and avoids jumps from tall entering bottom rows', () => {
+    assert.equal(computeVisibleStackExtent([]), 0);
+    // 1-line stack
+    assert.equal(computeVisibleStackExtent([{ height: 15, p: 0 }]), 15);
+    // 2-line NetEase pure-music stack (e.g. composer + "纯音乐，请欣赏")
+    const twoTargets = computeBottomStackTargets([15, 15], 4); // [-19, 0]
+    assert.equal(
+        computeVisibleStackExtent([
+            { height: 15, p: twoTargets[0] },
+            { height: 15, p: twoTargets[1] }
+        ]),
+        34
+    );
+    // Wrapped multi-line rows
+    const wrappedTargets = computeBottomStackTargets([30, 15, 30], 4); // [-53, -34, 0]
+    assert.equal(
+        computeVisibleStackExtent([
+            { height: 30, p: wrappedTargets[0] },
+            { height: 15, p: wrappedTargets[1] },
+            { height: 30, p: wrappedTargets[2] }
+        ]),
+        83
+    );
+    // Mid-spring: a tall wrapped bottom row entering at p = +18 must not jump extent ahead of top row
+    assert.equal(
+        computeVisibleStackExtent([
+            { height: 15, p: 0 },
+            { height: 45, p: 18 }
+        ]),
+        15
+    );
+});
+
+test('computeStageViewportMetrics hugs short content without fade and clamps cleanly with smooth top fade', () => {
+    assert.deepEqual(computeStageViewportMetrics(0, 224), {
+        height: 0, overflow: 0, fadePx: 0, isCapped: false
+    });
+    // Short 2-line pure music: no blank gap, no top fade clipping
+    assert.deepEqual(computeStageViewportMetrics(34, 224), {
+        height: 34, overflow: 0, fadePx: 0, isCapped: false
+    });
+    // Exactly at ceiling: capped, still zero overflow fade
+    assert.deepEqual(computeStageViewportMetrics(224, 224), {
+        height: 224, overflow: 0, fadePx: 0, isCapped: true
+    });
+    // Just past ceiling: height stops at 224 and fade ramps smoothly with overflow
+    assert.deepEqual(computeStageViewportMetrics(243, 224), {
+        height: 224, overflow: 19, fadePx: 19, isCapped: true
+    });
+    // Well past ceiling: fade caps at 22% of maxHeight
+    const deep = computeStageViewportMetrics(300, 224);
+    assert.equal(deep.height, 224);
+    assert.equal(deep.overflow, 76);
+    assert.ok(Math.abs(deep.fadePx - 224 * 0.22) < 1e-9);
+    assert.equal(deep.isCapped, true);
+    // Uncapped mode
+    assert.deepEqual(computeStageViewportMetrics(120, null), {
+        height: 120, overflow: 0, fadePx: 0, isCapped: false
+    });
+    assert.deepEqual(computeStageViewportMetrics(120, 0), {
+        height: 120, overflow: 0, fadePx: 0, isCapped: false
+    });
 });

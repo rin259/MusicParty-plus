@@ -169,8 +169,8 @@
               :lines="parsedLyrics"
               :active-index="currentLineIndex"
               :track-key="player.nowPlaying?.music?.id || ''"
-              :max-history="10"
-              viewport-class="h-56"
+              :max-history="15"
+              viewport-class="max-h-56"
           />
         </div>
       </div>
@@ -486,9 +486,20 @@ const parsedLyrics = ref([]);
 const currentLineIndex = ref(-1);
 
 
+const syncActiveLyricLine = () => {
+  if (player.nowPlaying && parsedLyrics.value.length > 0) {
+    const currentTime = player.getCurrentProgress();
+    const activeIdx = findActiveLyricIndex(parsedLyrics.value, currentTime);
+    if (activeIdx !== currentLineIndex.value) currentLineIndex.value = activeIdx;
+  } else {
+    currentLineIndex.value = -1;
+  }
+};
+
 watch(() => player.lyricText, (newVal) => {
   parsedLyrics.value = parseLyrics(newVal);
   currentLineIndex.value = -1;
+  syncActiveLyricLine();
 });
 
 // === 系统日志逻辑 (Realtime) ===
@@ -639,9 +650,7 @@ onMounted(() => {
   updateInterval = setInterval(() => {
     // 歌词进度更新（暂停状态下拖动进度条也能同步更新）
     if (player.nowPlaying && parsedLyrics.value.length > 0) {
-      const currentTime = player.getCurrentProgress();
-      const activeIdx = findActiveLyricIndex(parsedLyrics.value, currentTime);
-      if (activeIdx !== currentLineIndex.value) currentLineIndex.value = activeIdx;
+      syncActiveLyricLine();
     }
     // 音频遥测：内部节流到 12.5Hz；无频谱时电平自然回落
     telemetry.setState({ connected: player.connected, queue: player.queue.length });
@@ -650,7 +659,10 @@ onMounted(() => {
   }, 100);
 
   // 初始化歌词
-  if (player.lyricText) parsedLyrics.value = parseLyrics(player.lyricText);
+  if (player.lyricText) {
+    parsedLyrics.value = parseLyrics(player.lyricText);
+    syncActiveLyricLine();
+  }
 });
 
 onUnmounted(() => {
