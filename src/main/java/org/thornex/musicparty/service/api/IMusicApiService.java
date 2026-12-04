@@ -47,21 +47,20 @@ public interface IMusicApiService {
 
     default Mono<PagedPlaylist> revalidatePlaylistPage(String playlistId, List<PlaylistFingerprint> seen, int limit,
                                                        RevalidateAnchor anchor) {
-        // 首轮从头往下扫着找锚点；扫描位置记在 anchor 上，找不到时要往前走而不是重来。
+        // 首轮先从「锚点估计位置」附近探，而不是从头扫：已加载越多、从头扫越久，
+        // 那正好是最该省的场景。命中锚点之后才开始比对。
         boolean resuming = anchor != null && anchor.found();
-        int offset = resuming ? anchor.position() + 1 : anchor.scanOffset();
-        return getPlaylistMusicsPaged(playlistId, offset, limit, false)
+        int offset = resuming ? anchor.position() + 1 : anchor.nextProbe(limit);
+        return getPlaylistMusicsPaged(playlistId, Math.max(0, offset), limit, false)
                 .doOnNext(page -> {
-                    if (anchor != null && !anchor.found()) {
-                        anchor.observe(page.items(), offset);
-                        anchor.advanceScan(offset + Math.max(1, page.items().size()));
-                    }
+                    if (anchor == null || anchor.found()) return;
+                    anchor.observe(page.items(), Math.max(0, offset));
+                    anchor.recordProbe(page.items(), seen, Math.max(0, offset), limit);
                 })
                 .flatMap(page -> {
                     if (anchor != null && !anchor.found()) {
-                        // 这一页只是「用来找锚点」的候选，本身不比客户端手里的新
-                        if (page.hasMore()) return revalidatePlaylistPage(playlistId, seen, limit, anchor);
-                        return Mono.just(page);
+                        if (anchor.exhausted()) return Mono.just(page);
+                        return revalidatePlaylistPage(playlistId, seen, limit, anchor);
                     }
                     if (!resuming) {
                         // 刚刚命中锚点：再从锚点之后取真正要比对的那一页
@@ -95,11 +94,33 @@ public interface IMusicApiService {
             this.found = new java.util.concurrent.atomic.AtomicBoolean(false);
         }
 
-        private final java.util.concurrent.atomic.AtomicInteger scan = new java.util.concurrent.atomic.AtomicInteger(0);
+        /** 下一次试探的位置；从「已加载长度减去一页」开始，逐步向两侧收敛。-1 表示还没初始化。 */
+        private final java.util.concurrent.atomic.AtomicInteger probe = new java.util.concurrent.atomic.AtomicInteger(-1);
+        private final java.util.concurrent.atomic.AtomicInteger hops = new java.util.concurrent.atomic.AtomicInteger();
+        private static final int MAX_PROBES = 12;
 
         public List<PlaylistFingerprint> seen() { return seen; }
-        public int scanOffset() { return scan.get(); }
-        public void advanceScan(int next) { scan.set(Math.max(0, next)); }
+
+        public int nextProbe(int limit) {
+            // 首次从「已加载范围的最后一页」开始猜：锚点通常就在这里附近
+            int seed = Math.max(0, seen.size() - Math.max(1, limit));
+            return probe.compareAndSet(-1, seed) ? probe.get() : probe.get();
+        }
+
+        public boolean exhausted() { return hops.get() >= MAX_PROBES; }
+
+        /**
+         * 根据这一页落在锚点的哪一侧，决定下一次往哪边探。
+         * 页里有已见曲目（但没命中锚点）说明已经越过锚点，往回退；整页都陌生说明还没到，往前推。
+         */
+        public void recordProbe(List<Music> page, List<PlaylistFingerprint> seen, int offset, int limit) {
+            hops.incrementAndGet();
+            java.util.Set<String> known = new java.util.HashSet<>();
+            for (PlaylistFingerprint fingerprint : seen) known.add(fingerprint.id());
+            boolean anyKnown = page.stream().anyMatch(music -> known.contains(music.id()));
+            int next = anyKnown ? offset - limit : offset + limit;
+            probe.set(Math.max(0, next));
+        }
         public boolean found() { return found.get(); }
         public int position() { return position.get(); }
 

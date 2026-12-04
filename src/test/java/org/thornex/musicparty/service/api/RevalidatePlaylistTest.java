@@ -87,8 +87,9 @@ class RevalidatePlaylistTest {
 
         assertThat(anchor.found()).isTrue();
         assertThat(anchor.position()).isEqualTo(6);
-        // 只走了 0、3、6 去找锚点，命中后再取一页真正的差异（7），没有把 12 条全翻完
-        assertThat(requestedOffsets).containsExactly(0, 3, 6, 7);
+        // 从「已加载长度减一页」(4) 起步就撞上锚点，再取一页差异(7)。
+        // 不再从 0 线性扫——已加载越多越省。
+        assertThat(requestedOffsets).containsExactly(4, 7);
         assertThat(anchor.found()).isTrue();
     }
 
