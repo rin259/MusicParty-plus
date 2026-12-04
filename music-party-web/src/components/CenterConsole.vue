@@ -279,7 +279,7 @@
                 :lines="parsedLyrics"
                 :active-index="currentLineIndex"
                 :track-key="player.nowPlaying?.music?.id || ''"
-                :max-history="30"
+                :max-history="20"
                 viewport-class="max-h-[34rem]"
             />
           </div>
@@ -951,7 +951,8 @@ onUnmounted(() => {
     bottom: 2.5rem;
     height: auto;
     max-height: calc(100% - 5rem);
-    width: min(19rem, 30%);
+    /* 封面宽度是 min(60vw, 14rem)，这里按它的实际占位让开，避免压到封面 */
+    width: min(19rem, calc(50% - min(30vw, 7rem) - 4rem));
     padding-right: .75rem;
     align-items: flex-start;
     justify-content: flex-start;
