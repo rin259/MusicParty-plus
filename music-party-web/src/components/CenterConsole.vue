@@ -251,14 +251,12 @@
     <!-- LAYER 2: 信息层 (歌词 & 日志) -->
     <div class="absolute inset-0 z-20 pointer-events-none">
       <!-- 左侧：同步歌词 -->
-      <div class="console-lyrics absolute font-mono transition-all duration-300
-                  inset-x-0 bottom-7 flex flex-col items-center justify-end h-64 pb-2
-                  md:inset-auto md:bottom-10 md:left-10 md:items-start md:justify-end md:h-auto md:w-80
-      ">
-        <div class="hidden md:block text-[10px] text-accent-text mb-1 tracking-widest border-b border-accent/30 pb-1">
+      <!-- 桌面同时钉住上下沿：只让歌词区自己缩，LYRIC_SYSTEM 标题不会被内容顶出视口 -->
+      <div class="console-lyrics absolute font-mono transition-all duration-300">
+        <div class="console-lyrics-head text-[10px] text-accent-text mb-1 tracking-widest border-b border-accent/30 pb-1">
           {{ parsedLyrics.length ? 'LYRIC_SYSTEM' : (player.nowPlaying ? 'TRACK_DATA · NO LYRIC' : 'TRACK_DATA') }}
         </div>
-        <div class="w-full space-y-1 text-xs font-normal leading-tight flex flex-col md:justify-end min-h-0">
+        <div class="console-lyrics-body space-y-1 text-xs font-normal leading-tight flex flex-col justify-end">
           <template v-if="parsedLyrics.length === 0">
             <!-- 无歌词（B站 / SoundCloud / YouTube 均无歌词）：不留空白，改显示可核对的曲目事实 -->
             <div v-if="player.nowPlaying" class="w-full font-mono text-[10px]">
@@ -275,14 +273,16 @@
               <span class="text-accent-text mr-2 text-[10px]">></span>IDLE · NO TRACK
             </div>
           </template>
-          <LyricStage
-              v-else
-              :lines="parsedLyrics"
-              :active-index="currentLineIndex"
-              :track-key="player.nowPlaying?.music?.id || ''"
-              :max-history="30"
-              viewport-class="max-h-[34rem]"
-          />
+          <!-- 桌面由这层撑满剩余高度并允许收缩；LyricStage 是多根组件，class 不会自动继承 -->
+          <div v-else class="w-full md:min-h-0 md:flex-1 md:flex md:flex-col">
+            <LyricStage
+                :lines="parsedLyrics"
+                :active-index="currentLineIndex"
+                :track-key="player.nowPlaying?.music?.id || ''"
+                :max-history="30"
+                viewport-class="max-h-[34rem] md:max-h-none md:h-full"
+            />
+          </div>
         </div>
       </div>
 
@@ -920,4 +920,43 @@ onUnmounted(() => {
   100% { transform: translateY(-150px); opacity: 0; }
 }
 /* 环境光（时频谱）为画布层，样式已在模板内联，无需额外规则。 */
+
+/*
+ * 歌词栏几何：手机贴底固定高度；桌面同时钉住上沿，只有歌词区可以被压缩。
+ * 写在组件 scoped CSS 里，不依赖 Tailwind 的媒体查询排序。
+ */
+.console-lyrics {
+  left: 0;
+  right: 0;
+  bottom: 1.75rem;
+  height: 16rem;
+  padding-bottom: .5rem;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-end;
+}
+.console-lyrics > .console-lyrics-head { display: none; }
+.console-lyrics > .console-lyrics-body { min-height: 0; width: 100%; }
+
+@media (min-width: 768px) {
+  .console-lyrics {
+    left: 2.5rem;
+    right: auto;
+    top: 2.5rem;
+    bottom: 2.5rem;
+    height: auto;
+    width: min(19rem, 34%);
+    padding-right: .75rem;
+    align-items: flex-start;
+    justify-content: flex-start;
+  }
+  .console-lyrics > .console-lyrics-head { display: block; flex-shrink: 0; }
+  .console-lyrics > .console-lyrics-body {
+    flex: 1 1 0%;
+    display: flex;
+    flex-direction: column;
+    justify-content: flex-end;
+  }
+}
 </style>
