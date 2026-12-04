@@ -951,14 +951,15 @@ onUnmounted(() => {
     bottom: 2.5rem;
     height: auto;
     max-height: calc(100% - 5rem);
-    width: min(19rem, 34%);
+    width: min(19rem, 30%);
     padding-right: .75rem;
     align-items: flex-start;
     justify-content: flex-start;
   }
   .console-lyrics > .console-lyrics-head { display: block; flex-shrink: 0; }
   /* 视口自己也跟随内容；这里只给天花板，别用 h-full（父层是 auto 会算成 0） */
-  .console-lyrics .lyric-stage-viewport { max-height: calc(100dvh - 12rem); }
+  .console-lyrics .lyric-stage-viewport { max-height: calc(100dvh - 12rem); font-size: 11px; }
+  .console-lyrics-head { font-size: 9px; }
   .console-lyrics > .console-lyrics-body {
     flex: 0 1 auto;
     display: flex;

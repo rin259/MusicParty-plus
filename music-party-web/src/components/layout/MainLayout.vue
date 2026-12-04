@@ -194,7 +194,7 @@ const handleSearchClick = () => {
           <span class="sm:hidden truncate max-w-[7.5rem] font-mono text-[9px] leading-4 tracking-[0.08em] text-medical-500">{{ roomStore.currentName }}</span>
         </div>
         <div class="hidden sm:flex min-w-0 items-center gap-2 ml-1">
-          <span class="font-mono text-[10px] text-medical-500 truncate max-w-[120px] md:max-w-[96px] lg:max-w-[180px]" :title="roomStore.currentName">
+          <span class="font-mono text-[10px] text-medical-500 truncate max-w-[120px] md:max-w-[96px] xl:max-w-[180px]" :title="roomStore.currentName">
             {{ roomStore.currentName }}
           </span>
           <button
@@ -216,11 +216,11 @@ const handleSearchClick = () => {
             <Share2 class="h-3 w-3" aria-hidden="true" />
             <span class="room-header-action-label" aria-hidden="true"><span>INVITE</span><span>邀请</span></span>
           </button>
-          <button v-if="roomMailEnabled" type="button" class="room-header-action hidden lg:inline-flex" aria-label="SUB 订阅" @click="mailDialog.open('subscribe')">
+          <button v-if="roomMailEnabled" type="button" class="room-header-action hidden xl:inline-flex" aria-label="SUB 订阅" @click="mailDialog.open('subscribe')">
             <Mail class="h-3 w-3" aria-hidden="true" />
             <span class="room-header-action-label" aria-hidden="true"><span>SUB</span><span>订阅</span></span>
           </button>
-          <button v-if="roomMailEnabled" type="button" class="room-header-action hidden lg:inline-flex" aria-label="CALL 召唤" @click="mailDialog.open('summon')">
+          <button v-if="roomMailEnabled" type="button" class="room-header-action hidden xl:inline-flex" aria-label="CALL 召唤" @click="mailDialog.open('summon')">
             <BellRing class="h-3 w-3" aria-hidden="true" />
             <span class="room-header-action-label" aria-hidden="true"><span>CALL</span><span>召唤</span></span>
           </button>
@@ -249,7 +249,7 @@ const handleSearchClick = () => {
         <button
             v-if="!wallpaper.active"
             @click="uiStore.toggleLiteMode"
-            class="hidden lg:flex flex items-center justify-center w-11 h-11 border border-medical-200 bg-medical-50 hover:bg-medical-100 text-medical-600 transition-all rounded-sm"
+            class="hidden xl:flex flex items-center justify-center w-11 h-11 border border-medical-200 bg-medical-50 hover:bg-medical-100 text-medical-600 transition-all rounded-sm"
             title="精简模式"
             aria-label="进入精简模式"
         >
@@ -258,32 +258,32 @@ const handleSearchClick = () => {
 
         <button
             @click="uiStore.toggleTheme"
-            class="hidden lg:flex flex items-center justify-center w-11 h-11 border border-medical-200 bg-medical-50 hover:bg-medical-100 text-medical-600 transition-all rounded-sm"
+            class="hidden xl:flex flex items-center justify-center w-11 h-11 border border-medical-200 bg-medical-50 hover:bg-medical-100 text-medical-600 transition-all rounded-sm"
             :title="uiStore.theme === 'dark' ? '切换浅色模式' : '切换深色模式'"
             :aria-label="uiStore.theme === 'dark' ? '切换浅色模式' : '切换深色模式'"
         >
           <Sun v-if="uiStore.theme === 'dark'" class="w-4 h-4" />
           <Moon v-else class="w-4 h-4" />
         </button>
-        <button @click="replayTutorial" class="hidden lg:flex flex items-center justify-center w-11 h-11 border border-medical-200 bg-medical-50 hover:bg-medical-100 text-medical-600 transition-all rounded-sm" title="重看新手引导" aria-label="重看新手引导">
+        <button @click="replayTutorial" class="hidden xl:flex flex items-center justify-center w-11 h-11 border border-medical-200 bg-medical-50 hover:bg-medical-100 text-medical-600 transition-all rounded-sm" title="重看新手引导" aria-label="重看新手引导">
           <Sparkles class="w-4 h-4" />
         </button>
-        <button @click="emit('open-about')" class="hidden lg:flex flex items-center justify-center w-11 h-11 border border-medical-200 bg-medical-50 hover:bg-medical-100 text-medical-600 transition-all rounded-sm" title="使用说明" aria-label="使用说明">
+        <button @click="emit('open-about')" class="hidden xl:flex flex items-center justify-center w-11 h-11 border border-medical-200 bg-medical-50 hover:bg-medical-100 text-medical-600 transition-all rounded-sm" title="使用说明" aria-label="使用说明">
           <CircleHelp class="w-4 h-4" />
         </button>
-        <button @click="appearanceStore.open" class="hidden lg:flex flex items-center justify-center w-11 h-11 border border-medical-200 bg-medical-50 hover:bg-medical-100 text-medical-600 transition-all rounded-sm" title="自定义主题" aria-label="自定义主题">
+        <button @click="appearanceStore.open" class="hidden xl:flex flex items-center justify-center w-11 h-11 border border-medical-200 bg-medical-50 hover:bg-medical-100 text-medical-600 transition-all rounded-sm" title="自定义主题" aria-label="自定义主题">
           <Palette class="w-4 h-4" />
         </button>
 
-        <button id="tutorial-search" @click="handleSearchClick" class="flex items-center justify-center h-11 px-4 max-lg:px-0 max-lg:w-11 border border-accent bg-accent hover:bg-accent-hover font-bold text-sm text-accent-fg transition-all rounded-sm gap-2">
+        <button id="tutorial-search" @click="handleSearchClick" class="flex items-center justify-center h-11 px-4 max-xl:px-0 max-xl:w-11 border border-accent bg-accent hover:bg-accent-hover font-bold text-sm text-accent-fg transition-all rounded-sm gap-2">
           <Search class="w-4 h-4" />
-          <span class="hidden lg:inline">添加歌曲</span>
+          <span class="hidden xl:inline">添加歌曲</span>
         </button>
         <!-- md~lg：侧栏与菜单都还没常驻，用菜单按钮承接队列 / 在线用户等入口 -->
         <button
             type="button"
             @click="toggleMobileMenu"
-            class="hidden max-lg:flex items-center justify-center w-11 h-11 bg-medical-50 border border-medical-200 text-medical-600 transition-colors rounded-sm"
+            class="hidden max-xl:flex items-center justify-center w-11 h-11 bg-medical-50 border border-medical-200 text-medical-600 transition-colors rounded-sm"
             :class="mobileMenuOpen ? 'bg-medical-200 text-medical-900 border-medical-300' : 'hover:bg-medical-100'"
             :aria-expanded="mobileMenuOpen"
             aria-controls="mobile-menu"
@@ -339,7 +339,7 @@ const handleSearchClick = () => {
     </header>
 
     <!-- 移动端菜单：放在 header 之外，避免被 header 的 z-50 堆叠上下文压在播放条下面 -->
-    <div v-if="!showLite && mobileMenuOpen" class="lg:hidden fixed inset-0 z-[60] bg-scrim/55" @click="mobileMenuOpen = false"></div>
+    <div v-if="!showLite && mobileMenuOpen" class="xl:hidden fixed inset-0 z-[60] bg-scrim/55" @click="mobileMenuOpen = false"></div>
     <Transition name="drawer">
       <aside
           v-if="!showLite && mobileMenuOpen"
@@ -347,7 +347,7 @@ const handleSearchClick = () => {
           role="dialog"
           aria-modal="true"
           aria-label="菜单"
-          class="lg:hidden fixed inset-y-0 right-0 z-[70] w-[min(18rem,calc(100vw-1rem))] bg-surface-1 border-l border-medical-200 shadow-2xl p-4 pb-[max(1rem,env(safe-area-inset-bottom))] flex flex-col gap-3 overflow-y-auto mp-scroll"
+          class="xl:hidden fixed inset-y-0 right-0 z-[70] w-[min(18rem,calc(100vw-1rem))] bg-surface-1 border-l border-medical-200 shadow-2xl p-4 pb-[max(1rem,env(safe-area-inset-bottom))] flex flex-col gap-3 overflow-y-auto mp-scroll"
       >
         <div class="flex items-center justify-between border-b border-medical-200 pb-3">
           <span class="font-mono text-xs font-bold text-medical-500">MENU</span>
@@ -420,7 +420,7 @@ const handleSearchClick = () => {
 
     <!-- 2. 主体内容区 -->
     <div v-if="!showLite" class="flex-1 flex overflow-hidden relative">
-      <aside ref="leftPanel" data-wallpaper-edge="left" aria-label="在线用户" :class="{ 'wallpaper-edge-hidden': edgeHidden('left') }" :inert="edgeHidden('left')" class="w-64 bg-medical-50 border-r border-medical-200 hidden lg:block">
+      <aside ref="leftPanel" data-wallpaper-edge="left" aria-label="在线用户" :class="{ 'wallpaper-edge-hidden': edgeHidden('left') }" :inert="edgeHidden('left')" class="w-64 bg-medical-50 border-r border-medical-200 hidden xl:block">
         <div class="h-full overflow-y-auto">
           <UserList />
         </div>
@@ -430,18 +430,18 @@ const handleSearchClick = () => {
         <slot></slot>
       </main>
 
-      <aside ref="rightPanel" data-wallpaper-edge="right" aria-label="播放队列" :class="{ 'wallpaper-edge-hidden': edgeHidden('right') }" :inert="edgeHidden('right')" class="w-80 bg-surface-1 border-l border-medical-200 hidden lg:block overflow-hidden">
+      <aside ref="rightPanel" data-wallpaper-edge="right" aria-label="播放队列" :class="{ 'wallpaper-edge-hidden': edgeHidden('right') }" :inert="edgeHidden('right')" class="w-80 bg-surface-1 border-l border-medical-200 hidden xl:block overflow-hidden">
         <QueueList />
       </aside>
 
       <Transition name="slide-fade">
-        <div v-if="mobileQueueOpen" class="lg:hidden absolute inset-0 bg-surface-1 z-30 overflow-y-auto">
+        <div v-if="mobileQueueOpen" class="xl:hidden absolute inset-0 bg-surface-1 z-30 overflow-y-auto">
           <QueueList dismissible @close="mobileQueueOpen = false" />
         </div>
       </Transition>
 
       <Transition name="slide-fade">
-        <div v-if="mobileUserOpen" class="lg:hidden absolute inset-0 bg-medical-50 z-30 overflow-y-auto">
+        <div v-if="mobileUserOpen" class="xl:hidden absolute inset-0 bg-medical-50 z-30 overflow-y-auto">
           <UserList dismissible @close="mobileUserOpen = false" />
         </div>
       </Transition>
