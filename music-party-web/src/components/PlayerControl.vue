@@ -1,5 +1,59 @@
 <template>
-  <div class="min-h-24 md:h-24 bg-surface-1 border-t border-medical-200 flex items-center px-3 md:px-8 py-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] md:py-0 md:pb-0 relative z-50 shadow-lg">
+  <!-- 移动端横屏沉浸模式（Bedside）精简播控栏：无框播放/暂停 + 复用切歌 + 复用音量条 -->
+  <div
+      v-if="variant === 'bedside'"
+      data-bedside-interactive
+      class="bedside-controls flex w-full items-center gap-2"
+  >
+    <button
+        type="button"
+        @click="player.togglePause"
+        :disabled="player.isPauseLocked && !player.isPaused"
+        class="bedside-pause-btn flex h-11 w-10 shrink-0 items-center justify-center bg-transparent text-medical-900 transition-colors hover:text-accent-text disabled:cursor-not-allowed disabled:opacity-40"
+        :aria-label="player.isPaused ? '播放' : '暂停'"
+    >
+      <Lock v-if="player.isPauseLocked && !player.isPaused" class="h-5 w-5" />
+      <template v-else>
+        <Play v-if="player.isPaused" class="h-6 w-6 fill-current" />
+        <Pause v-else class="h-6 w-6 fill-current" />
+      </template>
+    </button>
+
+    <button
+        type="button"
+        @click="player.playNext"
+        :disabled="isSkipDisabled"
+        class="relative flex h-11 w-10 shrink-0 items-center justify-center transition-colors disabled:cursor-not-allowed disabled:opacity-50"
+        :class="voteActive ? 'text-accent-text' : 'text-medical-800 hover:text-accent-text'"
+        :title="skipBtnTitle"
+        :aria-label="skipBtnTitle"
+        :aria-pressed="player.isVoteSkipEnabled && canVote ? player.hasVoted : undefined"
+    >
+      <SkipForward class="h-6 w-6 fill-current" />
+      <div v-if="voteCountdownText" class="absolute -right-1 -top-1 bg-scrim px-1 font-mono text-[10px] leading-4 text-white">
+        {{ voteCountdownText }}
+      </div>
+      <div v-else-if="voteBadgeText" class="absolute -right-0.5 -top-0.5 flex h-3.5 min-w-[14px] items-center justify-center rounded-sm bg-accent px-1 text-[11px] font-bold text-accent-fg shadow-sm">
+        {{ voteBadgeText }}
+      </div>
+    </button>
+
+    <input
+        type="range"
+        min="0"
+        max="1"
+        step="0.01"
+        v-model.number="ui.volume"
+        class="mp-range min-w-[68px] flex-1"
+        aria-label="音量"
+    />
+
+    <span class="shrink-0 font-mono text-xs tabular-nums text-medical-500">
+      {{ Math.round(ui.volume * 100) }}%
+    </span>
+  </div>
+
+  <div v-else class="min-h-24 md:h-24 bg-surface-1 border-t border-medical-200 flex items-center px-3 md:px-8 py-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] md:py-0 md:pb-0 relative z-50 shadow-lg">
     <!-- 封面 -->
     <button
         id="tutorial-source"
@@ -258,6 +312,10 @@ import { positionFromPointer } from '../logic/audioSync';
 import { sourceUrlFor } from '../logic/sourceUrl';
 import { isVoteActive, skipButtonLabel, voteBadge, voteCountdown } from '../logic/voteUi';
 import { TextDecode } from '../logic/Glitch.js';
+
+const props = defineProps({
+  variant: { type: String, default: 'bar' }
+});
 
 const player = usePlayerStore();
 const ui = useUiStore();

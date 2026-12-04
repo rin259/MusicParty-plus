@@ -93,6 +93,7 @@ export function resolveLyricTransition(prevIdx, nextIdx, { trackChanged = false,
 }
 
 /**
+/**
  * Computes the vertical extent (px above the bottom edge) of the visible slice
  * (oldest -> newest). Uses the newest row's bottom edge, not the oldest row's
  * top: the active line starts BELOW the bottom edge while it rises in, and a
@@ -107,6 +108,12 @@ export function computeVisibleStackExtent(rows) {
     return Math.max(0, bottomEdge - topEdge);
 }
 
+/**
+ * Resolves viewport height and smooth top-fade depth from the live stack extent
+ * and optional max-height ceiling. Below the ceiling, height hugs the content
+ * and top fade is disabled (`fadePx = 0`); once overflowing, height clamps at
+ * `maxHeight` and `fadePx` ramps smoothly up to `maxHeight * fadeRatio`.
+ */
 export function computeStageViewportMetrics(rawExtent, maxHeight, { fadeRatio = 0.22 } = {}) {
     const extent = Math.max(0, Number.isFinite(rawExtent) ? rawExtent : 0);
     if (Number.isFinite(maxHeight) && maxHeight > 0) {
