@@ -84,7 +84,7 @@ test('resolveLyricTransition snaps on track change, resize, init, and large jump
     assert.equal(resolveLyricTransition(2, 3, { resized: true }), 'instant');
 });
 
-test('computeVisibleStackExtent tracks topmost row height and avoids jumps from tall entering bottom rows', () => {
+test('computeVisibleStackExtent spans the whole visible slice, including a bottom row still rising in', () => {
     assert.equal(computeVisibleStackExtent([]), 0);
     // 1-line stack
     assert.equal(computeVisibleStackExtent([{ height: 15, p: 0 }]), 15);
@@ -107,13 +107,15 @@ test('computeVisibleStackExtent tracks topmost row height and avoids jumps from 
         ]),
         83
     );
-    // Mid-spring: a tall wrapped bottom row entering at p = +18 must not jump extent ahead of top row
+    // Mid-spring: the entering bottom row sits at p = +18, i.e. BELOW the bottom edge.
+    // Measured from the newest row's bottom (not the oldest row's top) so the stage grows
+    // and the line does not hang past the floor while it rises in.
     assert.equal(
         computeVisibleStackExtent([
             { height: 15, p: 0 },
             { height: 45, p: 18 }
         ]),
-        15
+        33
     );
 });
 

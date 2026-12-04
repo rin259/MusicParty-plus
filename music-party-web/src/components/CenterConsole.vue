@@ -169,8 +169,8 @@
               :lines="parsedLyrics"
               :active-index="currentLineIndex"
               :track-key="player.nowPlaying?.music?.id || ''"
-              :max-history="15"
-              viewport-class="max-h-56"
+              :max-history="30"
+              viewport-class="max-h-[34rem]"
           />
         </div>
       </div>

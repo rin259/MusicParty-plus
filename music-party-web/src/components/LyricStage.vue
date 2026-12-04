@@ -54,7 +54,7 @@ const props = defineProps({
     activeIndex: { type: Number, default: -1 },
     trackKey: { type: [String, Number], default: '' },
     compact: { type: Boolean, default: false },
-    maxHistory: { type: Number, default: 15 },
+    maxHistory: { type: Number, default: 30 },
     maxHeight: { type: Number, default: null },
     viewportClass: { type: String, default: 'max-h-56' }
 });
