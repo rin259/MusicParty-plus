@@ -44,3 +44,13 @@ test('unconfirmed tail is trimmed only when something was confirmed', () => {
     assert.equal(trimUnconfirmedTail(songs, [toFingerprint(song(1))], 1).length, 1);
     assert.equal(trimUnconfirmedTail(songs, [], 0).length, 3);
 });
+
+test('rows the server still places before the anchor stay put', () => {
+    const base = [song(1), song(2), song(3)];
+    const seen = base.map(toFingerprint);      // 锚点 3
+    const raw = [song(1), song(2), song(9)];   // 1、2 仍在锚点之前，9 是新歌
+    const out = reconcileAfterAnchor(base, seen, raw, 'netease');
+    assert.deepEqual(out.songs.map(s => s.id), ['1', '2', '3', '9']);
+    assert.equal(out.added, 1);
+    assert.equal(out.removed, 0);
+});

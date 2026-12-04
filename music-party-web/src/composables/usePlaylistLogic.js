@@ -309,6 +309,7 @@ export function usePlaylistLogic(platformRef, songsRef, listModeRef, loadingRef,
             let rounds = 0;
             let confirmed = 0;
             let added = 0;
+            let quiet = 0;
 
             while (rounds++ < MAX_REVALIDATE_ROUNDS) {
                 const res = await musicApi.revalidatePlaylistPage(plat, pid, seen, pageLimit);
@@ -328,10 +329,15 @@ export function usePlaylistLogic(platformRef, songsRef, listModeRef, loadingRef,
                     refreshState.value = { active: true, done: confirmed, target };
                     // 有变动就先落盘，中途切走也不至于丢结果
                     if (outcome.added > 0) saveCurrentPlaylist();
+                    // 连续几页都没动静，就没必要陪跑到歌单尽头
+                    quiet = outcome.added > 0 || outcome.removed > 0 ? 0 : quiet + 1;
+                    if (quiet >= QUIET_PAGES) break;
                 }
                 if (!serverHasMore) break;
                 if (!resynced && raw.length === 0) break;
                 if (!resynced && cursor == null) break;
+                // 已重新核对完手里这段，再往下就是纯新增，留给滚动加载
+                if (resynced && confirmed >= target && quiet > 0) break;
             }
             if (!resynced) throw new Error('源未回传锚点，已停止并保留原列表');
 
@@ -357,6 +363,8 @@ export function usePlaylistLogic(platformRef, songsRef, listModeRef, loadingRef,
     };
 
     const MAX_REVALIDATE_ROUNDS = 40;
+    /** 连续这么多页没有任何增减就认为后面也没事，提前收工。 */
+    const QUIET_PAGES = 3;
 
     // 点击歌单：命中缓存则同步还原，不再重新拉取
     const loadPlaylist = async (pid) => {

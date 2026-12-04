@@ -12,29 +12,29 @@ export function toFingerprint(song) {
  * @returns {{ songs: object[], confirmed: number, added: number, appendedToSeen: boolean }}
  */
 export function reconcileAfterAnchor(baseline, seen, raw, platform) {
+    let removed = 0;
     const known = new Set(baseline.map(song => `${song.platform || platform}:${song.id}`));
     const anchorId = seen.length ? String(seen[seen.length - 1].id) : null;
     const out = [];
     let spliced = false;
     let added = 0;
 
-    // 这一页里出现过的 id：已经排在基线更后面的，不要在这里再插一次
-    const inPage = new Set(raw.map(incoming => `${incoming.platform || platform}:${incoming.id}`));
-
     for (const song of baseline) {
         const songKey = `${song.platform || platform}:${song.id}`;
-        if (spliced && inPage.has(songKey)) continue; // 由锚点后的插入负责，避免重复
         // 服务端这一页带着它：用新字段覆盖旧字段（改名、换封面等），位置不动
         const fresh = raw.find(incoming => `${incoming.platform || platform}:${incoming.id}` === songKey);
         out.push(fresh ? { ...song, ...fresh } : song);
         if (!spliced && anchorId && String(song.id) === anchorId) {
             spliced = true;
-            for (const incoming of raw) {
+            // 锚点之后就是服务端的真实顺序：本页里排在锚点之后的条目原样照搬。
+            // 页里不含锚点（整页都在锚点后）时从第一条起。
+            const anchorPos = raw.findIndex(incoming => `${incoming.platform || platform}:${incoming.id}` === songKey);
+            for (const incoming of raw.slice(anchorPos < 0 ? 0 : anchorPos + 1)) {
                 const key = `${incoming.platform || platform}:${incoming.id}`;
-                const existing = baseline.find(row => `${row.platform || platform}:${row.id}` === key);
-                if (existing) continue; // 已在基线里，位置由它自己那一步决定
+                // 已经在 out 里说明它是基线中排在锚点前的条目，别重复
+                if (out.some(row => `${row.platform || platform}:${row.id}` === key)) continue;
                 out.push({ ...incoming, platform: incoming.platform || platform });
-                added++;
+                if (!known.has(key)) added++;
             }
         }
     }
@@ -46,7 +46,7 @@ export function reconcileAfterAnchor(baseline, seen, raw, platform) {
             if (!known.has(key)) added++;
         }
     }
-    return { songs: out, confirmed: raw.length, added, appendedToSeen: true };
+    return { songs: out, confirmed: raw.length, added, removed, appendedToSeen: true };
 }
 
 /** 本轮没被确认、且已经被删掉的尾部条目，收尾时一并去掉。 */
