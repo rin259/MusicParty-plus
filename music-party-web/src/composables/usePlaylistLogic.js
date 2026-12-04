@@ -312,11 +312,15 @@ export function usePlaylistLogic(platformRef, songsRef, listModeRef, loadingRef,
             let quiet = 0;
 
             while (rounds++ < MAX_REVALIDATE_ROUNDS) {
-                const res = await musicApi.revalidatePlaylistPage(plat, pid, seen, pageLimit);
+                // 首轮（或还没定位到锚点）用重取端点；定位之后普通分页就够了，
+                // 不必每页再找一遍锚点——那等于每页扫两趟。
+                const res = resynced && cursor != null
+                    ? await musicApi.getPlaylistSongsPage(plat, pid, cursor, pageLimit)
+                    : await musicApi.revalidatePlaylistPage(plat, pid, seen, pageLimit);
                 if (!isCurrent(c)) return;
                 const raw = Array.isArray(res?.data) ? res.data : [];
                 const headers = res?.headers || {};
-                resynced = headers['x-playlist-resynced'] === 'true' || resynced;
+                if (headers['x-playlist-resynced'] === 'true') resynced = true;
                 serverHasMore = headers['x-playlist-has-more'] === 'true';
                 const nextHeader = Number(headers['x-playlist-next-offset']);
                 cursor = Number.isFinite(nextHeader) ? nextHeader : null;
