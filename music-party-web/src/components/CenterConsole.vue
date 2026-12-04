@@ -1,8 +1,12 @@
 // ... existing code ...
 <template>
   <div
-      class="relative w-full h-full overflow-hidden"
+      class="relative w-full h-full"
       :class="{
+          // 手机竖屏普通模式要让内容自己滚：根节点若锁 overflow-hidden，
+          // 只会把歌词/队列裁掉，内层那个 overflow-y-auto 根本收不到溢出。
+          'overflow-y-auto mp-scroll overscroll-contain': isMobile && !wallpaper.active,
+          'overflow-hidden': !isMobile || wallpaper.active,
           'wallpaper-console': wallpaper.active,
           'wallpaper-console-compact': wallpaper.active && isMobile && !isBedside,
           'bedside-console': isBedside
@@ -182,7 +186,7 @@
         </div>
 
         <!-- 歌词：固定两行高度，当前句微位移从模糊渐显，不顶动外层流式布局 -->
-        <div v-if="parsedLyrics.length" class="mx-auto w-full max-w-[19rem] border border-medical-200 bg-surface-1/85 p-3">
+        <div v-if="parsedLyrics.length" class="mx-auto w-full max-w-[min(20rem,calc(100%-1.5rem))] border border-medical-200 bg-surface-1/85 p-3">
           <div class="mb-2 flex items-center justify-between font-mono text-[9px] tracking-[0.16em] text-medical-500">
             <span>LYRICS</span><span>SYNC</span>
           </div>
@@ -191,7 +195,7 @@
               :active-index="currentLineIndex"
               :track-key="player.nowPlaying?.music?.id || ''"
               :max-history="6"
-              viewport-class="h-40"
+              viewport-class="h-40 pb-2"
           />
         </div>
 
