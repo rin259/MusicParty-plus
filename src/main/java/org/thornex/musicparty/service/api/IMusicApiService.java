@@ -28,6 +28,99 @@ public interface IMusicApiService {
     default Mono<List<Music>> getAlbumMusics(String albumId) { return Mono.just(List.of()); }
     default Mono<List<Music>> searchMusic(String keyword, int offset, int limit) { return searchMusic(keyword); }
 
+    /**
+     * 歌单条目指纹：只含「这条曲目还在、以及它的元数据」，用于刷新时比对差异。
+     * 不含封面/时长这类可变的展示字段之外的顺序信息。
+     */
+    record PlaylistFingerprint(String id, String name, List<String> artists) {}
+
+    /**
+     * 刷新用的重取：拿这份指纹对应的那一页原始数据。
+     *
+     * <p>按「指纹前缀」而不是按条数定位——源在刷新期间插入或删除条目时，
+     * 用下标续取会整页错位，用「最后一次见到的曲目」当锚点才不会跳歌。
+     * 默认实现按 offset 取；索引稳定的平台可以直接复用。
+     */
+    default Mono<PagedPlaylist> revalidatePlaylistPage(String playlistId, List<PlaylistFingerprint> seen, int limit) {
+        return getPlaylistMusicsPaged(playlistId, seen == null ? 0 : seen.size(), limit, false);
+    }
+
+    default Mono<PagedPlaylist> revalidatePlaylistPage(String playlistId, List<PlaylistFingerprint> seen, int limit,
+                                                       RevalidateAnchor anchor) {
+        // 首轮从头往下扫着找锚点；扫描位置记在 anchor 上，找不到时要往前走而不是重来。
+        boolean resuming = anchor != null && anchor.found();
+        int offset = resuming ? anchor.position() + 1 : anchor.scanOffset();
+        return getPlaylistMusicsPaged(playlistId, offset, limit, false)
+                .doOnNext(page -> {
+                    if (anchor != null && !anchor.found()) {
+                        anchor.observe(page.items(), offset);
+                        anchor.advanceScan(offset + Math.max(1, page.items().size()));
+                    }
+                })
+                .flatMap(page -> {
+                    if (anchor != null && !anchor.found() && page.hasMore()) {
+                        return revalidatePlaylistPage(playlistId, seen, limit, anchor);
+                    }
+                    if (!resuming) {
+                        // 还没过锚点：这一页只是候选，把游标推到页尾继续往下探
+                        return Mono.just(page);
+                    }
+                    return Mono.just(page);
+                });
+    }
+
+    /** 在原始页里定位「客户端最后见过的那条」，找到就记下它的真实下标。 */
+    static boolean sameFingerprint(Music music, PlaylistFingerprint fingerprint) {
+        if (music == null || fingerprint == null) return false;
+        if (!fingerprint.id().equals(music.id())) return false;
+        return java.util.Objects.equals(fingerprint.name(), music.name());
+    }
+
+    /**
+     * 刷新时跨请求共享的锚点：客户端看到的最后一条曲目在服务端的真实位置。
+     *
+     * <p>刷新要按「服务端的顺序」比对，才能识别插入/删除/换位。找到锚点之前的
+     * 候选页并不比旧数据新，只有跨过锚点之后的页才有意义——这是本类存在的原因。
+     */
+    final class RevalidateAnchor {
+        private final List<PlaylistFingerprint> seen;
+        private final java.util.concurrent.atomic.AtomicInteger position;
+        private final java.util.concurrent.atomic.AtomicBoolean found;
+
+        public RevalidateAnchor(List<PlaylistFingerprint> seen) {
+            this.seen = seen == null ? List.of() : List.copyOf(seen);
+            this.position = new java.util.concurrent.atomic.AtomicInteger(-1);
+            this.found = new java.util.concurrent.atomic.AtomicBoolean(false);
+        }
+
+        private final java.util.concurrent.atomic.AtomicInteger scan = new java.util.concurrent.atomic.AtomicInteger(0);
+
+        public List<PlaylistFingerprint> seen() { return seen; }
+        public int scanOffset() { return scan.get(); }
+        public void advanceScan(int next) { scan.set(Math.max(0, next)); }
+        public boolean found() { return found.get(); }
+        public int position() { return position.get(); }
+
+        /** 服务端自己算出了锚点位置时用这个（例如它本来就有完整的 id 顺序）。 */
+        public void observeFromIndex(int index) {
+            position.set(index);
+            found.set(true);
+        }
+
+        /** 逐页查找锚点。 */
+        public void observe(List<Music> page, int pageStart) {
+            if (found.get() || seen.isEmpty() || page == null) return;
+            PlaylistFingerprint last = seen.get(seen.size() - 1);
+            for (int i = 0; i < page.size(); i++) {
+                if (sameFingerprint(page.get(i), last)) {
+                    position.set(pageStart + i);
+                    found.set(true);
+                    return;
+                }
+            }
+        }
+    }
+
     /** 歌单分页结果：items + 下一页的偏移 + 是否还有（应对「部分曲目不可用」导致的短页）。 */
     record PagedPlaylist(java.util.List<Music> items, int nextOffset, boolean hasMore) {
         /** 统一语义：本页是否满 = 是否还有下一页。手写 hasMore 是这类 bug 的温床。 */

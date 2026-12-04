@@ -523,6 +523,17 @@ public class NeteaseMusicApiService implements IMusicApiService {
                 .map(items -> PagedPlaylist.of(items, offset, limit));
     }
 
+    /**
+     * 刷新：网易云的歌单接口本身就吃 offset，直接用默认实现的锚点续取即可；
+     * 这里只是把缓存页清掉，保证拿到的不是刷新前那份。
+     */
+    @Override
+    public Mono<PagedPlaylist> revalidatePlaylistPage(String playlistId, List<PlaylistFingerprint> seen, int limit,
+                                                      RevalidateAnchor anchor) {
+        if (!anchor.found()) playlistTracksCache.remove(playlistId);
+        return IMusicApiService.super.revalidatePlaylistPage(playlistId, seen, limit, anchor);
+    }
+
     @Override
     public Mono<List<Music>> getPlaylistMusics(String playlistId, int offset, int limit) {
         CachedPlaylistTracks cached = playlistTracksCache.get(playlistId);

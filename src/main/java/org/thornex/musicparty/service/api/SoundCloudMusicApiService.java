@@ -135,6 +135,11 @@ public class SoundCloudMusicApiService extends YtDlpMusicApiService {
         if (cached != null && System.currentTimeMillis() - cached.at() < PLAYLIST_IDS_TTL_MS) {
             return Mono.just(cached.ids());
         }
+        return fetchPlaylistIds(playlistId);
+    }
+
+    /** 绕过缓存取一份新的 id 顺序；刷新专用，顺手回填缓存。 */
+    private Mono<List<String>> fetchPlaylistIds(String playlistId) {
         return searchClient.playlistTrackIds(playlistId)
                 .onErrorResume(error -> {
                     log.warn("SoundCloud playlist {} via api-v2 failed, using yt-dlp: {}",
@@ -230,6 +235,54 @@ public class SoundCloudMusicApiService extends YtDlpMusicApiService {
                 return out;
             });
         });
+    }
+
+    /**
+     * 刷新：拿到服务端最新的 id 顺序后，从锚点之后的窗口重取元数据。
+     * 前面的候选页不必再取——它们不比客户端手里的旧，跨过锚点才可能真的有新东西。
+     */
+    @Override
+    public Mono<PagedPlaylist> revalidatePlaylistPage(String playlistId, List<PlaylistFingerprint> seen, int limit,
+                                                      RevalidateAnchor anchor) {
+        if (!playlistId.matches("\\d+")) {
+            return SoundCloudMusicApiService.super.revalidatePlaylistPage(playlistId, seen, limit, anchor);
+        }
+        int safeLimit = Math.clamp(limit, 1, 50);
+        return fetchPlaylistIds(playlistId).flatMap(ids -> {
+            int start = 0;
+            if (!seen.isEmpty()) {
+                PlaylistFingerprint last = seen.get(seen.size() - 1);
+                int at = indexOfId(ids, last.id());
+                if (at < 0) {
+                    // 锚点已被删：整页对不上，退回按条数定位，让上层按 id 比对
+                    start = Math.max(0, seen.size() - 1);
+                } else {
+                    anchor.observeFromIndex(at);
+                    start = at + 1;
+                }
+            }
+            final int from = start;
+            final int total = ids.size();
+            if (from >= total) return Mono.just(new PagedPlaylist(List.of(), total, false));
+            final int windowEnd = Math.min(total, from + safeLimit * 3);
+            return searchClient.tracksByIds(ids.subList(from, windowEnd)).map(tracks -> {
+                int take = Math.min(safeLimit, tracks.size());
+                List<YtDlpResolver.TrackMetadata> page = tracks.subList(0, take);
+                int consumed = Math.max(take, Math.min(windowEnd - from, take));
+                if (take > 0) {
+                    String lastId = page.get(take - 1).id();
+                    int idx = indexOfId(ids.subList(from, windowEnd), lastId);
+                    if (idx >= 0) consumed = idx + 1;
+                }
+                int next = from + consumed;
+                return new PagedPlaylist(toMusicList(page), next, next < total);
+            });
+        });
+    }
+
+    private static int indexOfId(List<String> ids, String id) {
+        for (int i = 0; i < ids.size(); i++) if (ids.get(i).equals(id)) return i;
+        return -1;
     }
 
     private void invalidatePlaylistCache(String playlistId) {

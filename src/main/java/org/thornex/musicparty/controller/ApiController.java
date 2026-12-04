@@ -150,6 +150,32 @@ public class ApiController {
                 });
     }
 
+    /**
+     * 刷新用的重取端点：客户端把「已加载曲目的指纹」发上来，服务端从锚点续取。
+     *
+     * <p>与普通分页的区别只在「从哪里接着取」：普通分页按 offset 走，刷新按
+     * 最后一条已见曲目在服务端的真实位置走，所以中途有人加歌删歌也不会跳。
+     * 第一轮不带锚点时 seen 为空，等价于从头取一页。
+     */
+    @PostMapping("/playlist/revalidate/{platform}/{playlistId}")
+    public Mono<ResponseEntity<List<Music>>> revalidatePlaylist(@PathVariable String platform,
+                                                               @PathVariable String playlistId,
+                                                               @RequestBody(required = false) RevalidateRequest request) {
+        int limit = Math.clamp(request == null || request.limit() <= 0 ? 20 : request.limit(), 1, 50);
+        List<IMusicApiService.PlaylistFingerprint> seen = request == null || request.seen() == null
+                ? List.of() : request.seen();
+        IMusicApiService.RevalidateAnchor anchor = new IMusicApiService.RevalidateAnchor(seen);
+        return getService(platform).revalidatePlaylistPage(playlistId, seen, limit, anchor)
+                .map(page -> ResponseEntity.ok()
+                        .header("X-Playlist-Next-Offset", String.valueOf(page.nextOffset()))
+                        .header("X-Playlist-Has-More", String.valueOf(page.hasMore()))
+                        .header("X-Playlist-Anchor", String.valueOf(anchor.position()))
+                        .header("X-Playlist-Resynced", String.valueOf(anchor.found()))
+                        .body(page.items()));
+    }
+
+    public record RevalidateRequest(List<IMusicApiService.PlaylistFingerprint> seen, int limit) {}
+
     @GetMapping("/user/search/{platform}/{keyword}")
     public Mono<List<UserSearchResult>> searchUsers(@PathVariable String platform, @PathVariable String keyword) {
         return getService(platform).searchUsers(keyword);

@@ -21,6 +21,14 @@ export const musicApi = {
     getUserPlaylists: (platform, userId, refresh = false) =>
         client.get(`/api/user/playlists/${platform}/${userId}`, { params: refresh ? { refresh: true } : {} }),
 
+    /**
+     * 刷新用的重取：带上「已见曲目指纹」，服务端从锚点续取。
+     * 与普通分页的区别只在起点，中途有人加歌删歌也不会跳。
+     */
+    revalidatePlaylistPage: (platform, playlistId, seen, limit) =>
+        client.post(`/api/playlist/revalidate/${platform}/${encodeURIComponent(playlistId)}`,
+            { seen, limit }, { raw: true }),
+
     // 获取歌单详情 (分页)
     getPlaylistSongsPage: (platform, playlistId, offset, limit, refresh = false) =>
         client.get(`/api/playlist/songs/${platform}/${encodeURIComponent(playlistId)}`,

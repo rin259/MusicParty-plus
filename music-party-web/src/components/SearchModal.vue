@@ -416,7 +416,7 @@ useFocusTrap(computed(() => props.isOpen), dialogRef, {
 const player = usePlayerStore();
 const userStore = useUserStore();
 const bindingProfiles = computed(() => userStore.bindingProfiles || {});
-const { info, error: toastError } = useToast();
+const { info, error: toastError, success } = useToast();
 
 const platforms = [
   { id: 'all', label: '全部' },
@@ -569,7 +569,7 @@ const {
   searchUser, bindUser, prefetchPlaylists, loadPlaylist, handleScroll, loadRemainingSongs,
   userSearchAttempted, saveCurrentPlaylist, refreshPlaylist, refreshState,
   setPlaylistScrollTop, takeRestoreScrollTop, cancelPlaylistRequests
-} = usePlaylistLogic(platform, songs, listMode, loading);
+} = usePlaylistLogic(platform, songs, listMode, loading, { notify: { error: toastError, success } });
 
 // 3. 专辑搜索
 const { albumSearchMode, albums, currentAlbumId, currentAlbumName,

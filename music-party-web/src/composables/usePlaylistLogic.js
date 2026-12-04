@@ -5,6 +5,7 @@ import { musicApi as defaultApi } from '../api/music.js';
 import { useDebounceFn } from '@vueuse/core';
 import { useToast } from './useToast.js';
 import { appendUniqueSongs, playlistPageInfo } from '../logic/listPaging.js';
+import { reconcileAfterAnchor, toFingerprint, trimUnconfirmedTail } from '../logic/revalidateDiff.js';
 import {
     readPlaylistCache,
     writePlaylistCache,
@@ -18,7 +19,7 @@ export function usePlaylistLogic(platformRef, songsRef, listModeRef, loadingRef,
     const musicApi = api;
     const userStore = user || useUserStore();
     const playerStore = player || usePlayerStore();
-    const { error } = notify || useToast();
+    const { error, success } = notify || useToast();
 
     // State
     const playlists = ref([]);
@@ -268,9 +269,11 @@ export function usePlaylistLogic(platformRef, songsRef, listModeRef, loadingRef,
     };
 
     /**
-     * 刷新当前歌单：按页重新核对，**期间不清空已加载的曲目**。
-     * 以服务端为准做位置合并——歌单变长则只核对到原有数量（后续走滚动分页），
-     * 变短则如实缩短；全部核对完才一次性替换，刷新过程旧数据始终可见。
+     * 刷新当前歌单：拿「已加载曲目的指纹」让服务端从锚点续取，只比对锚点之后的差异。
+     *
+     * 刷新不等于重下：已经到手的曲目直接按指纹留在原位，只有源那边真的新增/删除/换位
+     * 的条目才会出现在请求里。所以长歌单也不用再把整份拉一遍，耗时只跟「变动量」有关。
+     * 期间旧列表始终可见，全部核对完才一次性替换。
      */
     const refreshPlaylist = async () => {
         const pid = currentPlaylistId.value;
@@ -291,51 +294,54 @@ export function usePlaylistLogic(platformRef, songsRef, listModeRef, loadingRef,
         isLoadingMore.value = false;
         loadingRef.value = false;
 
-        const target = songsRef.value.length;
+        const baseline = songsRef.value.slice();
+        const seen = baseline.map(toFingerprint);
+        const target = baseline.length;
         refreshState.value = { active: true, done: 0, target };
         isLoadingMore.value = true;   // 刷新期间挡住滚动分页，避免两路请求混流
 
-        const fetched = [];
-        let nextHint = 0;         // 下一次请求的偏移（服务端优先）
-        let serverHasMore = true;
         try {
-            // page === 0 保证空歌单/首次加载失败后也能真正发一次请求。
-            // 旧条件 fetched.length < target 在 target=0 时直接跳过循环，按钮点了等于没点。
-            // 关键：page === 0 传入 refresh=true，穿透后端的 5 分钟缓存，让 REFRESH LIST 真正更新源站数据
-            for (let page = 0; page < 40 && serverHasMore && (page === 0 || fetched.length < target); page++) {
-                const res = await musicApi.getPlaylistSongsPage(plat, pid, nextHint, pageLimit, page === 0);
-                // 刷新期间切了平台/歌单：迟到的响应不能覆盖新界面的数据
+            // 第一轮不带锚点，拿到候选页与锚点位置；之后按服务端游标一页页往下，
+            // 每页都与基准按 id 求差，结果立即应用（旧列表不清空）。
+            let cursor = null;
+            let resynced = false;
+            let serverHasMore = true;
+            let rounds = 0;
+            let confirmed = 0;
+            let added = 0;
+
+            while (rounds++ < MAX_REVALIDATE_ROUNDS) {
+                const res = await musicApi.revalidatePlaylistPage(plat, pid, seen, pageLimit);
                 if (!isCurrent(c)) return;
-                const info = playlistPageInfo(res, nextHint, pageLimit);
-                const raw = info.raw;
-                console.info('[refresh]', pid, 'offset', nextHint, '->', raw.length);
+                const raw = Array.isArray(res?.data) ? res.data : [];
+                const headers = res?.headers || {};
+                resynced = headers['x-playlist-resynced'] === 'true' || resynced;
+                serverHasMore = headers['x-playlist-has-more'] === 'true';
+                const nextHeader = Number(headers['x-playlist-next-offset']);
+                cursor = Number.isFinite(nextHeader) ? nextHeader : null;
 
-                nextHint = info.nextOffset;
-                serverHasMore = info.hasMore;
-                const { fresh, valid } = appendUniqueSongs(fetched, raw, plat);
-                if (valid > 0 && !fresh.length) throw new Error('源返回重复页，已停止刷新');
-                if (res.headers?.['x-playlist-has-more'] === 'true' && !info.hasMore) {
-                    throw new Error('源分页游标未前进，已停止刷新');
+                if (resynced) {
+                    const outcome = reconcileAfterAnchor(songsRef.value, seen, raw, plat);
+                    songsRef.value = outcome.songs;
+                    confirmed += outcome.confirmed;
+                    added += outcome.added;
+                    refreshState.value = { active: true, done: confirmed, target };
+                    // 有变动就先落盘，中途切走也不至于丢结果
+                    if (outcome.added > 0) saveCurrentPlaylist();
                 }
-                fetched.push(...fresh);
-                refreshState.value.done = fetched.length;
-                if (raw.length === 0) break;
+                if (!serverHasMore) break;
+                if (!resynced && raw.length === 0) break;
+                if (!resynced && cursor == null) break;
             }
-            if (serverHasMore && fetched.length < target) {
-                throw new Error('刷新未覆盖已加载范围，已停止并保留原列表');
-            }
+            if (!resynced) throw new Error('源未回传锚点，已停止并保留原列表');
 
-            // 服务端一页都没给时：原本就没有内容 -> 视为空歌单；原本有内容 -> 保留并提示
-            if (fetched.length === 0) {
-                if (target > 0) {
-                    error('刷新歌单失败（源返回为空），已保留原数据');
-                }
-                return;
-            }
-            songsRef.value = fetched;
-            offset.value = nextHint;
+            // 收尾：去掉本轮没被确认、也不在源里的残留（尾部被删的情况）
+            const tail = trimUnconfirmedTail(songsRef.value, seen, confirmed);
+            if (tail.length !== songsRef.value.length) songsRef.value = tail;
+            offset.value = songsRef.value.length;
             hasMore.value = serverHasMore;
             saveCurrentPlaylist();
+            success(`刷新完成：新增 ${added} 首，移除 ${Math.max(0, baseline.length - songsRef.value.length)} 首`);
         } catch (e) {
             console.warn('[refresh] failed', pid, offset.value, e);
             if (isCurrent(c)) {
@@ -349,6 +355,8 @@ export function usePlaylistLogic(platformRef, songsRef, listModeRef, loadingRef,
             }
         }
     };
+
+    const MAX_REVALIDATE_ROUNDS = 40;
 
     // 点击歌单：命中缓存则同步还原，不再重新拉取
     const loadPlaylist = async (pid) => {
