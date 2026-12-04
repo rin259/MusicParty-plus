@@ -940,12 +940,17 @@ onUnmounted(() => {
 .console-lyrics > .console-lyrics-body { min-height: 0; width: 100%; }
 
 @media (min-width: 768px) {
+  /*
+   * 桌面：仍以底边为锚，高度跟随歌词内容往上长；只在天花板处封顶，
+   * 封顶后由下方歌词区自己收缩，标题始终贴在盒子上沿、不会被顶出视口。
+   */
   .console-lyrics {
     left: 2.5rem;
     right: auto;
-    top: 2.5rem;
+    top: auto;
     bottom: 2.5rem;
     height: auto;
+    max-height: calc(100% - 5rem);
     width: min(19rem, 34%);
     padding-right: .75rem;
     align-items: flex-start;
@@ -953,7 +958,7 @@ onUnmounted(() => {
   }
   .console-lyrics > .console-lyrics-head { display: block; flex-shrink: 0; }
   .console-lyrics > .console-lyrics-body {
-    flex: 1 1 0%;
+    flex: 0 1 auto;
     display: flex;
     flex-direction: column;
     justify-content: flex-end;
