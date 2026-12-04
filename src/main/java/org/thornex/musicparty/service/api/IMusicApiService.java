@@ -58,12 +58,14 @@ public interface IMusicApiService {
                     }
                 })
                 .flatMap(page -> {
-                    if (anchor != null && !anchor.found() && page.hasMore()) {
-                        return revalidatePlaylistPage(playlistId, seen, limit, anchor);
+                    if (anchor != null && !anchor.found()) {
+                        // 这一页只是「用来找锚点」的候选，本身不比客户端手里的新
+                        if (page.hasMore()) return revalidatePlaylistPage(playlistId, seen, limit, anchor);
+                        return Mono.just(page);
                     }
                     if (!resuming) {
-                        // 还没过锚点：这一页只是候选，把游标推到页尾继续往下探
-                        return Mono.just(page);
+                        // 刚刚命中锚点：再从锚点之后取真正要比对的那一页
+                        return revalidatePlaylistPage(playlistId, seen, limit, anchor);
                     }
                     return Mono.just(page);
                 });
