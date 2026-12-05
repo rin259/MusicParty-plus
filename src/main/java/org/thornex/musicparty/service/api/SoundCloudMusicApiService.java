@@ -135,6 +135,11 @@ public class SoundCloudMusicApiService extends YtDlpMusicApiService {
         if (cached != null && System.currentTimeMillis() - cached.at() < PLAYLIST_IDS_TTL_MS) {
             return Mono.just(cached.ids());
         }
+        return fetchPlaylistIds(playlistId);
+    }
+
+    /** 绕过缓存取一份新的 id 顺序；刷新专用，顺手回填缓存。 */
+    private Mono<List<String>> fetchPlaylistIds(String playlistId) {
         return searchClient.playlistTrackIds(playlistId)
                 .onErrorResume(error -> {
                     log.warn("SoundCloud playlist {} via api-v2 failed, using yt-dlp: {}",
@@ -232,6 +237,47 @@ public class SoundCloudMusicApiService extends YtDlpMusicApiService {
         });
     }
 
+    /**
+     * 刷新：SoundCloud 的 id 顺序本身就是缓存里的那份，直接用它定位锚点，
+     * 只有锚点之后那一页才去取元数据。id 顺序过期时（TTL）才会重新拉一次。
+     */
+    @Override
+    public Mono<RevalidateResult> revalidatePlaylistPage(String playlistId, RevalidateCursor cursor, int limit) {
+        if (!playlistId.matches("\\d+")) {
+            return SoundCloudMusicApiService.super.revalidatePlaylistPage(playlistId, cursor, limit);
+        }
+        int safeLimit = Math.clamp(limit, 1, 50);
+        String anchorId = cursor == null ? null : cursor.anchorId();
+        return playlistIds(playlistId).flatMap(ids -> {
+            int anchorAt = anchorId == null ? -1 : indexOfId(ids, anchorId);
+            int start = anchorAt >= 0 ? anchorAt + 1
+                    : (cursor != null && cursor.size() > 0 ? Math.max(0, cursor.size() - 1) : 0);
+            int total = ids.size();
+            if (start >= total) {
+                return Mono.just(new RevalidateResult(new PagedPlaylist(List.of(), total, false), anchorAt >= 0, anchorAt));
+            }
+            int windowEnd = Math.min(total, start + safeLimit * 3);
+            return searchClient.tracksByIds(ids.subList(start, windowEnd)).map(tracks -> {
+                int take = Math.min(safeLimit, tracks.size());
+                List<YtDlpResolver.TrackMetadata> page = tracks.subList(0, take);
+                int consumed = Math.max(take, 1);
+                if (take > 0) {
+                    int idx = indexOfId(ids.subList(start, windowEnd), page.get(take - 1).id());
+                    if (idx >= 0) consumed = idx + 1;
+                }
+                int next = start + consumed;
+                return new RevalidateResult(
+                        new PagedPlaylist(toMusicList(page), next, next < total),
+                        anchorAt >= 0, anchorAt);
+            });
+        });
+    }
+
+    private static int indexOfId(List<String> ids, String id) {
+        for (int i = 0; i < ids.size(); i++) if (ids.get(i).equals(id)) return i;
+        return -1;
+    }
+
     private void invalidatePlaylistCache(String playlistId) {
         if (playlistId == null) return;
         if (playlistId.matches("\\d+")) {
@@ -271,11 +317,9 @@ public class SoundCloudMusicApiService extends YtDlpMusicApiService {
 
     @Override
     public Mono<PagedPlaylist> getPlaylistMusicsPaged(String playlistId, int offset, int limit, boolean refresh) {
-        if (refresh) {
-            log.info("Invalidating SoundCloud playlist cache for {}", playlistId);
-            invalidatePlaylistCache(playlistId);
-        }
+        // 刷新只穿透这一页：id 顺序缓存按歌单复用，作废它会让后续每页都重新拉一遍
         if (!playlistId.matches("\\d+")) {
+            if (refresh) invalidatePlaylistCache(playlistId);
             return getPlaylistMusics(playlistId, offset, limit)
                     .map(items -> PagedPlaylist.of(items, offset, limit));
         }

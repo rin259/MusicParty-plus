@@ -27,12 +27,12 @@ const makeSearch = api => {
     state.platform.value = 'netease'; state.keyword.value = 'test';
     return { ...state, stop: () => scope.stop() };
 };
-const makePlaylist = api => {
+const makePlaylist = (api, customNotify) => {
     storage.clear();
     const scope = effectScope();
     const platform = ref('netease'), songs = ref([]), mode = ref('search'), loading = ref(false);
     const state = scope.run(() => usePlaylistLogic(platform, songs, mode, loading,
-        { api, user: reactive({ bindings: {} }), player: {}, notify }));
+        { api, user: reactive({ bindings: {} }), player: {}, notify: customNotify || notify }));
     return { ...state, platform, songs, mode, loading, stop: () => scope.stop() };
 };
 
@@ -214,4 +214,46 @@ test('album response cannot overwrite a playlist selected while it was loading',
         assert.equal(songs.value[0].id, 'chosen-playlist');
         assert.equal(loading.value, true);
     } finally { scope.stop(); }
+});
+
+/** 头部合并已经改动列表时，不能再说「刷新失败、保留原数据」。 */
+test('partial refresh reports success when the head was already merged', async () => {
+    const seen = { errors: [], successes: [] };
+    const notifySpy = { error: m => seen.errors.push(m), success: m => seen.successes.push(m) };
+    let refreshing = false;
+    const s = makePlaylist({
+        // 刷新时：头部返回一条新歌 + 一条老歌；重取端点直接失败
+        getPlaylistSongsPage: (_, __, offset) => Promise.resolve(
+            offset === 0 && refreshing ? page(['NEW', 'A'], 2, true) : page(['A', 'B'], 2, false)),
+        revalidatePlaylistPage: () => Promise.reject(new Error('upstream down'))
+    }, notifySpy);
+    try {
+        await s.loadPlaylist('P');
+        refreshing = true;
+        await s.refreshPlaylist();
+        assert.deepEqual(s.songs.value.map(x => x.id), ['NEW', 'A', 'B']);
+        assert.equal(seen.errors.length, 0, 'already changed the list, must not claim failure');
+        assert.equal(seen.successes.length, 1);
+    } finally { s.stop(); }
+});
+
+/** 什么都没改成时才应该报失败并说明保留原数据。 */
+test('refresh still reports failure when nothing was applied', async () => {
+    const seen = { errors: [], successes: [] };
+    const notifySpy = { error: m => seen.errors.push(m), success: m => seen.successes.push(m) };
+    let refreshing = false;
+    const s = makePlaylist({
+        getPlaylistSongsPage: (_, __, offset) => Promise.resolve(
+            offset === 0 && refreshing ? page(['A', 'B'], 2, false) : page(['A', 'B'], 2, false)),
+        revalidatePlaylistPage: () => Promise.reject(new Error('upstream down'))
+    }, notifySpy);
+    try {
+        await s.loadPlaylist('P');
+        refreshing = true;
+        await s.refreshPlaylist();
+        assert.deepEqual(s.songs.value.map(x => x.id), ['A', 'B']);
+        assert.equal(seen.successes.length, 0);
+        assert.equal(seen.errors.length, 1);
+        assert.match(seen.errors[0], /保留原数据/);
+    } finally { s.stop(); }
 });

@@ -467,6 +467,40 @@ public class BilibiliMusicApiService implements IMusicApiService {
                         items.size() >= safeLimit));
     }
 
+    /**
+     * 刷新：B 站只能按页码取，沿页边界往下扫，撞上锚点为止。
+     * 探测次数有上限，锚点被删时也不会把整个收藏夹翻一遍。
+     */
+    @Override
+    public Mono<RevalidateResult> revalidatePlaylistPage(String playlistId, RevalidateCursor cursor, int limit) {
+        int safeLimit = Math.clamp(limit, 1, 20);
+        RevalidateAnchor anchor = new RevalidateAnchor(cursor, safeLimit);
+        return revalidateScan(playlistId, anchor, safeLimit, 0, 0)
+                .map(page -> new RevalidateResult(page, anchor.found(), anchor.position()));
+    }
+
+    private Mono<PagedPlaylist> revalidateScan(String playlistId, RevalidateAnchor anchor, int limit,
+                                               int offset, int hops) {
+        if (hops > MAX_REVALIDATE_HOPS) {
+            return Mono.just(new PagedPlaylist(List.of(), offset, false));
+        }
+        int safeOffset = Math.max(0, offset);
+        return getPlaylistMusics(playlistId, safeOffset, limit)
+                .flatMap(items -> {
+                    anchor.observe(items, safeOffset);
+                    anchor.recordProbe(items, safeOffset);
+                    boolean complete = items.size() < limit;
+                    if (!anchor.found() && !complete && !anchor.exhausted()) {
+                        return revalidateScan(playlistId, anchor, limit, anchor.nextProbe(), hops + 1);
+                    }
+                    int next = safeOffset + limit;
+                    return Mono.just(new PagedPlaylist(items, next, !complete));
+                });
+    }
+
+    /** 最多向下扫这么多页去找锚点，防止锚点已被删时把整个歌单翻一遍。 */
+    private static final int MAX_REVALIDATE_HOPS = 12;
+
     /** 下一页偏移必须落在页边界上（接口按 pn 取数，不是按 offset）。 */
     static int nextOffsetAlignedToPage(int offset, int limit) {
         int safeLimit = Math.clamp(limit, 1, 20);

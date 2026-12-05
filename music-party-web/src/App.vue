@@ -43,7 +43,7 @@
 
       <!-- 主界面 -->
       <MainLayout v-if="hasStarted" @search="handleSearchClick" @switch-room="showRoomSwitcher = true" @open-about="showAbout = true">
-        <CenterConsole />
+        <CenterConsole @search="handleSearchClick" />
         <template #player>
           <PlayerControl />
         </template>

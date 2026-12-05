@@ -166,3 +166,61 @@ test('theme-linked spectral wordmark uses the current theme endpoint', async () 
     assert.match(letters[0].style.color, /^rgb\(/);
     wordmark.unmount();
 });
+
+test('AudioVisualizer gain scales energy and band response monotonically', () => {
+    const runWithGain = (gain) => {
+        const vis = new AudioVisualizer();
+        vis.setGain(gain);
+        vis.setPlaying(true);
+        const payload = { data: new Uint8Array(1024).fill(120), sampleRate: 48000, fftSize: 2048 };
+        for (let i = 0; i < 6; i++) vis.setSpectrum(payload);
+        return { energy: vis.energy, low: vis.band.low };
+    };
+    const lowGain = runWithGain(0.5);
+    const stdGain = runWithGain(1.0);
+    const highGain = runWithGain(2.0);
+    assert.ok(lowGain.energy < stdGain.energy && stdGain.energy < highGain.energy,
+        `expected monotonic energy: ${lowGain.energy} < ${stdGain.energy} < ${highGain.energy}`);
+    assert.ok(lowGain.low < stdGain.low && stdGain.low < highGain.low,
+        `expected monotonic low band: ${lowGain.low} < ${stdGain.low} < ${highGain.low}`);
+});
+
+test('AudioVisualizer layoutCustomRings applies progressive SVG spacing cleanly', () => {
+    const vis = new AudioVisualizer();
+    const mockCtx = {
+        setTransform: () => {},
+        clearRect: () => {},
+        save: () => {},
+        restore: () => {},
+        beginPath: () => {},
+        closePath: () => {},
+        moveTo: () => {},
+        lineTo: () => {},
+        arc: () => {},
+        stroke: () => {},
+        fill: () => {},
+        setLineDash: () => {},
+        createRadialGradient: () => ({ addColorStop: () => {} })
+    };
+    const mockCanvas = {
+        clientWidth: 1180,
+        clientHeight: 1180,
+        width: 1200,
+        height: 1200,
+        getContext: () => mockCtx
+    };
+
+    vis.mount(mockCanvas);
+    vis.fitResolution(1400);
+    vis.layoutCustomRings([550, 460, 404, 372]);
+
+    assert.equal(vis.rings.every(r => r.visible), true);
+    const [r0, r1, r2, r3] = vis.rings.map(r => r.radius);
+    assert.ok(r0 > r1 && r1 > r2 && r2 > r3);
+    assert.ok((r0 - r1) > (r1 - r2) && (r1 - r2) > (r2 - r3), 'progressive spacing must be preserved');
+    assert.ok(vis.innerRadius === r3 && vis.maxOuter === r0);
+
+    vis.setPlaying(true);
+    vis.draw(1 / 60);
+    vis.unmount();
+});

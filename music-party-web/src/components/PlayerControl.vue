@@ -1,11 +1,65 @@
 <template>
-  <div class="min-h-24 md:h-24 bg-surface-1 border-t border-medical-200 flex items-center px-3 md:px-8 py-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] md:py-0 md:pb-0 relative z-50 shadow-lg">
+  <!-- 移动端横屏沉浸模式（Bedside）精简播控栏：无框播放/暂停 + 复用切歌 + 复用音量条 -->
+  <div
+      v-if="variant === 'bedside'"
+      data-bedside-interactive
+      class="bedside-controls flex w-full items-center gap-2"
+  >
+    <button
+        type="button"
+        @click="player.togglePause"
+        :disabled="player.isPauseLocked && !player.isPaused"
+        class="bedside-pause-btn flex h-11 w-10 shrink-0 items-center justify-center bg-transparent text-medical-900 transition-colors hover:text-accent-text disabled:cursor-not-allowed disabled:opacity-40"
+        :aria-label="player.isPaused ? '播放' : '暂停'"
+    >
+      <Lock v-if="player.isPauseLocked && !player.isPaused" class="h-5 w-5" />
+      <template v-else>
+        <Play v-if="player.isPaused" class="h-6 w-6 fill-current" />
+        <Pause v-else class="h-6 w-6 fill-current" />
+      </template>
+    </button>
+
+    <button
+        type="button"
+        @click="player.playNext"
+        :disabled="isSkipDisabled"
+        class="relative flex h-11 w-10 shrink-0 items-center justify-center transition-colors disabled:cursor-not-allowed disabled:opacity-50"
+        :class="voteActive ? 'text-accent-text' : 'text-medical-800 hover:text-accent-text'"
+        :title="skipBtnTitle"
+        :aria-label="skipBtnTitle"
+        :aria-pressed="player.isVoteSkipEnabled && canVote ? player.hasVoted : undefined"
+    >
+      <SkipForward class="h-6 w-6 fill-current" />
+      <div v-if="voteCountdownText" class="absolute -right-1 -top-1 bg-scrim px-1 font-mono text-[10px] leading-4 text-white">
+        {{ voteCountdownText }}
+      </div>
+      <div v-else-if="voteBadgeText" class="absolute -right-0.5 -top-0.5 flex h-3.5 min-w-[14px] items-center justify-center rounded-sm bg-accent px-1 text-[11px] font-bold text-accent-fg shadow-sm">
+        {{ voteBadgeText }}
+      </div>
+    </button>
+
+    <input
+        type="range"
+        min="0"
+        max="1"
+        step="0.01"
+        v-model.number="ui.volume"
+        class="mp-range min-w-[68px] flex-1"
+        aria-label="音量"
+    />
+
+    <span class="shrink-0 font-mono text-xs tabular-nums text-medical-500">
+      {{ Math.round(ui.volume * 100) }}%
+    </span>
+  </div>
+
+  <div v-else class="min-h-20 md:h-24 bg-surface-1 border-t border-medical-200 flex items-center px-3 md:px-8 py-1.5 pb-[max(0.375rem,env(safe-area-inset-bottom))] md:py-0 md:pb-0 relative z-50 shadow-lg">
     <!-- 封面 -->
     <button
         id="tutorial-source"
         type="button"
         @click="openSourcePage"
-        class="w-14 h-14 md:w-20 md:h-20 mt-0 shadow-lg border-2 border-surface-1 chamfer-br flex-shrink-0 relative z-10 bg-surface-strong cursor-pointer group overflow-hidden"
+        class="w-12 h-12 md:w-20 md:h-20 mt-0 shadow-lg border-2 border-surface-1 chamfer-br flex-shrink-0 relative z-10 bg-surface-strong cursor-pointer group overflow-hidden"
         title="打开歌曲源页面"
         aria-label="打开歌曲源页面"
     >
@@ -22,7 +76,7 @@
       <div class="flex justify-between items-end mb-1">
         <div class="overflow-hidden w-full">
           <!-- 标题显示逻辑与样式 -->
-          <h2 ref="titleRef" class="text-lg font-bold truncate leading-tight transition-colors duration-300"
+          <h2 ref="titleRef" class="text-base md:text-lg font-bold truncate leading-tight transition-colors duration-300"
               :class="!player.connected ? 'text-danger animate-pulse' : 'text-medical-900'"
           >
             {{
@@ -55,7 +109,7 @@
       <!-- 进度条 -->
       <div
           ref="progressTrackRef"
-          class="group/progress h-8 md:h-8 w-full relative flex items-center cursor-pointer touch-none select-none"
+          class="group/progress h-6 md:h-8 w-full relative flex items-center cursor-pointer touch-none select-none"
           role="slider"
           aria-label="播放进度"
           :aria-valuemin="0"
@@ -102,8 +156,8 @@
       </div>
       
       <!-- 移动端简易控制 -->
-      <div class="flex md:hidden items-center justify-between gap-1.5 mt-1.5 min-w-0">
-        <div class="min-w-0 truncate font-mono text-[11px] text-medical-500 tabular-nums whitespace-nowrap">
+      <div class="flex md:hidden items-center justify-between gap-1.5 mt-1 min-w-0">
+        <div class="min-w-0 truncate font-mono text-[10px] text-medical-500 tabular-nums whitespace-nowrap">
           <span v-if="player.isLoading" class="inline-flex items-center gap-1.5 text-accent-text"><SignalLight active tick />SYNCING...</span>
           <span v-else-if="player.isBuffering" class="inline-flex items-center gap-1.5 text-accent-text"><SignalLight active tick />BUFFERING...</span>
           <span v-else>{{ formatDuration(displayProgress) }} / {{ formatDuration(nowPlaying?.music.duration || 0) }}</span>
@@ -258,6 +312,10 @@ import { positionFromPointer } from '../logic/audioSync';
 import { sourceUrlFor } from '../logic/sourceUrl';
 import { isVoteActive, skipButtonLabel, voteBadge, voteCountdown } from '../logic/voteUi';
 import { TextDecode } from '../logic/Glitch.js';
+
+const props = defineProps({
+  variant: { type: String, default: 'bar' }
+});
 
 const player = usePlayerStore();
 const ui = useUiStore();

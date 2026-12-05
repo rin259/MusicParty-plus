@@ -132,7 +132,8 @@ try {
     // Lite mode still has a discoverable appearance launcher.
     await page.evaluate(() => { window.appearanceFixture.ui.isLiteMode = true; });
     await page.getByRole('button', { name: '自定义主题', exact: true }).click();
-    await dialog.getByRole('button', { name: '恢复默认', exact: true }).click();
+    // 字体栏每个槽位也有「恢复默认」，用 footer 定位整体重置。
+    await dialog.getByRole('contentinfo').getByRole('button', { name: '恢复默认', exact: true }).click();
     await dialog.getByRole('button', { name: '取消', exact: true }).click();
     assert.equal((await pref()).accent, '#0891b2', 'cancelled reset must retain last saved theme');
     await page.evaluate(() => { window.appearanceFixture.ui.isLiteMode = false; });

@@ -4,6 +4,7 @@ import {
 import { fidelity } from './Fidelity.js';
 import { getVisualTheme } from './themeRuntime.js';
 import { mixRgb } from './theme.js';
+import { VISUALIZER_GAIN_EVENT, clampVisualizerGain, getVisualizerGain } from './visualizerSettings.js';
 
 export const sampleSpectrumFrequency = (spectrum, sampleRate, fftSize, frequency) => {
     if (!spectrum.length) return 0;
@@ -173,6 +174,8 @@ export class AudioVisualizer {
         this.speedMultiplier = 1.0;
         this.widthMultiplier = 1.0;
         this.roughnessMultiplier = 1.0;
+        this.visualGain = getVisualizerGain();
+        this._gainHandler = null;
 
         // 4 道物理声学波前层（动态限幅 cap 大幅放宽 2.5 倍，兼具体积守恒发丝细化）：
         // 0: 被动辐射器（箱体次低频谐振，36 Hz，高冲程）
@@ -223,6 +226,11 @@ export class AudioVisualizer {
             };
             window.addEventListener('music-party:theme-change', this._themeHandler);
             this._themeHandler();
+            this._gainHandler = (e) => {
+                this.setGain(e?.detail?.gain ?? getVisualizerGain());
+            };
+            window.addEventListener(VISUALIZER_GAIN_EVENT, this._gainHandler);
+            this.setGain(getVisualizerGain());
         }
         this.startLoop();
     }
@@ -232,6 +240,10 @@ export class AudioVisualizer {
             window.removeEventListener('music-party:theme-change', this._themeHandler);
             this._themeHandler = null;
         }
+        if (this._gainHandler && typeof window !== 'undefined') {
+            window.removeEventListener(VISUALIZER_GAIN_EVENT, this._gainHandler);
+            this._gainHandler = null;
+        }
         if (this.animationId && typeof cancelAnimationFrame === 'function') {
             cancelAnimationFrame(this.animationId);
             this.animationId = null;
@@ -240,15 +252,20 @@ export class AudioVisualizer {
         this.ctx = null;
     }
 
+    setGain(gain) {
+        this.visualGain = clampVisualizerGain(gain);
+    }
+
     setPlaying(isPlaying) {
         this.isPlaying = isPlaying;
     }
 
-    fitResolution() {
+    fitResolution(maxResolution = 1000) {
         if (!this.canvas || !this.ctx) return;
         const cssSize = this.canvas.clientWidth || 0;
         if (!cssSize) return;
-        const target = Math.min(1000, Math.max(600, Math.round(cssSize * 1.5 / 4) * 4));
+        const cap = Math.max(600, Number(maxResolution) || 1000);
+        const target = Math.min(cap, Math.max(600, Math.round(cssSize * 1.5 / 4) * 4));
         this.worldPerCss = 1200 / cssSize;
         if (Math.abs(target - this.canvas.width) < 40) return;
         this.canvas.width = target;
@@ -313,6 +330,38 @@ export class AudioVisualizer {
         });
     }
 
+    /**
+     * Lays out the 4 acoustic rings using explicit CSS radii (outermost -> innermost),
+     * preserving the full physical ODE/Bessel/theme rendering pipeline with custom spacing.
+     */
+    layoutCustomRings(radiiCss) {
+        if (!this.canvas || !Array.isArray(radiiCss) || radiiCss.length === 0) return;
+        const cssSize = this.canvas.clientWidth || 0;
+        if (!cssSize) return;
+        const worldPerCss = 1200 / cssSize;
+        this.worldPerCss = worldPerCss;
+
+        const radiiWorld = radiiCss.map(r => Math.max(10, Number(r) || 0) * worldPerCss);
+        this.innerRadius = Math.min(...radiiWorld);
+        this.maxOuter = Math.max(...radiiWorld);
+        this.radialSpan = Math.max(20, this.maxOuter - this.innerRadius);
+
+        this.rings.forEach((ring, i) => {
+            ring.visible = i < radiiWorld.length;
+            if (!ring.visible) return;
+            const r = radiiWorld[i];
+            ring.radius = r;
+            let nearestGap = Infinity;
+            for (let j = 0; j < radiiWorld.length; j++) {
+                if (j === i) continue;
+                const gap = Math.abs(radiiWorld[j] - r);
+                if (gap > 0 && gap < nearestGap) nearestGap = gap;
+            }
+            const safeGap = Number.isFinite(nearestGap) ? nearestGap : 40;
+            ring.spaceCap = Math.max(ring.baseWidth * 1.6, Math.min(42, safeGap * 0.42));
+        });
+    }
+
     setSpectrum(payload) {
         this.spectrum = payload?.data || new Uint8Array(0);
         if (!this.spectrum.length) return;
@@ -330,16 +379,18 @@ export class AudioVisualizer {
         this.fundFreq = this.threeWay.Fb || 36;
 
         // 2. 滚动环境响度追踪（Crest-Factor AGC）
+        const g = this.visualGain;
         const total = this.spectrum.reduce((sum, value) => sum + BYTE_TO_AMP[value], 0) / this.spectrum.length;
         this.slowLoudness += (total - this.slowLoudness) * (1 - Math.exp(-dt / 1.6));
-        const energyTarget = Math.tanh(Math.pow(total / Math.max(0.012, this.slowLoudness * 1.7), 0.9));
+        const energyTarget = Math.tanh(Math.pow((total / Math.max(0.012, this.slowLoudness * 1.7)) * g, 0.9));
         this.energy = approach(this.energy, energyTarget, energyTarget > this.energy ? 0.023 : 0.044);
 
         // 3. 自适应软饱和频带跟随（无硬削顶，保留高响度微动态）
+        const bandCap = g <= 1 ? 0.82 : Math.min(0.96, 0.82 * Math.pow(g, 0.25));
         const bandLevel = (fLow, fHigh) => {
             const raw = spectrumBandEnergy(this.spectrum, this.sampleRate, this.fftSize, fLow, fHigh, 1);
-            const norm = raw / Math.max(0.015, this.slowLoudness * 1.8);
-            return Math.min(0.82, Math.tanh(Math.pow(norm, 0.9)));
+            const norm = (raw / Math.max(0.015, this.slowLoudness * 1.8)) * g;
+            return Math.min(bandCap, Math.tanh(Math.pow(norm, 0.9)));
         };
         const follow = (prev, next) => approach(prev, next, next > prev ? 0.020 : 0.080);
         this.band = {
@@ -539,12 +590,16 @@ export class AudioVisualizer {
         this.smoothWidthScale += (targetWidthScale - this.smoothWidthScale) * AudioVisualizer.EASE_SLOW;
 
         // 2. 真实 AC 交流驱动双自由度物理系统
+        const g = this.visualGain;
+        const driveBoost = Math.pow(g, 0.5);
+        const dispBoost = Math.pow(g, 0.65);
+        const capBoost = Math.max(0.6, Math.min(1.65, dispBoost));
         const timeScale = AudioVisualizer.TIME_SCALE;
         this.simAcc += dt * timeScale;
         const h = 1 / AudioVisualizer.SIM_HZ;
         let guard = 0;
         const omega = 2 * Math.PI * this.fundFreq;
-        const acAmplitude = Math.min(0.78, this.band.low);
+        const acAmplitude = Math.min(0.78 * Math.pow(g, 0.35), this.band.low * driveBoost);
 
         while (this.simAcc >= h && guard++ < 240) {
             this.subPhase += omega * h;
@@ -561,8 +616,8 @@ export class AudioVisualizer {
 
         const xw = this.radState.xw;
         const xr = this.radState.xr;
-        const xm = this.isPlaying ? staticExcursion(this.threeWay.mid, this.threeWay, this.band.mid) : 0;
-        const xt = this.isPlaying ? staticExcursion(this.threeWay.tweeter, this.threeWay, this.band.high) : 0;
+        const xm = this.isPlaying ? staticExcursion(this.threeWay.mid, this.threeWay, this.band.mid * driveBoost) : 0;
+        const xt = this.isPlaying ? staticExcursion(this.threeWay.tweeter, this.threeWay, this.band.high * driveBoost) : 0;
 
         // 瞬态撕裂
         if (this.isPlaying) {
@@ -674,30 +729,31 @@ export class AudioVisualizer {
             const wavePropagation = Math.sin(this.wavefrontTravel * 0.045 - normR * Math.PI * 3.5) * (mm * 0.16);
 
             // 基于物理单体的贝塞尔模态位移函数
+            const effCap = ring.cap * capBoost;
             const modalDisplacement = (angle) => {
                 if (ring.source === 'woofer') {
                     // 低音主活塞：J0 纯径向呼吸冲程 + 偶极展宽 + 行波外推
                     const j0 = besselJ(0, 2.4048 * normR);
                     const quadrupole = 0.22 * Math.cos(angle * 2 - flowPhase);
-                    const disp = (j0 + quadrupole) * mm * AudioVisualizer.UNITS_PER_MM * 0.82 + wavePropagation;
-                    return Math.max(-ring.cap, Math.min(ring.cap, disp));
+                    const disp = ((j0 + quadrupole) * mm * AudioVisualizer.UNITS_PER_MM * 0.82 + wavePropagation) * dispBoost;
+                    return Math.max(-effCap, Math.min(effCap, disp));
                 } else if (ring.source === 'pr') {
                     // 被动辐射器：36Hz 共振超大冲程物理声压
                     const j0 = besselJ(0, 2.4048 * normR);
-                    const disp = j0 * mm * AudioVisualizer.UNITS_PER_MM * 0.68 + wavePropagation * 0.6;
-                    return Math.max(-ring.cap, Math.min(ring.cap, disp));
+                    const disp = (j0 * mm * AudioVisualizer.UNITS_PER_MM * 0.68 + wavePropagation * 0.6) * dispBoost;
+                    return Math.max(-effCap, Math.min(effCap, disp));
                 } else if (ring.source === 'mid') {
                     // 中音：J1 偶极与 J2 四极旋转模态
                     const j1 = besselJ(1, 3.8317 * normR) * Math.cos(angle + flowPhase);
                     const j2 = 0.5 * besselJ(2, 5.1356 * normR) * Math.cos(angle * 2 - flowPhase * 1.5);
-                    const disp = (j1 + j2) * mm * AudioVisualizer.UNITS_PER_MM * 0.82 + wavePropagation * 0.4;
-                    return Math.max(-ring.cap, Math.min(ring.cap, disp));
+                    const disp = ((j1 + j2) * mm * AudioVisualizer.UNITS_PER_MM * 0.82 + wavePropagation * 0.4) * dispBoost;
+                    return Math.max(-effCap, Math.min(effCap, disp));
                 } else {
                     // 高音发丝层：高频谐波微颤
                     const h6 = 0.6 * Math.cos(angle * 6 - flowPhase * 2.2);
                     const h8 = 0.4 * Math.cos(angle * 8 + flowPhase * 3.1);
-                    const disp = (h6 + h8) * (0.55 + Math.abs(mm) * 0.75) * (this.worldPerCss || 1);
-                    return Math.max(-ring.cap, Math.min(ring.cap, disp));
+                    const disp = (h6 + h8) * (0.55 + Math.abs(mm) * 0.75) * (this.worldPerCss || 1) * dispBoost;
+                    return Math.max(-effCap, Math.min(effCap, disp));
                 }
             };
 
