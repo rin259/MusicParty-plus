@@ -39,7 +39,7 @@ public class AppProperties {
         private int windowSize = 12;
         private int perUserWindow = 2;
         private long resolveTimeoutSeconds = 35;
-        private long transferTimeoutSeconds = 45;
+        private long transferTimeoutSeconds = 25;
         private long taskTimeoutSeconds = 240;
         private long broadcastIntervalMs = 200;
         /**

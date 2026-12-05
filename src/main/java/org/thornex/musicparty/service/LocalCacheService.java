@@ -448,6 +448,9 @@ public class LocalCacheService {
                     // 否则日志里只剩一句 Reactor 内部堆栈，无从判断该改网络还是改预算。
                     java.util.concurrent.atomic.AtomicLong received = new java.util.concurrent.atomic.AtomicLong();
                     long transferBudgetSeconds = Math.max(1, appProperties.getPreparation().getTransferTimeoutSeconds());
+                    long transferBudgetMillis = Math.max(2_000L, Math.min(
+                            transferBudgetSeconds * 1000L,
+                            remaining - 2_000L));
 
                     // 上一次尝试中断在本曲、且已有落盘字节：从断点续传，不要整首重下。
                     Path resumeFrom = resumablePartial(entry, source.url());
@@ -474,8 +477,18 @@ public class LocalCacheService {
                             // （对端认不认 Range、总长度多少），但缓冲一旦被别人订阅就会被丢掉，
                             // 那样续传会写出错位的文件。
                             .exchangeToMono(response -> {
+                                int status = response.statusCode().value();
+                                if (status >= 400) {
+                                    // 不检查状态码会把 404 的错误页当成音频写进缓存，
+                                    // 播出来是一段噪声，而且长度核对也可能碰巧通过。
+                                    return response.bodyToMono(String.class)
+                                            .defaultIfEmpty("")
+                                            .flatMap(body -> Mono.error(new IllegalStateException(
+                                                    "音频源返回 " + status + "：" + body.trim().substring(
+                                                            0, Math.min(120, body.trim().length())))));
+                                }
                                 long start = resumeStart(response.headers().asHttpHeaders(),
-                                        response.statusCode().value(), resumeOffset);
+                                        status, resumeOffset);
                                 entry.setExpectedSize(declaredTotal(response.headers().asHttpHeaders(), start));
                                 return response.bodyToFlux(DataBuffer.class)
                                         // 超时/取消时还在管道里的 buffer 不会被消费，必须显式释放，
@@ -486,15 +499,17 @@ public class LocalCacheService {
                                         // Spring 的 write(Path, OpenOption...) 不认 APPEND（只会报
                                         // "APPEND not allowed"），所以改用能显式给起始位置的 channel 重载。
                                         .as(data -> writeAt(data, target, start))
-                                        // A trickle of bytes defeats an idle timeout. Bound the entire
-                                        // transfer too, so 2B/s downloads cannot monopolize the source.
-                                        .timeout(Duration.ofSeconds(transferBudgetSeconds))
+                                        // 传输预算取「单轮预算」和「本任务剩余时间」的较小者。
+                                        // 外层那个总截止是取消而不是错误，一旦它先触发，
+                                        // onErrorResume 不会跑、断点也就存不下来（续传形同虚设）。
+                                        // 这里留 2 秒余量，确保内层先到、能走到保存断点那一步。
+                                        .timeout(Duration.ofMillis(transferBudgetMillis))
                                         // 先钉住长度：整条管线的 onErrorResume 也会看到这里的失败，
                                         // 用一个标记把「太慢」与「接错了」分开。
                                         .then(assertWholeFile(target, entry.getExpectedSize(), received.get()))
                                         .onErrorMap(TimeoutException.class, error -> new TransferTooSlowException(
                                                 "音频传输超时（已接收 " + received.get() + " 字节，预算 "
-                                                        + transferBudgetSeconds + "s）", error))
+                                                        + (transferBudgetMillis / 1000) + "s）", error))
                                         .thenReturn(new StagedDownload(target, fileName));
                             })
                             .subscribeOn(Schedulers.boundedElastic())
@@ -817,6 +832,22 @@ public class LocalCacheService {
     }
 
     /** 该曲目是否至少成功续传过一次（即传输确实在推进，值得留在同一档音质）。 */
+    /**
+     * 重新点歌时清掉上一次的失败记录。
+     *
+     * <p>失败条目会以 {@code FAILED} 留在索引里，而准备窗口只挑「没有状态」的曲目，
+     * 于是同一首歌失败一次后就再也不会被提交下载——表现是「秒失败」：队列里有它，
+     * 但日志里一次下载都没有。
+     */
+    public void clearFailure(String musicId) {
+        synchronized (admissionLock) {
+            CacheEntry entry = cacheIndex.get(musicId);
+            if (entry == null || entry.getStatus() != CacheStatus.FAILED) return;
+            cacheIndex.remove(musicId, entry);
+            log.info("Cleared previous failure for {}, will retry on demand", musicId);
+        }
+    }
+
     public boolean hasTransferProgress(String musicId) {
         CacheEntry entry = cacheIndex.get(musicId);
         return entry != null && entry.hasResumeProgress();

@@ -85,7 +85,7 @@ app:
       window-size: ${PREPARATION_WINDOW_SIZE:12}
       per-user-window: ${PREPARATION_PER_USER_WINDOW:2}
       resolve-timeout-seconds: ${PREPARATION_RESOLVE_TIMEOUT_SECONDS:35}
-      transfer-timeout-seconds: ${PREPARATION_TRANSFER_TIMEOUT_SECONDS:45}
+      transfer-timeout-seconds: ${PREPARATION_TRANSFER_TIMEOUT_SECONDS:25}
       task-timeout-seconds: ${PREPARATION_TASK_TIMEOUT_SECONDS:240}
       broadcast-interval-ms: ${PREPARATION_BROADCAST_INTERVAL_MS:200}
       direct-source-cooldown-ms: ${PREPARATION_DIRECT_COOLDOWN_MS:1200}
