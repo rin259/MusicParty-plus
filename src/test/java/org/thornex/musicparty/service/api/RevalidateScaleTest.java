@@ -36,8 +36,25 @@ class RevalidateScaleTest {
             anchor.recordProbe(strangerPage, anchor.nextProbe());
             hops++;
         }
-        assertThat(hops).isLessThanOrEqualTo(12);
+        assertThat(hops).isLessThanOrEqualTo(8);
         assertThat(anchor.found()).isFalse();
+    }
+
+    /** 空页＝已经越过歌单末尾，必须往回探，否则会一路撞空。 */
+    @Test
+    void emptyPageProbesBackwardsAndGivesUpAtZero() {
+        var anchor = new IMusicApiService.RevalidateAnchor(
+                new IMusicApiService.RevalidateCursor("none", 100_000, List.of()), 50);
+        List<org.thornex.musicparty.dto.Music> empty = List.of();
+        int before = anchor.nextProbe();
+        anchor.recordProbe(empty, before);
+        assertThat(anchor.nextProbe()).isLessThan(before);
+
+        int guard = 0;
+        while (!anchor.exhausted() && guard++ < 50) {
+            anchor.recordProbe(empty, anchor.nextProbe());
+        }
+        assertThat(guard).isLessThan(50);
     }
 
     @Test

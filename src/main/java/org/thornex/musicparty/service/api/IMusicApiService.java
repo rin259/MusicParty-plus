@@ -105,7 +105,7 @@ public interface IMusicApiService {
         private final java.util.concurrent.atomic.AtomicBoolean found = new java.util.concurrent.atomic.AtomicBoolean(false);
         private final java.util.concurrent.atomic.AtomicInteger probe = new java.util.concurrent.atomic.AtomicInteger(-1);
         private final java.util.concurrent.atomic.AtomicInteger hops = new java.util.concurrent.atomic.AtomicInteger();
-        private static final int MAX_PROBES = 12;
+        private static final int MAX_PROBES = 8;
 
         public RevalidateAnchor(RevalidateCursor cursor, int limit) {
             RevalidateCursor safe = cursor == null ? new RevalidateCursor(null, 0, java.util.List.of()) : cursor;
@@ -148,11 +148,15 @@ public interface IMusicApiService {
          */
         public void recordProbe(List<Music> page, int offset) {
             hops.incrementAndGet();
+            // 空页说明已经越过歌单末尾，锚点只可能在前面——继续往后探只会一路撞空。
+            if (page.isEmpty()) {
+                if (offset <= 0) { hops.set(Integer.MAX_VALUE); return; } // 到头了，别再来
+                probe.set(Math.max(0, offset - pageLimit));
+                return;
+            }
             boolean anyProbe = page.stream().anyMatch(music -> probeIds.contains(music.id()));
-            // 退避距离必须用「页大小」而不是本页条数：空页时条数为 0，
-            // 探针会原地打转，每次都打一趟上游——那正是刷新超时的来源。
-            int step = Math.max(1, page.isEmpty() ? pageLimit : page.size());
-            int next = anyProbe ? offset - step : offset + step;
+            // 退避距离用「页大小」而不是本页条数：短页时按本页条数退，步子会越来越小。
+            int next = anyProbe ? offset - pageLimit : offset + pageLimit;
             probe.set(Math.max(0, next));
         }
     }
