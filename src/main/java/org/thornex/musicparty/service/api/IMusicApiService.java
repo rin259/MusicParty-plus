@@ -105,6 +105,9 @@ public interface IMusicApiService {
         private final java.util.concurrent.atomic.AtomicInteger position = new java.util.concurrent.atomic.AtomicInteger(-1);
         private final java.util.concurrent.atomic.AtomicBoolean found = new java.util.concurrent.atomic.AtomicBoolean(false);
         private final java.util.concurrent.atomic.AtomicInteger probe = new java.util.concurrent.atomic.AtomicInteger(-1);
+        /** 二分搜索的上下界（服务端下标）。 */
+        private volatile int lo = 0;
+        private volatile int hi = Integer.MAX_VALUE / 4;
         private final java.util.concurrent.atomic.AtomicInteger hops = new java.util.concurrent.atomic.AtomicInteger();
         private static final int MAX_PROBES = 8;
 
@@ -123,7 +126,11 @@ public interface IMusicApiService {
 
         public int nextProbe() {
             // 首探从「已加载长度往前一页」开始：锚点通常就在这一带
-            if (probe.compareAndSet(-1, Math.max(0, size - pageLimit))) return probe.get();
+            if (probe.compareAndSet(-1, Math.max(0, size - pageLimit))) {
+                // 锚点最多落在「已加载长度」之前；真实歌单更短时由空页把上界收下来
+                hi = Math.max(pageLimit, size);
+                return probe.get();
+            }
             return probe.get();
         }
 
@@ -158,24 +165,17 @@ public interface IMusicApiService {
         public void recordProbe(List<Music> page, int offset) {
             hops.incrementAndGet();
             if (page.isEmpty()) {
-                // 越过末尾：按「锚点在 size 之前」的假设对半收，比逐页退快得多
-                if (offset <= 0) { hops.set(Integer.MAX_VALUE); return; }
-                probe.set(Math.max(0, offset / 2));
+                // 越过末尾：真实长度比声称的短，上界收在这里
+                hi = Math.min(hi, offset);
+            } else {
+                lo = Math.max(lo, offset + page.size());
+            }
+            // 有界二分：无论歌单多长，步数都是 log(长度/页大小)，且不会来回震荡
+            if (hi - lo <= pageLimit) {
+                probe.set(Math.max(0, hi - pageLimit));
                 return;
             }
-            List<String> ids = probeIds;
-            for (int i = 0; i < page.size(); i++) {
-                String id = page.get(i).id();
-                int known = indexOfProbe(ids, id);
-                if (known < 0) continue;
-                int shift = (offset + i) - known;
-                int estimate = Math.max(0, (size - 1) + shift);
-                // 留一页余量，命中页通常就在估计位置附近
-                probe.set(Math.max(0, estimate - pageLimit));
-                return;
-            }
-            // 整页陌生：还停在已加载范围之前，按页推进
-            probe.set(Math.max(0, offset + pageLimit));
+            probe.set(Math.max(0, (lo + hi) / 2));
         }
 
         private int indexOfProbe(List<String> ids, String id) {
