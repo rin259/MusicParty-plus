@@ -303,6 +303,8 @@ export function usePlaylistLogic(platformRef, songsRef, listModeRef, loadingRef,
         refreshState.value = { active: true, done: 0, target };
         isLoadingMore.value = true;   // 刷新期间挡住滚动分页，避免两路请求混流
 
+        // 声明在 try 之外：出错时也要能如实报告「已经改了多少」
+        let added = 0;
         try {
             // 第一轮不带锚点，拿到候选页与锚点位置；之后按服务端游标一页页往下，
             // 每页都与基准按 id 求差，结果立即应用（旧列表不清空）。
@@ -311,7 +313,6 @@ export function usePlaylistLogic(platformRef, songsRef, listModeRef, loadingRef,
             let serverHasMore = true;
             let rounds = 0;
             let confirmed = 0;
-            let added = 0;
             let quiet = 0;
 
             // 先补头部：新收藏是插在列表最前面的，锚点续取只往后看，看不到它们。
@@ -365,20 +366,38 @@ export function usePlaylistLogic(platformRef, songsRef, listModeRef, loadingRef,
                 if (!resynced && raw.length === 0) break;
                 if (!resynced && cursor == null) break;
             }
-            if (!resynced) throw new Error('源未回传锚点，已停止并保留原列表');
-
-            // 收尾：去掉本轮没被确认、也不在源里的残留（尾部被删的情况）
-            const tail = trimUnconfirmedTail(songsRef.value, seen, confirmed);
-            if (tail.length !== songsRef.value.length) songsRef.value = tail;
+            // 锚点没定位到不等于刷新失败：头部合并可能已经带进了新收藏。
+            // 之前这里直接 throw，结果列表明明更新了，还弹「失败、已保留原数据」。
+            const anchorMissing = !resynced;
+            if (!anchorMissing) {
+                // 收尾：去掉本轮没被确认、也不在源里的残留（尾部被删的情况）
+                const tail = trimUnconfirmedTail(songsRef.value, seen, confirmed);
+                if (tail.length !== songsRef.value.length) songsRef.value = tail;
+            }
             offset.value = songsRef.value.length;
             hasMore.value = serverHasMore;
             saveCurrentPlaylist();
-            success(`刷新完成：新增 ${added} 首，移除 ${Math.max(0, baseline.length - songsRef.value.length)} 首`);
+
+            const removed = Math.max(0, baseline.length - songsRef.value.length);
+            if (anchorMissing && added === 0 && removed === 0) {
+                error('刷新未完成：源未返回锚点，列表保持不变');
+            } else if (anchorMissing) {
+                success(`刷新完成（部分）：新增 ${added} 首，移除 ${removed} 首`);
+            } else {
+                success(`刷新完成：新增 ${added} 首，移除 ${removed} 首`);
+            }
         } catch (e) {
             console.warn('[refresh] failed', pid, offset.value, e);
             if (isCurrent(c)) {
                 const detail = e?.response?.data?.message || e?.message || '未知错误';
-                error('刷新歌单失败（' + detail + '），已保留原数据');
+                // 头部已经合并过就不能再说「保留原数据」——列表确实变了
+                const removed = Math.max(0, baseline.length - songsRef.value.length);
+                if (added > 0 || removed > 0) {
+                    saveCurrentPlaylist();
+                    success(`刷新完成（部分）：新增 ${added} 首，移除 ${removed} 首`);
+                } else {
+                    error('刷新歌单失败（' + detail + '），已保留原数据');
+                }
             }
         } finally {
             if (isCurrent(c)) {
