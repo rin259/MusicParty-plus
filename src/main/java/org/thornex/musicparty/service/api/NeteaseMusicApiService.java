@@ -513,26 +513,45 @@ public class NeteaseMusicApiService implements IMusicApiService {
         return getPlaylistMusicsPaged(playlistId, offset, limit, false);
     }
 
+    /**
+     * {@code refresh} 现在只穿透「这一页」，不再把整个歌单的缓存作废。
+     *
+     * <p>旧语义是 remove(playlistId)：一次刷新把 5 分钟内的所有页全丢掉，于是
+     * 后续每页都重新打上游。缓存本来就该按页复用，只有被点名的那页才需要新鲜数据。
+     */
     @Override
     public Mono<PagedPlaylist> getPlaylistMusicsPaged(String playlistId, int offset, int limit, boolean refresh) {
-        if (refresh) {
-            log.info("Invalidating NetEase playlist cache for {}", playlistId);
-            playlistTracksCache.remove(playlistId);
-        }
-        return getPlaylistMusics(playlistId, offset, limit)
-                .map(items -> PagedPlaylist.of(items, offset, limit));
+        Mono<List<Music>> page = refresh ? fetchPlaylistPage(playlistId, offset, limit)
+                : getPlaylistMusics(playlistId, offset, limit);
+        return page.map(items -> PagedPlaylist.of(items, offset, limit));
     }
 
     /**
-     * 刷新：网易云的歌单接口本身就吃 offset，用默认探针实现即可；
-     * 首轮顺手清掉缓存页，保证拿到的不是刷新前那份。
+     * 刷新：先吃已有缓存定位锚点，只有真正要返回给客户端的那一页才穿透。
+     *
+     * <p>缓存里存的就是「源几分钟前的顺序」，拿它定位锚点完全够用——刷新慢的
+     * 根源不是缓存脏，而是每次都把整份缓存作废再重新问一遍。首探命中缓存时
+     * 零上游请求，只有锚点之后那一页需要新数据。
      */
     @Override
     public Mono<RevalidateResult> revalidatePlaylistPage(String playlistId, RevalidateCursor cursor, int limit) {
         RevalidateAnchor anchor = new RevalidateAnchor(cursor, limit);
-        if (cursor == null || cursor.anchorId() == null) playlistTracksCache.remove(playlistId);
         return revalidateWithAnchor(playlistId, anchor, limit, cursor == null ? null : cursor.anchorId())
-                .map(page -> new RevalidateResult(page, anchor.found(), anchor.position()));
+                .flatMap(page -> {
+                    if (!anchor.found()) {
+                        return Mono.just(new RevalidateResult(page, false, anchor.position()));
+                    }
+                    // 锚点之后这一页才需要新鲜数据：穿透缓存重取一次
+                    return getPlaylistMusicsBypassingCache(playlistId, anchor.position() + 1, limit)
+                            .map(items -> new RevalidateResult(
+                                    PagedPlaylist.of(items, anchor.position() + 1, limit),
+                                    true, anchor.position()));
+                });
+    }
+
+    /** 取一页并强制穿透缓存；结果仍写回缓存，下一次刷新可以直接用。 */
+    private Mono<List<Music>> getPlaylistMusicsBypassingCache(String playlistId, int offset, int limit) {
+        return fetchPlaylistPage(playlistId, offset, limit);
     }
 
     @Override
@@ -545,6 +564,10 @@ public class NeteaseMusicApiService implements IMusicApiService {
                 return Mono.just(cachedPage);
             }
         }
+        return fetchPlaylistPage(playlistId, offset, limit);
+    }
+
+    private Mono<List<Music>> fetchPlaylistPage(String playlistId, int offset, int limit) {
         ensureConfigured();
         return webClient.get()
                 .uri(baseUrl + "/playlist/track/all?id={playlistId}&limit={limit}&offset={offset}&cookie={cookie}", playlistId, limit, offset, getCookie())

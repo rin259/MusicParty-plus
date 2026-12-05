@@ -316,7 +316,9 @@ export function usePlaylistLogic(platformRef, songsRef, listModeRef, loadingRef,
 
             // 先补头部：新收藏是插在列表最前面的，锚点续取只往后看，看不到它们。
             try {
-                const headRes = await musicApi.getPlaylistSongsPage(plat, pid, 0, pageLimit);
+                // 头部这一页必须穿透缓存，否则新收藏要等 TTL 过期才看得见。
+                // 其余页继续吃缓存——那才是「复用已有歌单缓存」的意义。
+                const headRes = await musicApi.getPlaylistSongsPage(plat, pid, 0, pageLimit, true);
                 if (!isCurrent(c)) return;
                 const headRaw = Array.isArray(headRes?.data) ? headRes.data : [];
                 const headOutcome = reconcileHead(songsRef.value, headRaw, plat);

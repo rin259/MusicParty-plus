@@ -238,8 +238,8 @@ public class SoundCloudMusicApiService extends YtDlpMusicApiService {
     }
 
     /**
-     * 刷新：SoundCloud 能直接拿到完整 id 顺序，锚点在本地就能定位，
-     * 不需要逐页探。定位后从锚点之后取一页元数据。
+     * 刷新：SoundCloud 的 id 顺序本身就是缓存里的那份，直接用它定位锚点，
+     * 只有锚点之后那一页才去取元数据。id 顺序过期时（TTL）才会重新拉一次。
      */
     @Override
     public Mono<RevalidateResult> revalidatePlaylistPage(String playlistId, RevalidateCursor cursor, int limit) {
@@ -248,30 +248,17 @@ public class SoundCloudMusicApiService extends YtDlpMusicApiService {
         }
         int safeLimit = Math.clamp(limit, 1, 50);
         String anchorId = cursor == null ? null : cursor.anchorId();
-        return fetchPlaylistIds(playlistId).map(ids -> {
-            int start = 0;
+        return playlistIds(playlistId).flatMap(ids -> {
             int anchorAt = anchorId == null ? -1 : indexOfId(ids, anchorId);
-            if (anchorAt >= 0) start = anchorAt + 1;
-            else if (cursor != null && cursor.size() > 0) start = Math.max(0, cursor.size() - 1);
+            int start = anchorAt >= 0 ? anchorAt + 1
+                    : (cursor != null && cursor.size() > 0 ? Math.max(0, cursor.size() - 1) : 0);
             int total = ids.size();
-            if (start >= total) return new RevalidateResult(new PagedPlaylist(List.of(), total, false), anchorAt >= 0, anchorAt);
-            return new RevalidateResult(new PagedPlaylist(List.of(), start, true), anchorAt >= 0, anchorAt);
-        }).flatMap(probe -> {
-            int start = probe.page().nextOffset();
-            if (start == 0 && probe.page().nextOffset() == 0) return Mono.just(probe);
-            return fetchTracksSlice(playlistId, start, safeLimit)
-                    .map(page -> new RevalidateResult(page, probe.resynced(), probe.anchorPosition()));
-        });
-    }
-
-    /** 从 id 顺序里的某个位置取一页元数据。 */
-    private Mono<PagedPlaylist> fetchTracksSlice(String playlistId, int start, int limit) {
-        return fetchPlaylistIds(playlistId).flatMap(ids -> {
-            int total = ids.size();
-            if (start >= total) return Mono.just(new PagedPlaylist(List.of(), total, false));
-            int windowEnd = Math.min(total, start + limit * 3);
+            if (start >= total) {
+                return Mono.just(new RevalidateResult(new PagedPlaylist(List.of(), total, false), anchorAt >= 0, anchorAt));
+            }
+            int windowEnd = Math.min(total, start + safeLimit * 3);
             return searchClient.tracksByIds(ids.subList(start, windowEnd)).map(tracks -> {
-                int take = Math.min(limit, tracks.size());
+                int take = Math.min(safeLimit, tracks.size());
                 List<YtDlpResolver.TrackMetadata> page = tracks.subList(0, take);
                 int consumed = Math.max(take, 1);
                 if (take > 0) {
@@ -279,7 +266,9 @@ public class SoundCloudMusicApiService extends YtDlpMusicApiService {
                     if (idx >= 0) consumed = idx + 1;
                 }
                 int next = start + consumed;
-                return new PagedPlaylist(toMusicList(page), next, next < total);
+                return new RevalidateResult(
+                        new PagedPlaylist(toMusicList(page), next, next < total),
+                        anchorAt >= 0, anchorAt);
             });
         });
     }
@@ -328,11 +317,9 @@ public class SoundCloudMusicApiService extends YtDlpMusicApiService {
 
     @Override
     public Mono<PagedPlaylist> getPlaylistMusicsPaged(String playlistId, int offset, int limit, boolean refresh) {
-        if (refresh) {
-            log.info("Invalidating SoundCloud playlist cache for {}", playlistId);
-            invalidatePlaylistCache(playlistId);
-        }
+        // 刷新只穿透这一页：id 顺序缓存按歌单复用，作废它会让后续每页都重新拉一遍
         if (!playlistId.matches("\\d+")) {
+            if (refresh) invalidatePlaylistCache(playlistId);
             return getPlaylistMusics(playlistId, offset, limit)
                     .map(items -> PagedPlaylist.of(items, offset, limit));
         }
