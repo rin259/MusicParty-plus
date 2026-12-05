@@ -100,7 +100,8 @@ public interface IMusicApiService {
         private final String anchorId;
         private final int size;
         private final int pageLimit;
-        private final java.util.Set<String> probeIds;
+        private final java.util.List<String> probeIds;
+        private final java.util.Set<String> probeSet;
         private final java.util.concurrent.atomic.AtomicInteger position = new java.util.concurrent.atomic.AtomicInteger(-1);
         private final java.util.concurrent.atomic.AtomicBoolean found = new java.util.concurrent.atomic.AtomicBoolean(false);
         private final java.util.concurrent.atomic.AtomicInteger probe = new java.util.concurrent.atomic.AtomicInteger(-1);
@@ -112,7 +113,8 @@ public interface IMusicApiService {
             this.anchorId = safe.anchorId();
             this.size = Math.max(0, safe.size());
             this.pageLimit = Math.max(1, limit);
-            this.probeIds = safe.probes() == null ? java.util.Set.of() : java.util.Set.copyOf(safe.probes());
+            this.probeIds = safe.probes() == null ? java.util.List.of() : java.util.List.copyOf(safe.probes());
+            this.probeSet = java.util.Set.copyOf(this.probeIds);
         }
 
         public boolean found() { return found.get(); }
@@ -146,18 +148,43 @@ public interface IMusicApiService {
          * 判断当前页在锚点的哪一侧：页里出现探针（说明已经越过已加载范围的后半段）
          * 就往前回退，整页陌生就往前进。
          */
+        /**
+         * 用探针做一次插值，而不是一页一页挪。
+         *
+         * <p>探针在「已加载列表」里的下标是已知的；它在服务端页里的真实下标一旦看到，
+         * 两者的差就是整份列表的位移量。把位移加到锚点的已知下标上，就能直接跳到
+         * 锚点附近——歌单有多长、客户端谎报多少条，都不影响跳的步数。
+         */
         public void recordProbe(List<Music> page, int offset) {
             hops.incrementAndGet();
-            // 空页说明已经越过歌单末尾，锚点只可能在前面——继续往后探只会一路撞空。
             if (page.isEmpty()) {
-                if (offset <= 0) { hops.set(Integer.MAX_VALUE); return; } // 到头了，别再来
-                probe.set(Math.max(0, offset - pageLimit));
+                // 越过末尾：按「锚点在 size 之前」的假设对半收，比逐页退快得多
+                if (offset <= 0) { hops.set(Integer.MAX_VALUE); return; }
+                probe.set(Math.max(0, offset / 2));
                 return;
             }
-            boolean anyProbe = page.stream().anyMatch(music -> probeIds.contains(music.id()));
-            // 退避距离用「页大小」而不是本页条数：短页时按本页条数退，步子会越来越小。
-            int next = anyProbe ? offset - pageLimit : offset + pageLimit;
-            probe.set(Math.max(0, next));
+            List<String> ids = probeIds;
+            for (int i = 0; i < page.size(); i++) {
+                String id = page.get(i).id();
+                int known = indexOfProbe(ids, id);
+                if (known < 0) continue;
+                int shift = (offset + i) - known;
+                int estimate = Math.max(0, (size - 1) + shift);
+                // 留一页余量，命中页通常就在估计位置附近
+                probe.set(Math.max(0, estimate - pageLimit));
+                return;
+            }
+            // 整页陌生：还停在已加载范围之前，按页推进
+            probe.set(Math.max(0, offset + pageLimit));
+        }
+
+        private int indexOfProbe(List<String> ids, String id) {
+            if (ids.isEmpty()) return -1;
+            int at = ids.indexOf(id);
+            if (at < 0) return -1;
+            // 探针均匀取自 0..size-1
+            if (ids.size() == 1) return 0;
+            return (int) Math.floor((double) (size - 1) * at / (ids.size() - 1));
         }
     }
 
