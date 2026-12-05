@@ -474,6 +474,9 @@ public class LocalCacheService {
                                         response.statusCode().value(), resumeOffset);
                                 entry.setExpectedSize(declaredTotal(response.headers().asHttpHeaders(), start));
                                 return response.bodyToFlux(DataBuffer.class)
+                                        // 超时/取消时还在管道里的 buffer 不会被消费，必须显式释放，
+                                        // 否则 Netty 会在 GC 时报 ByteBuf.release() 泄漏。
+                                        .doOnDiscard(DataBuffer.class, DataBufferUtils::release)
                                         .doOnNext(buffer -> received.addAndGet(buffer.readableByteCount()))
                                         .timeout(TRANSFER_IDLE_TIMEOUT)
                                         // Spring 的 write(Path, OpenOption...) 不认 APPEND（只会报
