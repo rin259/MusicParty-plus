@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { reconcileAfterAnchor, buildRevalidateCursor, toFingerprint, trimUnconfirmedTail } from './revalidateDiff.js';
+import { reconcileAfterAnchor, buildRevalidateCursor, reconcileHead, toFingerprint, trimUnconfirmedTail } from './revalidateDiff.js';
 
 const song = (id, name = 'n' + id) => ({ id: String(id), name, platform: 'netease' });
 
@@ -70,4 +70,19 @@ test('revalidate cursor stays constant sized no matter how much is loaded', () =
 
 test('empty playlist yields an empty cursor instead of throwing', () => {
     assert.deepEqual(buildRevalidateCursor([], 'netease'), { anchorId: null, size: 0, probes: [] });
+});
+
+test('head merge prepends genuinely new favourites', () => {
+    const existing = [song(1), song(2), song(3)];
+    const raw = [song(90), song(91), song(1), song(2), song(3)];
+    const out = reconcileHead(existing, raw, 'netease');
+    assert.deepEqual(out.songs.map(s => s.id), ['90', '91', '1', '2', '3']);
+    assert.equal(out.added, 2);
+});
+
+test('head merge refuses a completely foreign page', () => {
+    const existing = [song(1), song(2)];
+    const out = reconcileHead(existing, [song(90), song(91)], 'netease');
+    assert.deepEqual(out.songs.map(s => s.id), ['1', '2']);
+    assert.equal(out.added, 0);
 });

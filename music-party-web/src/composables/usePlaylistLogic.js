@@ -5,7 +5,7 @@ import { musicApi as defaultApi } from '../api/music.js';
 import { useDebounceFn } from '@vueuse/core';
 import { useToast } from './useToast.js';
 import { appendUniqueSongs, playlistPageInfo } from '../logic/listPaging.js';
-import { reconcileAfterAnchor, buildRevalidateCursor, toFingerprint, trimUnconfirmedTail } from '../logic/revalidateDiff.js';
+import { reconcileAfterAnchor, buildRevalidateCursor, reconcileHead, toFingerprint, trimUnconfirmedTail } from '../logic/revalidateDiff.js';
 import {
     readPlaylistCache,
     writePlaylistCache,
@@ -314,6 +314,22 @@ export function usePlaylistLogic(platformRef, songsRef, listModeRef, loadingRef,
             let added = 0;
             let quiet = 0;
 
+            // 先补头部：新收藏是插在列表最前面的，锚点续取只往后看，看不到它们。
+            try {
+                const headRes = await musicApi.getPlaylistSongsPage(plat, pid, 0, pageLimit);
+                if (!isCurrent(c)) return;
+                const headRaw = Array.isArray(headRes?.data) ? headRes.data : [];
+                const headOutcome = reconcileHead(songsRef.value, headRaw, plat);
+                if (headOutcome.added > 0) {
+                    songsRef.value = headOutcome.songs;
+                    added += headOutcome.added;
+                    // 头部一抖，锚点也要跟着换：新的最后一条仍然是原来的最后一条
+                    saveCurrentPlaylist();
+                }
+            } catch (e) {
+                console.warn('[refresh] head check failed', pid, e);
+            }
+
             while (rounds++ < MAX_REVALIDATE_ROUNDS) {
                 // 首轮（或还没定位到锚点）用重取端点；定位之后普通分页就够了，
                 // 不必每页再找一遍锚点——那等于每页扫两趟。
@@ -339,9 +355,9 @@ export function usePlaylistLogic(platformRef, songsRef, listModeRef, loadingRef,
                     // 连续几页都没动静，就没必要陪跑到歌单尽头
                     quiet = outcome.added > 0 || outcome.removed > 0 ? 0 : quiet + 1;
                     if (quiet >= QUIET_PAGES) break;
-                    // 服务端游标越过「已加载长度」＝手里这段已经全部核对过，
-                    // 再往下是纯新增，留给滚动加载
-                    if (cursor != null && cursor >= target) break;
+                    // 游标越过「已加载长度」说明手里这段核完了；但要再看一页，
+                    // 确认后面有没有被追加的新歌（很多歌单是往后加的）。
+                    if (cursor != null && cursor >= target && outcome.added === 0) break;
                 }
                 if (!serverHasMore) break;
                 if (!resynced && raw.length === 0) break;

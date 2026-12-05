@@ -149,7 +149,10 @@ public interface IMusicApiService {
         public void recordProbe(List<Music> page, int offset) {
             hops.incrementAndGet();
             boolean anyProbe = page.stream().anyMatch(music -> probeIds.contains(music.id()));
-            int next = anyProbe ? offset - Math.max(1, page.size()) : offset + Math.max(1, page.size());
+            // 退避距离必须用「页大小」而不是本页条数：空页时条数为 0，
+            // 探针会原地打转，每次都打一趟上游——那正是刷新超时的来源。
+            int step = Math.max(1, page.isEmpty() ? pageLimit : page.size());
+            int next = anyProbe ? offset - step : offset + step;
             probe.set(Math.max(0, next));
         }
     }

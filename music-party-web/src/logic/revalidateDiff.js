@@ -78,3 +78,27 @@ export function buildRevalidateCursor(songs, platform) {
         probes
     };
 }
+
+/**
+ * 头部合并：新收藏通常插在列表最前面，而锚点续取只覆盖「锚点之后」，
+ * 永远看不到开头的新增。这里专门取一页开头，把没见过的按源顺序放到最前。
+ *
+ * 只接受「在第一个已知曲目之前」的新条目，避免把中间的顺序打乱。
+ */
+export function reconcileHead(existing, raw, platform) {
+    if (!Array.isArray(raw) || raw.length === 0) return { songs: existing, added: 0 };
+    const known = new Set(existing.map(song => `${song.platform || platform}:${song.id}`));
+    // 整页都陌生说明这不是「同一列表往前挪」——可能是源换了、上游抽风或分页游标错。
+    // 只有至少撞到一条见过的，才敢把前面的当成新增。
+    const overlaps = raw.some(song => known.has(`${song.platform || platform}:${song.id}`));
+    if (!overlaps && existing.length > 0) return { songs: existing, added: 0 };
+
+    const prepend = [];
+    for (const incoming of raw) {
+        const key = `${incoming.platform || platform}:${incoming.id}`;
+        if (known.has(key)) break; // 已经撞到见过的，后面都是老内容
+        prepend.push({ ...incoming, platform: incoming.platform || platform });
+    }
+    if (prepend.length === 0) return { songs: existing, added: 0 };
+    return { songs: [...prepend, ...existing], added: prepend.length };
+}
