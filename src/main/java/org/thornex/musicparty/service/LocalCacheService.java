@@ -200,9 +200,13 @@ public class LocalCacheService {
         /** 是否出现过「续传又有新进展」，用来决定还值不值得再试。 */
         private final java.util.concurrent.atomic.AtomicBoolean resumeProgress =
                 new java.util.concurrent.atomic.AtomicBoolean();
+        /** 最近一轮的平均速率（字节/秒），用于判断「有进展但慢到永远下不完」。 */
+        private volatile long lastRateBytesPerSec;
 
         void markResumeProgress() { resumeProgress.set(true); }
         boolean hasResumeProgress() { return resumeProgress.get(); }
+        void setLastRateBytesPerSec(long rate) { this.lastRateBytesPerSec = Math.max(0, rate); }
+        long getLastRateBytesPerSec() { return lastRateBytesPerSec; }
     }
 
     @PostConstruct
@@ -500,6 +504,8 @@ public class LocalCacheService {
                                 if (error instanceof TransferTooSlowException) {
                                     // 续传若比上次更长，说明这条路走通了，值得多给几次机会。
                                     if (stashPartial(entry, target) != null && resumeOffset > 0) entry.markResumeProgress();
+                                    long elapsedMs = Math.max(1, elapsedMillis(phaseAt.get()));
+                                    entry.setLastRateBytesPerSec(received.get() * 1000L / elapsedMs);
                                     return Mono.error(error);
                                 }
                                 Path stashed = stashPartial(entry, target);
@@ -534,7 +540,9 @@ public class LocalCacheService {
         if (!appProperties.getPreparation().isResumePartialTransfers()) return null;
         Path file = entry.getResumeFile();
         if (file == null || entry.getResumeOffset() <= 0) return null;
-        if (!url.equals(entry.getResumeUrl())) return null;
+        // 网易云的签名地址带 14 位时间戳前缀，重试时会变；按裸 URL 比会永远不相等，
+        // 续传等于没做。这里比「去掉时间戳后的稳定部分」。
+        if (!resumeKey(url).equals(resumeKey(entry.getResumeUrl()))) return null;
         try {
             if (!Files.exists(file) || Files.size(file) != entry.getResumeOffset()) return null;
         } catch (IOException error) {
@@ -614,6 +622,19 @@ public class LocalCacheService {
                     try { channel.close(); } catch (IOException ignored) { /* 已完成的写入不需要再补救 */ }
                 },
                 true);
+    }
+
+    /**
+     * 续传的身份：去掉协议与 URL 里 14 位的时间戳段。
+     *
+     * <p>网易云形如 http://m701.music.126.net/20261205215905/<hash>/jdymusic/obj/…，
+     * 时间戳每次解析都变，其余部分指向同一份文件。只比稳定部分才认得出「还是那首歌」。
+     */
+    private static String resumeKey(String url) {
+        if (url == null) return "";
+        String bare = url.replaceFirst("^https?://", "");
+        bare = bare.replaceFirst("/\\d{14}(?=/)", "");
+        return bare;
     }
 
     private Path stashPartial(CacheEntry entry, Path file) {
@@ -799,6 +820,22 @@ public class LocalCacheService {
     public boolean hasTransferProgress(String musicId) {
         CacheEntry entry = cacheIndex.get(musicId);
         return entry != null && entry.hasResumeProgress();
+    }
+
+    /**
+     * 是否值得继续用同一档音质：有进展、但慢到在剩余预算里下不完就不值得。
+     *
+     * <p>线上「As Time Slips Slowly」就是这种：每轮都能收到 ~900KB，看着像在动，
+     * 实际只有 ~22KB/s，10MB 要七分钟。只看「有没有进展」会永远不降档，最后判死。
+     */
+    public boolean isFastEnoughToFinish(String musicId, long remainingBudgetSeconds) {
+        CacheEntry entry = cacheIndex.get(musicId);
+        if (entry == null || !entry.hasResumeProgress()) return false;
+        long rate = entry.getLastRateBytesPerSec();
+        long expected = entry.getExpectedSize();
+        if (rate <= 0 || expected <= 0) return true;   // 没速率数据时不轻易降档
+        long remainingBytes = Math.max(0, expected - entry.getResumeOffset());
+        return remainingBytes / Math.max(1, rate) <= Math.max(1, remainingBudgetSeconds);
     }
 
     public CacheStatus getStatus(String musicId) {

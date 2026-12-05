@@ -316,9 +316,12 @@ public class NeteaseMusicApiService implements IMusicApiService {
         java.util.concurrent.atomic.AtomicInteger attempt = new java.util.concurrent.atomic.AtomicInteger();
         Mono<LocalCacheService.DownloadSource> source = Mono.defer(() -> {
             int previous = attempt.getAndIncrement();
-            // 有过续传进展就一直留在首选音质，直到攒完整份；一次都没动才逐级降档。
-            boolean progressing = previous > 0 && localCacheService.hasTransferProgress(cacheId);
-            int downgrades = previous == 0 || progressing ? 0 : previous;
+            // 留在首选音质的前提是「这条路能在预算内走完」：有进展但慢到永远下不完
+            // （线上那首 ~22KB/s、10MB 要七分钟）就必须降档，否则重试只会重复超时。
+            boolean worthKeeping = previous > 0
+                    && localCacheService.hasTransferProgress(cacheId)
+                    && localCacheService.isFastEnoughToFinish(cacheId, 90);
+            int downgrades = previous == 0 || worthKeeping ? 0 : previous;
             int start = Math.min(downgrades, levels.size() - 1);
             return resolveMusicUrl(musicId, levels, start)
                     .timeout(resolveTimeout)

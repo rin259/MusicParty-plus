@@ -205,8 +205,10 @@ class NeteaseMusicApiServiceTest {
     @Test
     void retryStaysOnThePreferredQualityWhileTheTransferKeepsProgressing() {
         LocalCacheService cache = mock(LocalCacheService.class);
-        // 断点一直在变长：续传路走得通，降档会把已有字节作废。
+        // 断点一直在变长且速度够快：续传路走得通，降档会把已有字节作废。
         org.mockito.Mockito.when(cache.hasTransferProgress(org.mockito.ArgumentMatchers.anyString())).thenReturn(true);
+        org.mockito.Mockito.when(cache.isFastEnoughToFinish(org.mockito.ArgumentMatchers.anyString(),
+                org.mockito.ArgumentMatchers.anyLong())).thenReturn(true);
         NeteaseMusicApiService api = service(cache);
 
         api.prefetchMusic("2749240712", LocalCacheService.DownloadPriority.URGENT);
@@ -223,6 +225,34 @@ class NeteaseMusicApiServiceTest {
         for (int i = 0; i < 4; i++) provider.block();
 
         assertThat(levelsSeen).containsOnly("exhigh");
+    }
+
+    /**
+     * 有进展但慢到永远下不完（线上 ~22KB/s、10MB 要七分钟）时不能死守首选音质：
+     * 每轮都能收到一点，只看「有没有进展」会一直不降档，最后判死。
+     */
+    @Test
+    void aTransferTooSlowToEverFinishStillDegradesQuality() {
+        LocalCacheService cache = mock(LocalCacheService.class);
+        org.mockito.Mockito.when(cache.hasTransferProgress(org.mockito.ArgumentMatchers.anyString())).thenReturn(true);
+        org.mockito.Mockito.when(cache.isFastEnoughToFinish(org.mockito.ArgumentMatchers.anyString(),
+                org.mockito.ArgumentMatchers.anyLong())).thenReturn(false);
+        NeteaseMusicApiService api = service(cache);
+
+        api.prefetchMusic("3467825692", LocalCacheService.DownloadPriority.URGENT);
+
+        @SuppressWarnings("unchecked")
+        org.mockito.ArgumentCaptor<reactor.core.publisher.Mono<LocalCacheService.DownloadSource>> captor =
+                org.mockito.ArgumentCaptor.forClass(reactor.core.publisher.Mono.class);
+        org.mockito.Mockito.verify(cache).submitDownload(
+                org.mockito.ArgumentMatchers.eq("netease_3467825692"),
+                captor.capture(),
+                org.mockito.ArgumentMatchers.eq(LocalCacheService.DownloadPriority.URGENT));
+
+        reactor.core.publisher.Mono<LocalCacheService.DownloadSource> provider = captor.getValue();
+        for (int i = 0; i < 3; i++) provider.block();
+
+        assertThat(levelsSeen).containsExactly("exhigh", "higher", "standard");
     }
 
     @Test
