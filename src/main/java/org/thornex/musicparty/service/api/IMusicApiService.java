@@ -35,36 +35,39 @@ public interface IMusicApiService {
     record PlaylistFingerprint(String id, String name, List<String> artists) {}
 
     /**
-     * 刷新用的重取：拿这份指纹对应的那一页原始数据。
+     * 刷新用的重取：从「客户端最后见过的那一条」之后接着取。
      *
-     * <p>按「指纹前缀」而不是按条数定位——源在刷新期间插入或删除条目时，
-     * 用下标续取会整页错位，用「最后一次见到的曲目」当锚点才不会跳歌。
-     * 默认实现按 offset 取；索引稳定的平台可以直接复用。
+     * <p>参数刻意做成常数级：只给锚点 id、已加载条数和少量探针 id，
+     * 不传整份已载入列表。万级歌单也不会因此产生 MB 级请求体或 O(n) 比对。
      */
-    default Mono<PagedPlaylist> revalidatePlaylistPage(String playlistId, List<PlaylistFingerprint> seen, int limit) {
-        return getPlaylistMusicsPaged(playlistId, seen == null ? 0 : seen.size(), limit, false);
+    default Mono<RevalidateResult> revalidatePlaylistPage(String playlistId, RevalidateCursor cursor, int limit) {
+        RevalidateAnchor anchor = new RevalidateAnchor(cursor, limit);
+        return revalidateWithAnchor(playlistId, anchor, limit, cursor.anchorId())
+                .map(page -> new RevalidateResult(page, anchor.found(), anchor.position()));
     }
 
-    default Mono<PagedPlaylist> revalidatePlaylistPage(String playlistId, List<PlaylistFingerprint> seen, int limit,
-                                                       RevalidateAnchor anchor) {
-        // 首轮先从「锚点估计位置」附近探，而不是从头扫：已加载越多、从头扫越久，
-        // 那正好是最该省的场景。命中锚点之后才开始比对。
-        boolean resuming = anchor != null && anchor.found();
-        int offset = resuming ? anchor.position() + 1 : anchor.nextProbe(limit);
+    /** 刷新的结果：page 是锚点之后的候选页；resynced=false 表示没找到锚点，调用方应保留旧数据。 */
+    record RevalidateResult(PagedPlaylist page, boolean resynced, int anchorPosition) {}
+
+    /** 内部：带锚点状态地探测，找到后再取真正要比对的那一页。 */
+    default Mono<PagedPlaylist> revalidateWithAnchor(String playlistId, RevalidateAnchor anchor, int limit,
+                                                     String anchorId) {
+        boolean resuming = anchor.found();
+        int offset = resuming ? anchor.position() + 1 : anchor.nextProbe();
         return getPlaylistMusicsPaged(playlistId, Math.max(0, offset), limit, false)
                 .doOnNext(page -> {
-                    if (anchor == null || anchor.found()) return;
+                    if (anchor.found()) return;
                     anchor.observe(page.items(), Math.max(0, offset));
-                    anchor.recordProbe(page.items(), seen, Math.max(0, offset), limit);
+                    anchor.recordProbe(page.items(), Math.max(0, offset));
                 })
                 .flatMap(page -> {
-                    if (anchor != null && !anchor.found()) {
+                    if (!anchor.found()) {
                         if (anchor.exhausted()) return Mono.just(page);
-                        return revalidatePlaylistPage(playlistId, seen, limit, anchor);
+                        return revalidateWithAnchor(playlistId, anchor, limit, anchorId);
                     }
                     if (!resuming) {
                         // 刚刚命中锚点：再从锚点之后取真正要比对的那一页
-                        return revalidatePlaylistPage(playlistId, seen, limit, anchor);
+                        return revalidateWithAnchor(playlistId, anchor, limit, anchorId);
                     }
                     return Mono.just(page);
                 });
@@ -72,59 +75,56 @@ public interface IMusicApiService {
 
     /** 在原始页里定位「客户端最后见过的那条」，找到就记下它的真实下标。 */
     static boolean sameFingerprint(Music music, PlaylistFingerprint fingerprint) {
-        if (music == null || fingerprint == null) return false;
-        if (!fingerprint.id().equals(music.id())) return false;
-        return java.util.Objects.equals(fingerprint.name(), music.name());
+        return music != null && fingerprint != null
+                && fingerprint.id().equals(music.id())
+                && java.util.Objects.equals(fingerprint.name(), music.name());
     }
+
+    /**
+     * 客户端带来的刷新线索，大小固定、与已加载条数无关。
+     *
+     * @param anchorId 最后见到的曲目 id
+     * @param size     已加载条数（只在锚点丢失时用于兜底定位）
+     * @param probes   少量探针 id（首、四分之一、…、尾），用于判断当前页在锚点的哪一侧
+     */
+    record RevalidateCursor(String anchorId, int size, java.util.List<String> probes) {}
 
     /**
      * 刷新时跨请求共享的锚点：客户端看到的最后一条曲目在服务端的真实位置。
      *
-     * <p>刷新要按「服务端的顺序」比对，才能识别插入/删除/换位。找到锚点之前的
-     * 候选页并不比旧数据新，只有跨过锚点之后的页才有意义——这是本类存在的原因。
+     * <p>找到锚点之前的候选页并不比旧数据新，只有跨过锚点之后的页才有意义。
+     * 探测用「插值 + 有界回退」：先按已加载长度猜，再用探针判断方向，最多
+     * {@link #MAX_PROBES} 次——万级歌单也只是多探几页，而不是把整份翻一遍。
      */
     final class RevalidateAnchor {
-        private final List<PlaylistFingerprint> seen;
-        private final java.util.concurrent.atomic.AtomicInteger position;
-        private final java.util.concurrent.atomic.AtomicBoolean found;
-
-        public RevalidateAnchor(List<PlaylistFingerprint> seen) {
-            this.seen = seen == null ? List.of() : List.copyOf(seen);
-            this.position = new java.util.concurrent.atomic.AtomicInteger(-1);
-            this.found = new java.util.concurrent.atomic.AtomicBoolean(false);
-        }
-
-        /** 下一次试探的位置；从「已加载长度减去一页」开始，逐步向两侧收敛。-1 表示还没初始化。 */
+        private final String anchorId;
+        private final int size;
+        private final int pageLimit;
+        private final java.util.Set<String> probeIds;
+        private final java.util.concurrent.atomic.AtomicInteger position = new java.util.concurrent.atomic.AtomicInteger(-1);
+        private final java.util.concurrent.atomic.AtomicBoolean found = new java.util.concurrent.atomic.AtomicBoolean(false);
         private final java.util.concurrent.atomic.AtomicInteger probe = new java.util.concurrent.atomic.AtomicInteger(-1);
         private final java.util.concurrent.atomic.AtomicInteger hops = new java.util.concurrent.atomic.AtomicInteger();
         private static final int MAX_PROBES = 12;
 
-        public List<PlaylistFingerprint> seen() { return seen; }
-
-        public int nextProbe(int limit) {
-            // 首次从「已加载范围的最后一页」开始猜：锚点通常就在这里附近
-            int seed = Math.max(0, seen.size() - Math.max(1, limit));
-            return probe.compareAndSet(-1, seed) ? probe.get() : probe.get();
+        public RevalidateAnchor(RevalidateCursor cursor, int limit) {
+            RevalidateCursor safe = cursor == null ? new RevalidateCursor(null, 0, java.util.List.of()) : cursor;
+            this.anchorId = safe.anchorId();
+            this.size = Math.max(0, safe.size());
+            this.pageLimit = Math.max(1, limit);
+            this.probeIds = safe.probes() == null ? java.util.Set.of() : java.util.Set.copyOf(safe.probes());
         }
 
-        public boolean exhausted() { return hops.get() >= MAX_PROBES; }
-
-        /**
-         * 根据这一页落在锚点的哪一侧，决定下一次往哪边探。
-         * 页里有已见曲目（但没命中锚点）说明已经越过锚点，往回退；整页都陌生说明还没到，往前推。
-         */
-        public void recordProbe(List<Music> page, List<PlaylistFingerprint> seen, int offset, int limit) {
-            hops.incrementAndGet();
-            java.util.Set<String> known = new java.util.HashSet<>();
-            for (PlaylistFingerprint fingerprint : seen) known.add(fingerprint.id());
-            boolean anyKnown = page.stream().anyMatch(music -> known.contains(music.id()));
-            int next = anyKnown ? offset - limit : offset + limit;
-            probe.set(Math.max(0, next));
-        }
         public boolean found() { return found.get(); }
         public int position() { return position.get(); }
+        public boolean exhausted() { return hops.get() >= MAX_PROBES; }
 
-        /** 服务端自己算出了锚点位置时用这个（例如它本来就有完整的 id 顺序）。 */
+        public int nextProbe() {
+            // 首探从「已加载长度往前一页」开始：锚点通常就在这一带
+            if (probe.compareAndSet(-1, Math.max(0, size - pageLimit))) return probe.get();
+            return probe.get();
+        }
+
         public void observeFromIndex(int index) {
             position.set(index);
             found.set(true);
@@ -132,15 +132,25 @@ public interface IMusicApiService {
 
         /** 逐页查找锚点。 */
         public void observe(List<Music> page, int pageStart) {
-            if (found.get() || seen.isEmpty() || page == null) return;
-            PlaylistFingerprint last = seen.get(seen.size() - 1);
+            if (found.get() || anchorId == null || page == null) return;
             for (int i = 0; i < page.size(); i++) {
-                if (sameFingerprint(page.get(i), last)) {
+                if (anchorId.equals(page.get(i).id())) {
                     position.set(pageStart + i);
                     found.set(true);
                     return;
                 }
             }
+        }
+
+        /**
+         * 判断当前页在锚点的哪一侧：页里出现探针（说明已经越过已加载范围的后半段）
+         * 就往前回退，整页陌生就往前进。
+         */
+        public void recordProbe(List<Music> page, int offset) {
+            hops.incrementAndGet();
+            boolean anyProbe = page.stream().anyMatch(music -> probeIds.contains(music.id()));
+            int next = anyProbe ? offset - Math.max(1, page.size()) : offset + Math.max(1, page.size());
+            probe.set(Math.max(0, next));
         }
     }
 

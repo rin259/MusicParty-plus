@@ -238,43 +238,47 @@ public class SoundCloudMusicApiService extends YtDlpMusicApiService {
     }
 
     /**
-     * 刷新：拿到服务端最新的 id 顺序后，从锚点之后的窗口重取元数据。
-     * 前面的候选页不必再取——它们不比客户端手里的旧，跨过锚点才可能真的有新东西。
+     * 刷新：SoundCloud 能直接拿到完整 id 顺序，锚点在本地就能定位，
+     * 不需要逐页探。定位后从锚点之后取一页元数据。
      */
     @Override
-    public Mono<PagedPlaylist> revalidatePlaylistPage(String playlistId, List<PlaylistFingerprint> seen, int limit,
-                                                      RevalidateAnchor anchor) {
+    public Mono<RevalidateResult> revalidatePlaylistPage(String playlistId, RevalidateCursor cursor, int limit) {
         if (!playlistId.matches("\\d+")) {
-            return SoundCloudMusicApiService.super.revalidatePlaylistPage(playlistId, seen, limit, anchor);
+            return SoundCloudMusicApiService.super.revalidatePlaylistPage(playlistId, cursor, limit);
         }
         int safeLimit = Math.clamp(limit, 1, 50);
-        return fetchPlaylistIds(playlistId).flatMap(ids -> {
+        String anchorId = cursor == null ? null : cursor.anchorId();
+        return fetchPlaylistIds(playlistId).map(ids -> {
             int start = 0;
-            if (!seen.isEmpty()) {
-                PlaylistFingerprint last = seen.get(seen.size() - 1);
-                int at = indexOfId(ids, last.id());
-                if (at < 0) {
-                    // 锚点已被删：整页对不上，退回按条数定位，让上层按 id 比对
-                    start = Math.max(0, seen.size() - 1);
-                } else {
-                    anchor.observeFromIndex(at);
-                    start = at + 1;
-                }
-            }
-            final int from = start;
-            final int total = ids.size();
-            if (from >= total) return Mono.just(new PagedPlaylist(List.of(), total, false));
-            final int windowEnd = Math.min(total, from + safeLimit * 3);
-            return searchClient.tracksByIds(ids.subList(from, windowEnd)).map(tracks -> {
-                int take = Math.min(safeLimit, tracks.size());
+            int anchorAt = anchorId == null ? -1 : indexOfId(ids, anchorId);
+            if (anchorAt >= 0) start = anchorAt + 1;
+            else if (cursor != null && cursor.size() > 0) start = Math.max(0, cursor.size() - 1);
+            int total = ids.size();
+            if (start >= total) return new RevalidateResult(new PagedPlaylist(List.of(), total, false), anchorAt >= 0, anchorAt);
+            return new RevalidateResult(new PagedPlaylist(List.of(), start, true), anchorAt >= 0, anchorAt);
+        }).flatMap(probe -> {
+            int start = probe.page().nextOffset();
+            if (start == 0 && probe.page().nextOffset() == 0) return Mono.just(probe);
+            return fetchTracksSlice(playlistId, start, safeLimit)
+                    .map(page -> new RevalidateResult(page, probe.resynced(), probe.anchorPosition()));
+        });
+    }
+
+    /** 从 id 顺序里的某个位置取一页元数据。 */
+    private Mono<PagedPlaylist> fetchTracksSlice(String playlistId, int start, int limit) {
+        return fetchPlaylistIds(playlistId).flatMap(ids -> {
+            int total = ids.size();
+            if (start >= total) return Mono.just(new PagedPlaylist(List.of(), total, false));
+            int windowEnd = Math.min(total, start + limit * 3);
+            return searchClient.tracksByIds(ids.subList(start, windowEnd)).map(tracks -> {
+                int take = Math.min(limit, tracks.size());
                 List<YtDlpResolver.TrackMetadata> page = tracks.subList(0, take);
-                int consumed = Math.max(take, Math.min(windowEnd - from, take));
+                int consumed = Math.max(take, 1);
                 if (take > 0) {
-                    String lastId = page.get(take - 1).id();
-                    int idx = indexOfId(ids.subList(from, windowEnd), lastId);
+                    int idx = indexOfId(ids.subList(start, windowEnd), page.get(take - 1).id());
                     if (idx >= 0) consumed = idx + 1;
                 }
-                int next = from + consumed;
+                int next = start + consumed;
                 return new PagedPlaylist(toMusicList(page), next, next < total);
             });
         });

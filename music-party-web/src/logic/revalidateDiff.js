@@ -54,3 +54,27 @@ export function trimUnconfirmedTail(songs, seen, confirmed) {
     if (confirmed <= 0) return songs;
     return songs.slice(0, Math.min(songs.length, seen.length));
 }
+
+/**
+ * 构建刷新线索：锚点 + 已加载条数 + 少量探针。
+ *
+ * 请求体必须与歌单规模无关，否则万级歌单会变成几百 KB 的 POST，还得在服务端
+ * 做 O(n) 比对。探针只用来判断「当前页在锚点哪一侧」，取首/四分位/尾即可。
+ */
+export function buildRevalidateCursor(songs, platform) {
+    if (!Array.isArray(songs) || songs.length === 0) {
+        return { anchorId: null, size: 0, probes: [] };
+    }
+    const probes = [];
+    const marks = [0, 0.25, 0.5, 0.75, 1];
+    for (const ratio of marks) {
+        const index = Math.min(songs.length - 1, Math.floor((songs.length - 1) * ratio));
+        const id = String(songs[index]?.id ?? '');
+        if (id && !probes.includes(id)) probes.push(id);
+    }
+    return {
+        anchorId: String(songs[songs.length - 1]?.id ?? ''),
+        size: songs.length,
+        probes
+    };
+}

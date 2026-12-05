@@ -5,7 +5,7 @@ import { musicApi as defaultApi } from '../api/music.js';
 import { useDebounceFn } from '@vueuse/core';
 import { useToast } from './useToast.js';
 import { appendUniqueSongs, playlistPageInfo } from '../logic/listPaging.js';
-import { reconcileAfterAnchor, toFingerprint, trimUnconfirmedTail } from '../logic/revalidateDiff.js';
+import { reconcileAfterAnchor, buildRevalidateCursor, toFingerprint, trimUnconfirmedTail } from '../logic/revalidateDiff.js';
 import {
     readPlaylistCache,
     writePlaylistCache,
@@ -295,6 +295,9 @@ export function usePlaylistLogic(platformRef, songsRef, listModeRef, loadingRef,
         loadingRef.value = false;
 
         const baseline = songsRef.value.slice();
+        // 请求里只带锚点与少量探针：与歌单规模无关，万级也不会变大
+        const cursorInfo = buildRevalidateCursor(baseline, plat);
+        // seen 只在本地维护，用于定位锚点；不进请求体
         const seen = baseline.map(toFingerprint);
         const target = baseline.length;
         refreshState.value = { active: true, done: 0, target };
@@ -316,7 +319,7 @@ export function usePlaylistLogic(platformRef, songsRef, listModeRef, loadingRef,
                 // 不必每页再找一遍锚点——那等于每页扫两趟。
                 const res = resynced && cursor != null
                     ? await musicApi.getPlaylistSongsPage(plat, pid, cursor, pageLimit)
-                    : await musicApi.revalidatePlaylistPage(plat, pid, seen, pageLimit);
+                    : await musicApi.revalidatePlaylistPage(plat, pid, cursorInfo, pageLimit);
                 if (!isCurrent(c)) return;
                 const raw = Array.isArray(res?.data) ? res.data : [];
                 const headers = res?.headers || {};

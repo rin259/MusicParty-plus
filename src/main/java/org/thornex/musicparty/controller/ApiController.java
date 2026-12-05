@@ -162,19 +162,22 @@ public class ApiController {
                                                                @PathVariable String playlistId,
                                                                @RequestBody(required = false) RevalidateRequest request) {
         int limit = Math.clamp(request == null || request.limit() <= 0 ? 20 : request.limit(), 1, 50);
-        List<IMusicApiService.PlaylistFingerprint> seen = request == null || request.seen() == null
-                ? List.of() : request.seen();
-        IMusicApiService.RevalidateAnchor anchor = new IMusicApiService.RevalidateAnchor(seen);
-        return getService(platform).revalidatePlaylistPage(playlistId, seen, limit, anchor)
-                .map(page -> ResponseEntity.ok()
-                        .header("X-Playlist-Next-Offset", String.valueOf(page.nextOffset()))
-                        .header("X-Playlist-Has-More", String.valueOf(page.hasMore()))
-                        .header("X-Playlist-Anchor", String.valueOf(anchor.position()))
-                        .header("X-Playlist-Resynced", String.valueOf(anchor.found()))
-                        .body(page.items()));
+        IMusicApiService.RevalidateCursor cursor = request == null ? null
+                : new IMusicApiService.RevalidateCursor(request.anchorId(), request.size(), request.probes());
+        return getService(platform).revalidatePlaylistPage(playlistId, cursor, limit)
+                .map(result -> {
+                    IMusicApiService.PagedPlaylist page = result.page();
+                    return ResponseEntity.ok()
+                            .header("X-Playlist-Next-Offset", String.valueOf(page.nextOffset()))
+                            .header("X-Playlist-Has-More", String.valueOf(page.hasMore()))
+                            .header("X-Playlist-Resynced", String.valueOf(result.resynced()))
+                            .header("X-Playlist-Anchor", String.valueOf(result.anchorPosition()))
+                            .body(page.items());
+                });
     }
 
-    public record RevalidateRequest(List<IMusicApiService.PlaylistFingerprint> seen, int limit) {}
+    /** 刷新线索：常数大小，与已加载条数无关。 */
+    public record RevalidateRequest(String anchorId, int size, List<String> probes, int limit) {}
 
     @GetMapping("/user/search/{platform}/{keyword}")
     public Mono<List<UserSearchResult>> searchUsers(@PathVariable String platform, @PathVariable String keyword) {

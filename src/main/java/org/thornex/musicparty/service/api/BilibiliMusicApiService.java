@@ -468,30 +468,30 @@ public class BilibiliMusicApiService implements IMusicApiService {
     }
 
     /**
-     * 刷新：B 站只能按页码取，所以先沿页边界向下扫，直到撞上客户端见过的最后一条，
-     * 之后才开始比对。前面的候选页只是用来定位，不比旧数据新。
+     * 刷新：B 站只能按页码取，沿页边界往下扫，撞上锚点为止。
+     * 探测次数有上限，锚点被删时也不会把整个收藏夹翻一遍。
      */
     @Override
-    public Mono<PagedPlaylist> revalidatePlaylistPage(String playlistId, List<PlaylistFingerprint> seen, int limit,
-                                                      RevalidateAnchor anchor) {
+    public Mono<RevalidateResult> revalidatePlaylistPage(String playlistId, RevalidateCursor cursor, int limit) {
         int safeLimit = Math.clamp(limit, 1, 20);
-        return revalidateScan(playlistId, seen, safeLimit, anchor, 0, 0);
+        RevalidateAnchor anchor = new RevalidateAnchor(cursor, safeLimit);
+        return revalidateScan(playlistId, anchor, safeLimit, 0, 0)
+                .map(page -> new RevalidateResult(page, anchor.found(), anchor.position()));
     }
 
-    private Mono<PagedPlaylist> revalidateScan(String playlistId, List<PlaylistFingerprint> seen, int limit,
-                                               RevalidateAnchor anchor, int offset, int hops) {
+    private Mono<PagedPlaylist> revalidateScan(String playlistId, RevalidateAnchor anchor, int limit,
+                                               int offset, int hops) {
         if (hops > MAX_REVALIDATE_HOPS) {
             return Mono.just(new PagedPlaylist(List.of(), offset, false));
         }
         int safeOffset = Math.max(0, offset);
         return getPlaylistMusics(playlistId, safeOffset, limit)
                 .flatMap(items -> {
-                    boolean foundBefore = anchor.found();
-                    if (!foundBefore) anchor.observe(items, safeOffset);
+                    anchor.observe(items, safeOffset);
+                    anchor.recordProbe(items, safeOffset);
                     boolean complete = items.size() < limit;
-                    if (!anchor.found() && !complete) {
-                        // 还没撞上锚点：继续往下扫，命中页本身不返回
-                        return revalidateScan(playlistId, seen, limit, anchor, safeOffset + limit, hops + 1);
+                    if (!anchor.found() && !complete && !anchor.exhausted()) {
+                        return revalidateScan(playlistId, anchor, limit, anchor.nextProbe(), hops + 1);
                     }
                     int next = safeOffset + limit;
                     return Mono.just(new PagedPlaylist(items, next, !complete));

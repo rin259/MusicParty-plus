@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { reconcileAfterAnchor, toFingerprint, trimUnconfirmedTail } from './revalidateDiff.js';
+import { reconcileAfterAnchor, buildRevalidateCursor, toFingerprint, trimUnconfirmedTail } from './revalidateDiff.js';
 
 const song = (id, name = 'n' + id) => ({ id: String(id), name, platform: 'netease' });
 
@@ -53,4 +53,21 @@ test('rows the server still places before the anchor stay put', () => {
     assert.deepEqual(out.songs.map(s => s.id), ['1', '2', '3', '9']);
     assert.equal(out.added, 1);
     assert.equal(out.removed, 0);
+});
+
+test('revalidate cursor stays constant sized no matter how much is loaded', () => {
+    const many = Array.from({ length: 20000 }, (_, i) => song(i));
+    const small = buildRevalidateCursor(many.slice(0, 30), 'netease');
+    const huge = buildRevalidateCursor(many, 'netease');
+
+    assert.equal(small.probes.length, huge.probes.length);
+    assert.deepEqual(Object.keys(huge).sort(), ['anchorId', 'probes', 'size']);
+    const bytes = JSON.stringify(huge).length;
+    assert.ok(bytes < 400, `cursor should stay tiny, got ${bytes} bytes`);
+    assert.equal(huge.size, 20000);
+    assert.equal(huge.anchorId, '19999');
+});
+
+test('empty playlist yields an empty cursor instead of throwing', () => {
+    assert.deepEqual(buildRevalidateCursor([], 'netease'), { anchorId: null, size: 0, probes: [] });
 });
