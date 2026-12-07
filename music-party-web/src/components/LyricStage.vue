@@ -40,12 +40,14 @@
 import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue';
 import {
     BLOOM_CONFIG,
+    classifyStackTransitionBounds,
     computeBottomStackTargets,
     computeCascadeDelay,
     computeStageViewportMetrics,
     computeVisibleStackExtent,
     isSpringSettled,
     resolveLyricTransition,
+    resolveNewStackRowEdge,
     stepCriticallyDampedSpring
 } from '../logic/lyricBloom.js';
 
@@ -108,8 +110,11 @@ const renderedItems = computed(() => {
         }
     }
     const lastIdx = activeSlice.value.length - 1;
+    const activeTime = props.activeIndex >= 0 ? activeSlice.value[lastIdx]?.time : null;
     activeSlice.value.forEach((line, i) => {
-        const isActive = props.activeIndex >= 0 ? i === lastIdx : i === lastIdx;
+        const isActive = activeTime !== null
+            ? line.time === activeTime
+            : i === lastIdx;
         items.push({ ...line, isActive, isExiting: false });
     });
     return items;
@@ -300,38 +305,75 @@ async function syncLayout({ instant = false, prevSlice = [] } = {}) {
         return;
     }
 
-    // Track lines that just scrolled off the top of the history window
+    const bounds = classifyStackTransitionBounds(slice, prevSlice);
+
+    // Track lines that just scrolled off the history window, cancelling stale exits for re-entering rows
     const nextExiting = new Map(exitingIds.value);
+    let exitingChanged = false;
+    for (const id of activeIds) {
+        if (nextExiting.delete(id)) exitingChanged = true;
+    }
+
+    const firstSurvivingOldIdx = prevSlice.findIndex(line => activeIds.has(line.id));
+    const topEvicted = [];
+    const bottomEvicted = [];
+    prevSlice.forEach((oldLine, oldIdx) => {
+        if (activeIds.has(oldLine.id)) return;
+        if (firstSurvivingOldIdx !== -1 && oldIdx > firstSurvivingOldIdx) {
+            bottomEvicted.push(oldLine);
+        } else {
+            topEvicted.push(oldLine);
+        }
+    });
+
     const topTarget = targets[0] ?? 0;
-    let exitStep = 0;
-    for (const oldLine of prevSlice) {
-        if (!activeIds.has(oldLine.id)) {
-            const prevState = springs.get(oldLine.id);
-            if (prevState) {
-                exitStep += 22;
-                const exitGoal = topTarget - exitStep;
-                prevState.nextGoal = exitGoal;
-                prevState.nextOpacity = 0;
-                prevState.nextBlur = 3;
-                prevState.at = now + computeCascadeDelay(slice.length);
-                nextExiting.set(oldLine.id, { line: oldLine, expiresAt: now + EXIT_DURATION_MS });
-            }
+    let topExitStep = 0;
+    // Iterate newest-evicted first so older lines exit further upward without crossing over
+    for (let k = topEvicted.length - 1; k >= 0; k--) {
+        const oldLine = topEvicted[k];
+        const prevState = springs.get(oldLine.id);
+        if (prevState) {
+            topExitStep += 22;
+            prevState.nextGoal = topTarget - topExitStep;
+            prevState.nextOpacity = 0;
+            prevState.nextBlur = 3;
+            prevState.at = now + computeCascadeDelay(slice.length);
+            nextExiting.set(oldLine.id, { line: oldLine, expiresAt: now + EXIT_DURATION_MS });
+            exitingChanged = true;
         }
     }
-    if (nextExiting.size !== exitingIds.value.size) {
+    let bottomExitStep = 0;
+    for (const oldLine of bottomEvicted) {
+        const prevState = springs.get(oldLine.id);
+        if (prevState) {
+            bottomExitStep += 22;
+            prevState.nextGoal = bottomExitStep;
+            prevState.nextOpacity = 0;
+            prevState.nextBlur = 3;
+            prevState.at = now + BLOOM_CONFIG.enterLeadMs;
+            nextExiting.set(oldLine.id, { line: oldLine, expiresAt: now + EXIT_DURATION_MS });
+            exitingChanged = true;
+        }
+    }
+    if (exitingChanged) {
         exitingIds.value = nextExiting;
     }
 
     const lastIdx = slice.length - 1;
+    let enterGroupStep = -1;
+    let prevBottomEnterTime = null;
     slice.forEach((line, i) => {
         const y = targets[i];
-        const rankFromBottom = lastIdx - i; // 0 = newest active line, 1 = line right above it, ...
+        const rankFromBottom = lastIdx - i;
         const existing = springs.get(line.id);
 
         if (existing) {
-            // Existing history line: lift upward in staggered Bloom cascade
+            // Existing history line: lift upward in staggered Bloom cascade starting from previous bottom row
             existing.height = heights[i];
-            const delay = computeCascadeDelay(Math.max(0, rankFromBottom - 1));
+            const cascadeRank = bounds.lastPrevPos >= 0
+                ? Math.max(0, bounds.lastPrevPos - i)
+                : Math.max(0, rankFromBottom - 1);
+            const delay = computeCascadeDelay(cascadeRank);
             if (delay === 0) {
                 existing.goal = y;
                 existing.nextGoal = y;
@@ -347,8 +389,13 @@ async function syncLayout({ instant = false, prevSlice = [] } = {}) {
                 existing.at = now + delay;
             }
             writeRowStyle(line.id, existing);
-        } else if (rankFromBottom === 0) {
-            // Newly appearing bottom line: glide upward while unblurring & fading in
+        } else if (resolveNewStackRowEdge(i, bounds) === 'bottom') {
+            // Newly appearing bottom line(s) (including same-timestamp bilingual pairs):
+            // glide upward together from below while unblurring & fading in
+            if (prevBottomEnterTime === null || line.time !== prevBottomEnterTime) {
+                enterGroupStep++;
+                prevBottomEnterTime = line.time;
+            }
             const startY = y + BLOOM_CONFIG.enterOffsetPx;
             const state = {
                 height: heights[i],
@@ -356,7 +403,7 @@ async function syncLayout({ instant = false, prevSlice = [] } = {}) {
                 v: 0,
                 goal: startY,
                 nextGoal: y,
-                at: now + BLOOM_CONFIG.enterLeadMs,
+                at: now + BLOOM_CONFIG.enterLeadMs + enterGroupStep * 16,
                 opacity: 0,
                 targetOpacity: 0,
                 nextOpacity: 1,
@@ -367,7 +414,7 @@ async function syncLayout({ instant = false, prevSlice = [] } = {}) {
             springs.set(line.id, state);
             writeRowStyle(line.id, state);
         } else {
-            // Newly mounted historical row (e.g. backward seek)
+            // Newly mounted historical row at top (genuine backward seek)
             const state = {
                 height: heights[i],
                 p: y - 10,

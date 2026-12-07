@@ -109,6 +109,39 @@ export function computeVisibleStackExtent(rows) {
 }
 
 /**
+ * Finds the first and last indices in `slice` that already existed in `prevSlice`.
+ * Used to tell apart newly appended bottom rows (forward advance, including multi-line
+ * same-timestamp bilingual couplets) from historical rows revealed at the top (backward seek).
+ */
+export function classifyStackTransitionBounds(slice, prevSlice) {
+    if (!Array.isArray(slice) || slice.length === 0 || !Array.isArray(prevSlice) || prevSlice.length === 0) {
+        return { firstPrevPos: -1, lastPrevPos: -1 };
+    }
+    const prevIds = new Set(prevSlice.map(line => line.id));
+    let firstPrevPos = -1;
+    let lastPrevPos = -1;
+    for (let i = 0; i < slice.length; i++) {
+        if (prevIds.has(slice[i].id)) {
+            if (firstPrevPos === -1) firstPrevPos = i;
+            lastPrevPos = i;
+        }
+    }
+    return { firstPrevPos, lastPrevPos };
+}
+
+/**
+ * Resolves which edge a newly mounted row at `index` should enter from:
+ * `'top'` only when it sits strictly above surviving history (backward seek),
+ * otherwise `'bottom'` so all forward-advancing rows rise smoothly from below.
+ */
+export function resolveNewStackRowEdge(index, bounds) {
+    if (bounds && bounds.firstPrevPos > 0 && index < bounds.firstPrevPos) {
+        return 'top';
+    }
+    return 'bottom';
+}
+
+/**
  * Resolves viewport height and smooth top-fade depth from the live stack extent
  * and optional max-height ceiling. Below the ceiling, height hugs the content
  * and top fade is disabled (`fadePx = 0`); once overflowing, height clamps at
