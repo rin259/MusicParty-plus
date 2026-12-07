@@ -62,21 +62,24 @@ test('isBedsideActive requires wallpaper mode and width / height >= 0.8 regardle
     assert.equal(isBedsideActive({ wallpaperActive: false, width: 1920, height: 1080 }), false);
 });
 
-test('shouldShowFullscreenButton only returns true when needed', () => {
+test('shouldShowFullscreenButton only returns true on mobile devices when needed', () => {
     assert.equal(shouldShowFullscreenButton({
-        isBedside: true, fullscreenSupported: true, isFullscreen: false, isStandalone: false
+        isBedside: true, isMobileDevice: true, fullscreenSupported: true, isFullscreen: false, isStandalone: false
     }), true);
     assert.equal(shouldShowFullscreenButton({
-        isBedside: false, fullscreenSupported: true, isFullscreen: false, isStandalone: false
+        isBedside: true, isMobileDevice: false, fullscreenSupported: true, isFullscreen: false, isStandalone: false
     }), false);
     assert.equal(shouldShowFullscreenButton({
-        isBedside: true, fullscreenSupported: false, isFullscreen: false, isStandalone: false
+        isBedside: false, isMobileDevice: true, fullscreenSupported: true, isFullscreen: false, isStandalone: false
     }), false);
     assert.equal(shouldShowFullscreenButton({
-        isBedside: true, fullscreenSupported: true, isFullscreen: true, isStandalone: false
+        isBedside: true, isMobileDevice: true, fullscreenSupported: false, isFullscreen: false, isStandalone: false
     }), false);
     assert.equal(shouldShowFullscreenButton({
-        isBedside: true, fullscreenSupported: true, isFullscreen: false, isStandalone: true
+        isBedside: true, isMobileDevice: true, fullscreenSupported: true, isFullscreen: true, isStandalone: false
+    }), false);
+    assert.equal(shouldShowFullscreenButton({
+        isBedside: true, isMobileDevice: true, fullscreenSupported: true, isFullscreen: false, isStandalone: true
     }), false);
 });
 

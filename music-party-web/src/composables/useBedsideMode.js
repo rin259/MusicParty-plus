@@ -63,6 +63,7 @@ export function useBedsideMode() {
 
     const showFullscreenButton = computed(() => shouldShowFullscreenButton({
         isBedside: isBedside.value,
+        isMobileDevice: isMobileDevice.value,
         fullscreenSupported: fullscreenSupported.value,
         isFullscreen: isFullscreen.value,
         isStandalone: isStandalone.value

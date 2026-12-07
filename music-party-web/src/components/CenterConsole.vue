@@ -385,7 +385,7 @@
         </div>
       </div>
 
-      <!-- 仅在需要时出现：Bedside 沉浸态 + 浏览器支持全屏 + 当前未全屏 + 非独立 PWA -->
+      <!-- 仅在需要时出现：移动端 + Bedside 沉浸态 + 浏览器支持全屏 + 当前未全屏 + 非独立 PWA（桌面端按 F11） -->
       <button
           v-if="showFullscreenButton"
           type="button"

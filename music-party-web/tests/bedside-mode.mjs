@@ -95,6 +95,7 @@ try {
                 canvasCount: stage.querySelectorAll('canvas').length,
                 lyricRowCount: stage.querySelectorAll('.bedside-lyric-row').length,
                 fsCalls: window.__fsCalls,
+                hasFsBtn: Boolean(document.querySelector('.bedside-fullscreen-btn')),
                 titleCenterY: titleRect ? titleRect.top + titleRect.height / 2 : 0,
                 addBtnCenterY: addBtnRect ? addBtnRect.top + addBtnRect.height / 2 : 0,
                 artistBottom: artistRect ? artistRect.bottom : 0,
@@ -107,7 +108,8 @@ try {
         assert.equal(deskChecks.hasSpectralWord, false, 'Desktop Bedside Mode must hide spectral wordmark');
         assert.equal(deskChecks.canvasCount, 2, 'Desktop Bedside Mode must mount both canvases');
         assert.ok(deskChecks.lyricRowCount > 0, 'Desktop Bedside Mode must render Bloom lyrics');
-        assert.equal(deskChecks.fsCalls, 1, 'Desktop Bedside entry must request fullscreen');
+        assert.equal(deskChecks.fsCalls, 0, 'Entering Bedside Mode must not auto-request fullscreen');
+        assert.equal(deskChecks.hasFsBtn, false, 'Desktop Bedside Mode must not show circular fullscreen button');
         assert.ok(Math.abs(deskChecks.titleCenterY - deskChecks.addBtnCenterY) <= 4, `Desktop title center (${deskChecks.titleCenterY}) must align with Add Song center (${deskChecks.addBtnCenterY})`);
         assert.ok(Math.abs(deskChecks.artistBottom - deskChecks.reqByBottom) <= 3, `Desktop artist bottom (${deskChecks.artistBottom}) must align with REQ_BY bottom (${deskChecks.reqByBottom})`);
         assert.ok(deskChecks.reqByFontPx > 0 && deskChecks.reqByFontPx < deskChecks.artistFontPx, `Desktop REQ_BY font (${deskChecks.reqByFontPx}px) must be smaller than artist font (${deskChecks.artistFontPx}px)`);
@@ -272,6 +274,8 @@ try {
         await page.getByRole('button', { name: '进入壁纸模式' }).click();
         await page.waitForSelector('.bedside-stage');
         assert.equal(await page.locator('.bedside-stage').count(), 1, 'Unfolded foldable (ratio 0.85) must enter Bedside Mode');
+        assert.equal(await page.evaluate(() => window.__fsCalls), 0, 'Mobile Bedside entry must not auto-request fullscreen');
+        assert.equal(await page.locator('.bedside-fullscreen-btn').count(), 1, 'Mobile Bedside Mode keeps circular fullscreen button');
         assert.deepEqual(errors, []);
         await context.close();
     }

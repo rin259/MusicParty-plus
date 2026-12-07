@@ -40,11 +40,12 @@ export function isBedsideActive({ wallpaperActive, width, height }) {
 
 /**
  * The bottom-right circular fullscreen button appears only when needed:
- * active in Bedside Mode, browser supports Fullscreen API, not currently fullscreen,
- * and not already running as a standalone/fullscreen PWA.
+ * on mobile devices in Bedside Mode when Fullscreen API is supported,
+ * not currently fullscreen, and not running as a standalone/fullscreen PWA.
+ * Desktop users can use F11 directly.
  */
-export function shouldShowFullscreenButton({ isBedside, fullscreenSupported, isFullscreen, isStandalone }) {
-    return Boolean(isBedside && fullscreenSupported && !isFullscreen && !isStandalone);
+export function shouldShowFullscreenButton({ isBedside, isMobileDevice = false, fullscreenSupported, isFullscreen, isStandalone }) {
+    return Boolean(isBedside && isMobileDevice && fullscreenSupported && !isFullscreen && !isStandalone);
 }
 
 /**
