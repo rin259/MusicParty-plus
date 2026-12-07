@@ -39,6 +39,14 @@ export function isBedsideActive({ wallpaperActive, width, height }) {
 }
 
 /**
+ * Portrait immersive mode applies whenever wallpaper mode is active and
+ * the viewport aspect ratio is below `0.8` (any viewport width or device UA).
+ */
+export function isPortraitWallpaperActive({ wallpaperActive, width, height }) {
+    return Boolean(wallpaperActive && !isBedsideViewport(width, height));
+}
+
+/**
  * The bottom-right circular fullscreen button appears only when needed:
  * on mobile devices in Bedside Mode when Fullscreen API is supported,
  * not currently fullscreen, and not running as a standalone/fullscreen PWA.

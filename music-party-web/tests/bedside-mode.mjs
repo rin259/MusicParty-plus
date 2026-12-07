@@ -115,10 +115,36 @@ try {
         assert.ok(deskChecks.reqByFontPx > 0 && deskChecks.reqByFontPx < deskChecks.artistFontPx, `Desktop REQ_BY font (${deskChecks.reqByFontPx}px) must be smaller than artist font (${deskChecks.artistFontPx}px)`);
         assert.ok(deskChecks.telemetryHeight > 0 && deskChecks.telemetryHeight <= 900 / 3 + 1, `Desktop telemetry height (${deskChecks.telemetryHeight}) must be <= 1/3 viewport height`);
 
-        // Narrow desktop window below 0.8 aspect ratio (500x900 = 0.556) -> exits Bedside Mode
+        // Narrow desktop window below 0.8 aspect ratio (500x900 = 0.556) -> portrait UI (no Bedside, no legacy desktop wallpaper)
         await page.setViewportSize({ width: 500, height: 900 });
         await page.waitForTimeout(250);
         assert.equal(await page.locator('.bedside-stage').count(), 0, 'Narrow desktop portrait (< 0.8) must exit Bedside Mode');
+        assert.equal(await page.locator('.wallpaper-console-compact').count(), 1, 'Narrow desktop portrait (< 0.8) must use portrait immersive UI');
+        assert.equal(await page.locator('.mobile-cover').count(), 1, 'Narrow desktop portrait (< 0.8) must render portrait cover');
+        assert.equal(await page.locator('.bedside-lyrics-viewport.is-portrait').count(), 1, 'Narrow desktop portrait (< 0.8) must render portrait lyrics');
+        assert.equal(await page.locator('.wallpaper-track').count(), 0, 'Legacy desktop wallpaper track must not render');
+        assert.equal(await page.locator('.spectral-word').count(), 0, 'Desktop stage spectral wordmark must not render in portrait immersive UI');
+
+        // Wide portrait viewport (800x1280, width >= 768, ratio 0.625 < 0.8) -> still portrait UI, never legacy desktop wallpaper
+        await page.setViewportSize({ width: 800, height: 1280 });
+        await page.waitForTimeout(250);
+        assert.equal(await page.locator('.bedside-stage').count(), 0, 'Wide portrait (< 0.8) must not enter Bedside Mode');
+        assert.equal(await page.locator('.wallpaper-console-compact').count(), 1, 'Wide portrait (< 0.8) must use portrait immersive UI');
+        assert.equal(await page.locator('.mobile-cover').count(), 1, 'Wide portrait (< 0.8) must render portrait cover');
+        assert.equal(await page.locator('.bedside-lyrics-viewport.is-portrait').count(), 1, 'Wide portrait (< 0.8) must render portrait lyrics');
+        assert.equal(await page.locator('.wallpaper-track').count(), 0, 'Wide portrait (< 0.8) must not render legacy desktop wallpaper track');
+        assert.equal(await page.locator('.spectral-word').count(), 0, 'Wide portrait (< 0.8) must not render desktop stage spectral wordmark');
+        const widePortraitTelemetryPos = await page.evaluate(() => {
+            const el = document.querySelector('.console-telemetry');
+            return el ? getComputedStyle(el).position : '';
+        });
+        assert.equal(widePortraitTelemetryPos, 'relative', 'Wide portrait (< 0.8) telemetry must use compact relative layout');
+
+        // Exact 0.8 boundary (800x1000) -> enters Bedside Mode
+        await page.setViewportSize({ width: 800, height: 1000 });
+        await page.waitForSelector('.bedside-stage');
+        assert.equal(await page.locator('.bedside-stage').count(), 1, 'Exact 0.8 boundary (800x1000) must enter Bedside Mode');
+        assert.equal(await page.locator('.wallpaper-console-compact').count(), 0, 'Exact 0.8 boundary (800x1000) must exit portrait immersive UI');
         assert.deepEqual(errors, []);
         await context.close();
     }
@@ -135,6 +161,8 @@ try {
         await page.getByRole('button', { name: '进入壁纸模式' }).click();
         await page.waitForTimeout(200);
         assert.equal(await page.locator('.bedside-stage').count(), 0, 'Portrait must not enter Bedside Mode');
+        assert.equal(await page.locator('.wallpaper-console-compact').count(), 1, 'Portrait must use portrait immersive UI');
+        assert.equal(await page.locator('.wallpaper-track').count(), 0, 'Legacy desktop wallpaper track must not render');
         assert.equal(await page.evaluate(() => window.__fsCalls), 0, 'Portrait entry must not request fullscreen');
 
         // Rotate phone to landscape

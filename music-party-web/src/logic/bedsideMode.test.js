@@ -4,6 +4,7 @@ import {
     isMobileUserAgent,
     isBedsideViewport,
     isBedsideActive,
+    isPortraitWallpaperActive,
     shouldShowFullscreenButton,
     computeBedsideRingLayout,
     computeBedsideLyricArcShift,
@@ -60,6 +61,27 @@ test('isBedsideActive requires wallpaper mode and width / height >= 0.8 regardle
     assert.equal(isBedsideActive({ wallpaperActive: true, mobileUA: true, width: 440, height: 956 }), false);
     assert.equal(isBedsideActive({ wallpaperActive: false, mobileUA: true, width: 956, height: 440 }), false);
     assert.equal(isBedsideActive({ wallpaperActive: false, width: 1920, height: 1080 }), false);
+});
+
+test('isPortraitWallpaperActive requires wallpaper mode and width / height < 0.8 regardless of width or UA', () => {
+    assert.equal(isPortraitWallpaperActive({ wallpaperActive: true, width: 440, height: 956 }), true);
+    assert.equal(isPortraitWallpaperActive({ wallpaperActive: true, width: 799, height: 1000 }), true);
+    assert.equal(isPortraitWallpaperActive({ wallpaperActive: true, width: 800, height: 1280 }), true);
+    assert.equal(isPortraitWallpaperActive({ wallpaperActive: true, width: 1080, height: 1920 }), true);
+
+    assert.equal(isPortraitWallpaperActive({ wallpaperActive: true, width: 800, height: 1000 }), false);
+    assert.equal(isPortraitWallpaperActive({ wallpaperActive: true, width: 680, height: 800 }), false);
+    assert.equal(isPortraitWallpaperActive({ wallpaperActive: true, width: 1920, height: 1080 }), false);
+    assert.equal(isPortraitWallpaperActive({ wallpaperActive: true, width: 956, height: 440 }), false);
+
+    assert.equal(isPortraitWallpaperActive({ wallpaperActive: false, width: 440, height: 956 }), false);
+    assert.equal(isPortraitWallpaperActive({ wallpaperActive: false, width: 800, height: 1280 }), false);
+
+    for (const [width, height] of [[440, 956], [799, 1000], [800, 1280], [800, 1000], [680, 800], [1920, 1080]]) {
+        const bedside = isBedsideActive({ wallpaperActive: true, width, height });
+        const portrait = isPortraitWallpaperActive({ wallpaperActive: true, width, height });
+        assert.notEqual(bedside, portrait, `wallpaper modes must be mutually exclusive at ${width}x${height}`);
+    }
 });
 
 test('shouldShowFullscreenButton only returns true on mobile devices when needed', () => {
