@@ -2,24 +2,39 @@
   <div
       ref="viewportRef"
       class="bedside-lyrics-viewport pointer-events-none relative h-full w-full select-none overflow-hidden font-sans"
+      :class="{ 'is-portrait': isPortrait }"
       :style="viewportStyle"
   >
     <div
         v-for="item in renderedItems"
         :key="item.id"
         :ref="el => setRowEl(item.id, el)"
-        class="bedside-lyric-row absolute right-0 top-0"
-        :class="item.isActive ? 'is-active text-medical-900' : 'text-medical-600'"
-        :style="{ left: `${maxArcShift + 8}px` }"
+        class="bedside-lyric-row absolute top-0"
+        :class="[
+            isPortrait ? 'inset-x-0 text-center is-portrait-row' : 'right-0',
+            item.isActive ? 'is-active text-medical-900' : 'text-medical-600'
+        ]"
+        :style="isPortrait ? undefined : { left: `${maxArcShift + 8}px` }"
         :data-active="item.isActive ? 'true' : 'false'"
         :data-distance="item.distance"
     >
-      <div class="bedside-lyric-primary text-[clamp(1rem,min(3.6dvh,3.1vw),1.55rem)] font-bold leading-snug tracking-tight break-words">
+      <div
+          class="bedside-lyric-primary tracking-tight break-words"
+          :class="isPortrait
+              ? [
+                  item.isActive ? 'font-bold' : 'font-medium',
+                  hasSecondary ? 'text-xs leading-[1.25] line-clamp-1' : 'text-[13px] leading-[1.35] line-clamp-2'
+                ]
+              : 'text-[clamp(1rem,min(3.6dvh,3.1vw),1.55rem)] font-bold leading-snug'"
+      >
         {{ item.primary }}
       </div>
       <div
           v-if="item.secondary"
-          class="bedside-lyric-secondary mt-1 whitespace-pre-line text-[clamp(0.78rem,min(2.5dvh,2.2vw),1.1rem)] font-normal leading-snug text-medical-500 break-words"
+          class="bedside-lyric-secondary font-normal text-medical-500"
+          :class="isPortrait
+              ? 'mt-0.5 text-[10px] leading-[1.2] line-clamp-1'
+              : 'mt-1 whitespace-pre-line text-[clamp(0.78rem,min(2.5dvh,2.2vw),1.1rem)] leading-snug break-words'"
       >
         {{ item.secondary }}
       </div>
@@ -39,6 +54,7 @@ import {
 import {
     computeBedsideLyricArcShift,
     computeBedsideLyricVisuals,
+    computeCenteredLyricTargets,
     findActiveGroupIndex,
     groupBilingualLyrics
 } from '../logic/bedsideMode.js';
@@ -48,14 +64,22 @@ const props = defineProps({
     activeIndex: { type: Number, default: -1 },
     trackKey: { type: [String, Number], default: '' },
     arcRadius: { type: Number, default: 540 },
-    maxArcShift: { type: Number, default: 48 }
+    maxArcShift: { type: Number, default: 48 },
+    variant: {
+        type: String,
+        default: 'bedside',
+        validator: value => value === 'bedside' || value === 'portrait'
+    }
 });
 
-const ROW_GAP_PX = 18;
-const WINDOW_RADIUS = 7;
 const BLOOM_FREQUENCY = 1.95;
 const OMEGA = 2 * Math.PI * BLOOM_FREQUENCY;
 const EXIT_DURATION_MS = 460;
+
+const isPortrait = computed(() => props.variant === 'portrait');
+const useBlur = computed(() => !isPortrait.value);
+const useArcShift = computed(() => !isPortrait.value);
+const windowRadius = computed(() => (isPortrait.value ? 1 : 7));
 
 const viewportRef = ref(null);
 const rowEls = new Map();
@@ -68,6 +92,10 @@ const setRowEl = (id, el) => {
 };
 
 const groups = computed(() => groupBilingualLyrics(props.lines));
+const hasSecondary = computed(() => groups.value.some(group => Boolean(group.secondary)));
+const rowGapPx = computed(() => (isPortrait.value ? (hasSecondary.value ? 6 : 10) : 18));
+const enterOffsetPx = computed(() => (isPortrait.value ? 24 : 42));
+const exitEdgePadding = computed(() => (isPortrait.value ? 28 : 64));
 const activeGroupIndex = computed(() => findActiveGroupIndex(groups.value, props.activeIndex));
 const focusGroupIndex = computed(() => {
     if (!groups.value.length) return -1;
@@ -78,8 +106,9 @@ const visibleSlice = computed(() => {
     const list = groups.value;
     const center = focusGroupIndex.value;
     if (!list.length || center < 0) return [];
-    const start = Math.max(0, center - WINDOW_RADIUS);
-    const end = Math.min(list.length, center + WINDOW_RADIUS + 1);
+    const radius = windowRadius.value;
+    const start = Math.max(0, center - radius);
+    const end = Math.min(list.length, center + radius + 1);
     return list.slice(start, end).map((group, offset) => {
         const groupIndex = start + offset;
         const distance = groupIndex - center;
@@ -106,10 +135,12 @@ const renderedItems = computed(() => {
     return items;
 });
 
-const viewportStyle = computed(() => ({
-    maskImage: 'linear-gradient(to bottom, transparent 0%, #000 13%, #000 87%, transparent 100%)',
-    WebkitMaskImage: 'linear-gradient(to bottom, transparent 0%, #000 13%, #000 87%, transparent 100%)'
-}));
+const viewportStyle = computed(() => {
+    const mask = isPortrait.value
+        ? 'linear-gradient(to bottom, transparent 0%, #000 5%, #000 95%, transparent 100%)'
+        : 'linear-gradient(to bottom, transparent 0%, #000 13%, #000 87%, transparent 100%)';
+    return { maskImage: mask, WebkitMaskImage: mask };
+});
 
 let rafId = null;
 let lastFrameAt = 0;
@@ -124,53 +155,28 @@ let layoutToken = 0;
 
 function getStageCenterY() {
     const h = viewportRef.value?.clientHeight || 0;
-    return h > 0 ? h * 0.5 : 220;
+    return h > 0 ? h * 0.5 : (isPortrait.value ? 52 : 220);
 }
 
 function writeRowStyle(id, state, stageCenterY) {
     const el = rowEls.get(id);
     if (!el) return;
-    const shiftX = computeBedsideLyricArcShift(state.p, props.arcRadius, props.maxArcShift);
+    const shiftX = useArcShift.value
+        ? computeBedsideLyricArcShift(state.p, props.arcRadius, props.maxArcShift)
+        : 0;
     const topPx = stageCenterY + state.p - state.height * 0.5;
     el.style.transform = `translate3d(${shiftX.toFixed(2)}px, ${topPx.toFixed(2)}px, 0) scale(${state.scale.toFixed(4)})`;
     el.style.opacity = state.opacity.toFixed(3);
-    el.style.filter = state.blur > 0.08 ? `blur(${state.blur.toFixed(2)}px)` : 'none';
+    el.style.filter = (useBlur.value && state.blur > 0.08) ? `blur(${state.blur.toFixed(2)}px)` : 'none';
 }
 
 function measureHeights(slice) {
+    const fallback = isPortrait.value ? 18 : 40;
     return slice.map((item) => {
         const el = rowEls.get(item.id);
-        if (!el) return 40;
-        return Math.ceil(el.offsetHeight || el.getBoundingClientRect?.().height || 40);
+        if (!el) return fallback;
+        return Math.ceil(el.offsetHeight || el.getBoundingClientRect?.().height || fallback);
     });
-}
-
-function computeCenteredTargets(slice, heights) {
-    const n = slice.length;
-    if (n === 0) return [];
-    const targets = new Array(n).fill(0);
-    const centerPos = slice.findIndex(item => item.distance === 0);
-    const pivot = centerPos >= 0 ? centerPos : 0;
-
-    targets[pivot] = 0;
-
-    // Stack above lines upward (negative dy)
-    let upCursor = -(heights[pivot] * 0.5);
-    for (let i = pivot - 1; i >= 0; i--) {
-        upCursor -= ROW_GAP_PX + heights[i] * 0.5;
-        targets[i] = upCursor;
-        upCursor -= heights[i] * 0.5;
-    }
-
-    // Stack below lines downward (positive dy)
-    let downCursor = heights[pivot] * 0.5;
-    for (let i = pivot + 1; i < n; i++) {
-        downCursor += ROW_GAP_PX + heights[i] * 0.5;
-        targets[i] = downCursor;
-        downCursor += heights[i] * 0.5;
-    }
-
-    return targets;
 }
 
 function stopLoop() {
@@ -266,9 +272,10 @@ async function syncLayout({ instant = false, oldSlice = [], direction = 1 } = {}
     }
 
     const heights = measureHeights(slice);
-    const targets = computeCenteredTargets(slice, heights);
+    const targets = computeCenteredLyricTargets(slice, heights, rowGapPx.value);
     const now = performance.now();
     const activeIds = new Set(slice.map(item => item.id));
+    const blurEnabled = useBlur.value;
 
     if (instant) {
         stopLoop();
@@ -276,7 +283,7 @@ async function syncLayout({ instant = false, oldSlice = [], direction = 1 } = {}
         springs.clear();
         slice.forEach((item, i) => {
             const y = targets[i];
-            const vis = computeBedsideLyricVisuals(item.distance);
+            const vis = computeBedsideLyricVisuals(item.distance, { blur: blurEnabled });
             const state = {
                 height: heights[i],
                 p: y, v: 0, goal: y, nextGoal: y, at: 0,
@@ -291,10 +298,17 @@ async function syncLayout({ instant = false, oldSlice = [], direction = 1 } = {}
         return;
     }
 
-    // Track rows leaving the visible window
+    // Track rows leaving the visible window, and cancel stale exits for re-entering rows
     const nextExiting = new Map(exitingIds.value);
-    const topEdge = (targets[0] ?? -160) - 64;
-    const bottomEdge = (targets[targets.length - 1] ?? 160) + 64;
+    let exitingChanged = false;
+    for (const id of activeIds) {
+        if (nextExiting.delete(id)) exitingChanged = true;
+    }
+    const edgePad = exitEdgePadding.value;
+    const defaultEdge = isPortrait.value ? 28 : 160;
+    const topEdge = (targets[0] ?? -defaultEdge) - edgePad;
+    const bottomEdge = (targets[targets.length - 1] ?? defaultEdge) + edgePad;
+    const exitDelay = computeCascadeDelay(windowRadius.value);
     for (const oldItem of oldSlice) {
         if (!activeIds.has(oldItem.id)) {
             const prevState = springs.get(oldItem.id);
@@ -302,20 +316,22 @@ async function syncLayout({ instant = false, oldSlice = [], direction = 1 } = {}
                 const exitGoal = oldItem.distance <= 0 ? topEdge : bottomEdge;
                 prevState.nextGoal = exitGoal;
                 prevState.nextOpacity = 0;
-                prevState.nextBlur = 6.2;
+                prevState.nextBlur = blurEnabled ? 6.2 : 0;
                 prevState.nextScale = 0.88;
-                prevState.at = now + computeCascadeDelay(WINDOW_RADIUS);
+                prevState.at = now + exitDelay;
                 nextExiting.set(oldItem.id, { item: oldItem, expiresAt: now + EXIT_DURATION_MS });
+                exitingChanged = true;
             }
         }
     }
-    if (nextExiting.size !== exitingIds.value.size) {
+    if (exitingChanged) {
         exitingIds.value = nextExiting;
     }
 
+    const enterOffset = enterOffsetPx.value;
     slice.forEach((item, i) => {
         const y = targets[i];
-        const vis = computeBedsideLyricVisuals(item.distance);
+        const vis = computeBedsideLyricVisuals(item.distance, { blur: blurEnabled });
         // Radiate Bloom wave from the newly active focus line outward
         const cascadeRank = direction >= 0
             ? Math.max(0, item.distance >= 0 ? item.distance : Math.abs(item.distance) - 1)
@@ -345,7 +361,8 @@ async function syncLayout({ instant = false, oldSlice = [], direction = 1 } = {}
             writeRowStyle(item.id, existing, stageCenterY);
         } else {
             const enterFromBelow = item.distance >= 0;
-            const startY = enterFromBelow ? y + 42 : y - 42;
+            const startY = enterFromBelow ? y + enterOffset : y - enterOffset;
+            const enterBlur = blurEnabled ? Math.max(vis.blur, 5) : 0;
             const state = {
                 height: heights[i],
                 p: startY,
@@ -356,8 +373,8 @@ async function syncLayout({ instant = false, oldSlice = [], direction = 1 } = {}
                 opacity: 0,
                 targetOpacity: 0,
                 nextOpacity: vis.opacity,
-                blur: Math.max(vis.blur, 5),
-                targetBlur: Math.max(vis.blur, 5),
+                blur: enterBlur,
+                targetBlur: enterBlur,
                 nextBlur: vis.blur,
                 scale: vis.scale * 0.96,
                 targetScale: vis.scale * 0.96,
@@ -388,6 +405,11 @@ watch(
             syncLayout({ instant: mode === 'instant', oldSlice, direction });
         }
     }
+);
+
+watch(
+    () => props.variant,
+    () => syncLayout({ instant: true })
 );
 
 watch(
@@ -449,7 +471,12 @@ onUnmounted(() => {
   transition: color 360ms cubic-bezier(0.4, 0.1, 0, 1);
 }
 
-.bedside-lyric-row.is-active .bedside-lyric-primary {
+.bedside-lyrics-viewport.is-portrait .bedside-lyric-row {
+  transform-origin: center center;
+  will-change: transform, opacity;
+}
+
+.bedside-lyrics-viewport:not(.is-portrait) .bedside-lyric-row.is-active .bedside-lyric-primary {
   text-shadow:
     0 0 22px rgb(var(--medical-900) / 0.18),
     0 0 10px rgb(var(--accent) / 0.14);
