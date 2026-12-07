@@ -54,7 +54,7 @@ async function toggleWallpaper(event) {
   const entering = !wallpaper.active;
   wallpaper.active = entering;
   if (entering) {
-    // Scheme B: if already in a Bedside-eligible viewport (mobile UA + width/height >= 0.8),
+    // Scheme B: if already in a Bedside-eligible viewport (width/height >= 0.8),
     // bind to fullscreen immediately inside this user gesture; narrow portrait stays non-fullscreen.
     if (isBedsideEligible.value) {
       enterFullscreen();

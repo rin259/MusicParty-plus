@@ -67,16 +67,56 @@ try {
         return { context, page, errors };
     }
 
-    // 1. Desktop UA landscape + wallpaper mode must NOT activate Bedside Mode.
+    // 1. Desktop UA landscape (1440x900) + wallpaper mode MUST activate Bedside Mode,
+    //    and narrowing below 0.8 aspect ratio (500x900) exits Bedside Mode.
     {
         const { context, page, errors } = await openRoom({
             userAgent: DESKTOP_UA,
-            viewport: { width: 956, height: 440 }
+            viewport: { width: 1440, height: 900 }
         });
         await page.getByRole('button', { name: '进入壁纸模式' }).click();
-        await page.waitForTimeout(200);
-        assert.equal(await page.locator('.bedside-stage').count(), 0, 'Desktop UA must not enter Bedside Mode');
-        assert.ok(await page.locator('.spectral-word').count() > 0, 'Desktop wallpaper keeps spectral wordmark');
+        await page.waitForSelector('.bedside-stage');
+        await page.waitForSelector('.bedside-lyric-row');
+        await page.waitForTimeout(350);
+
+        const deskChecks = await page.evaluate(() => {
+            const stage = document.querySelector('.bedside-stage');
+            const titleRect = stage.querySelector('.bedside-title-marquee')?.getBoundingClientRect();
+            const addBtnRect = stage.querySelector('.bedside-add-btn')?.getBoundingClientRect();
+            const artistBox = stage.querySelector('.bedside-artist-marquee');
+            const reqBy = stage.querySelector('.bedside-req-by');
+            const artistRect = artistBox?.getBoundingClientRect();
+            const reqByRect = reqBy?.getBoundingClientRect();
+            const artistFontPx = artistBox ? parseFloat(getComputedStyle(artistBox.querySelector('.bedside-marquee-track')).fontSize) : 0;
+            const reqByFontPx = reqBy ? parseFloat(getComputedStyle(reqBy).fontSize) : 0;
+            const telemetryRect = document.querySelector('.bedside-telemetry')?.getBoundingClientRect();
+            return {
+                hasSpectralWord: Boolean(document.querySelector('.spectral-word')),
+                canvasCount: stage.querySelectorAll('canvas').length,
+                lyricRowCount: stage.querySelectorAll('.bedside-lyric-row').length,
+                fsCalls: window.__fsCalls,
+                titleCenterY: titleRect ? titleRect.top + titleRect.height / 2 : 0,
+                addBtnCenterY: addBtnRect ? addBtnRect.top + addBtnRect.height / 2 : 0,
+                artistBottom: artistRect ? artistRect.bottom : 0,
+                reqByBottom: reqByRect ? reqByRect.bottom : 0,
+                artistFontPx,
+                reqByFontPx,
+                telemetryHeight: telemetryRect?.height ?? 0
+            };
+        });
+        assert.equal(deskChecks.hasSpectralWord, false, 'Desktop Bedside Mode must hide spectral wordmark');
+        assert.equal(deskChecks.canvasCount, 2, 'Desktop Bedside Mode must mount both canvases');
+        assert.ok(deskChecks.lyricRowCount > 0, 'Desktop Bedside Mode must render Bloom lyrics');
+        assert.equal(deskChecks.fsCalls, 1, 'Desktop Bedside entry must request fullscreen');
+        assert.ok(Math.abs(deskChecks.titleCenterY - deskChecks.addBtnCenterY) <= 4, `Desktop title center (${deskChecks.titleCenterY}) must align with Add Song center (${deskChecks.addBtnCenterY})`);
+        assert.ok(Math.abs(deskChecks.artistBottom - deskChecks.reqByBottom) <= 3, `Desktop artist bottom (${deskChecks.artistBottom}) must align with REQ_BY bottom (${deskChecks.reqByBottom})`);
+        assert.ok(deskChecks.reqByFontPx > 0 && deskChecks.reqByFontPx < deskChecks.artistFontPx, `Desktop REQ_BY font (${deskChecks.reqByFontPx}px) must be smaller than artist font (${deskChecks.artistFontPx}px)`);
+        assert.ok(deskChecks.telemetryHeight > 0 && deskChecks.telemetryHeight <= 900 / 3 + 1, `Desktop telemetry height (${deskChecks.telemetryHeight}) must be <= 1/3 viewport height`);
+
+        // Narrow desktop window below 0.8 aspect ratio (500x900 = 0.556) -> exits Bedside Mode
+        await page.setViewportSize({ width: 500, height: 900 });
+        await page.waitForTimeout(250);
+        assert.equal(await page.locator('.bedside-stage').count(), 0, 'Narrow desktop portrait (< 0.8) must exit Bedside Mode');
         assert.deepEqual(errors, []);
         await context.close();
     }

@@ -1,4 +1,4 @@
-// Pure logic for Mobile Landscape Immersive (Bedside) Mode.
+// Pure logic for Landscape / Wide Immersive (Bedside) Mode.
 
 const MOBILE_UA_RE = /Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini|Mobile|HarmonyOS/i;
 
@@ -31,11 +31,11 @@ export function isBedsideViewport(width, height) {
 }
 
 /**
- * Mobile Bedside Mode applies only when immersive/wallpaper mode is active,
- * the browser has a mobile UA, and width / height >= 0.8.
+ * Immersive Bedside Mode applies whenever wallpaper mode is active and
+ * the viewport aspect ratio meets `width / height >= 0.8` (any device UA).
  */
-export function isBedsideActive({ wallpaperActive, mobileUA, width, height }) {
-    return Boolean(wallpaperActive && mobileUA && isBedsideViewport(width, height));
+export function isBedsideActive({ wallpaperActive, width, height }) {
+    return Boolean(wallpaperActive && isBedsideViewport(width, height));
 }
 
 /**
