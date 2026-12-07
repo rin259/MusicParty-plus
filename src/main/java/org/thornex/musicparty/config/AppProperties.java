@@ -28,6 +28,33 @@ public class AppProperties {
     private AuthConfig auth = new AuthConfig();
     private RoomsConfig rooms = new RoomsConfig();
     private PreparationConfig preparation = new PreparationConfig();
+    private FontsConfig fonts = new FontsConfig();
+
+    @Data
+    public static class FontsConfig {
+        /** 每日缓存的在线字体列表文件目录（位于挂载的 data 目录，重启后无需重新拉上游） */
+        private String cacheDir = "data/font-catalogs";
+        /** 缓存刷新周期（小时），默认 24 小时 */
+        private long refreshIntervalHours = 24;
+        /** 定时检查间隔（毫秒），默认每小时检查一次是否达到 24 小时刷新周期 */
+        private long refreshCheckMs = 3_600_000L;
+        /** 启动后首次异步检查延迟（毫秒） */
+        private long initialDelayMs = 5_000L;
+        /** 上游拉取失败后的重试退避（分钟） */
+        private long failureBackoffMinutes = 10;
+        /** Google Fonts / fonts.loli.net 字体列表数据源（主源：Fontsource 开源 API） */
+        private String loliCatalogUrl = "https://api.fontsource.org/v1/fonts";
+        /** Google Fonts 目录备用源 */
+        private String loliFallbackCatalogUrl = "https://fonts.google.com/metadata/fonts";
+        /** 返回给浏览器的 fonts.loli.net CSS2 基址 */
+        private String loliCssBaseUrl = "https://fonts.loli.net/css2";
+        /** ZeoSeven Fonts OpenData 全量索引 URL */
+        private String zeosevenCatalogUrl = "https://fontsapi.zeoseven.com/opendata/all";
+        /** 返回给浏览器的 ZeoSeven Fonts CDN 基址 */
+        private String zeosevenCdnBaseUrl = "https://fontsapi.zeoseven.com";
+        /** 是否开启启动后自动拉取与每日定时刷新 */
+        private boolean autoRefresh = true;
+    }
 
     @Data
     public static class PreparationConfig {

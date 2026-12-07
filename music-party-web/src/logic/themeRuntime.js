@@ -1,7 +1,8 @@
-import { APPEARANCE_KEY, APPEARANCE_BOOT_KEY, DEFAULT_APPEARANCE, normalizeAppearance, buildTheme } from './theme.js';
+import { APPEARANCE_KEY, APPEARANCE_BOOT_KEY, DEFAULT_APPEARANCE, FONT_SLOTS, buildFontStack, normalizeAppearance, buildTheme } from './theme.js';
+import { loadFontSource } from './onlineFonts.js';
 
 let active = null;
-export function createThemeRuntime({ win, doc, storage }) {
+export function createThemeRuntime({ win, doc, storage, loadSource = loadFontSource }) {
     const media = win.matchMedia?.('(prefers-color-scheme: dark)');
     const listeners = new Set();
     let persistenceError = '';
@@ -15,6 +16,45 @@ export function createThemeRuntime({ win, doc, storage }) {
     };
     let committed = read(), current = committed, palette;
     let monetAccent = null;
+    let fontLoadSeq = 0;
+    const writeBootCache = (pref) => {
+        try {
+            const lightTheme = buildTheme(pref, 'light');
+            storage?.setItem(APPEARANCE_BOOT_KEY, JSON.stringify({
+                preference: JSON.stringify(pref), mode: pref.mode,
+                light: lightTheme.tokens,
+                dark: buildTheme(pref, 'dark').tokens,
+                fonts: lightTheme.fonts
+            }));
+        } catch { /* Optional pre-paint cache must not invalidate a saved preference. */ }
+    };
+    const ensureFonts = (sources, seq) => {
+        if (!sources || typeof loadSource !== 'function') return;
+        for (const slot of FONT_SLOTS) {
+            const src = sources[slot];
+            if (!src) continue;
+            Promise.resolve(loadSource(src, { doc })).then((resolvedFamily) => {
+                if (seq !== fontLoadSeq || !resolvedFamily) return;
+                const activeSource = current.fonts?.sources?.[slot];
+                if (!activeSource || activeSource.provider !== src.provider || activeSource.id !== src.id) return;
+                if (resolvedFamily !== activeSource.family) {
+                    activeSource.family = resolvedFamily;
+                    const stack = buildFontStack(resolvedFamily, slot);
+                    palette = { ...palette, fonts: { ...palette.fonts, [slot]: stack } };
+                    doc.documentElement.style.setProperty(`--font-${slot}`, stack);
+                    const committedSource = committed.fonts?.sources?.[slot];
+                    if (committedSource && committedSource.provider === src.provider && committedSource.id === src.id && !persistenceError) {
+                        committedSource.family = resolvedFamily;
+                        try {
+                            storage?.setItem(APPEARANCE_KEY, JSON.stringify(committed));
+                            writeBootCache(committed);
+                        } catch { /* ignore */ }
+                    }
+                }
+                win.dispatchEvent(new win.CustomEvent('music-party:theme-change', { detail: palette }));
+            }).catch(() => {});
+        }
+    };
     const apply = (reason) => {
         const mode = ['light', 'dark'].includes(current.mode)
             ? current.mode : (media?.matches ? 'dark' : 'light');
@@ -27,6 +67,11 @@ export function createThemeRuntime({ win, doc, storage }) {
         if (palette.fonts) {
             root.style.setProperty('--font-sans', palette.fonts.sans);
             root.style.setProperty('--font-mono', palette.fonts.mono);
+            root.style.setProperty('--font-lyric', palette.fonts.lyric);
+        }
+        const seq = ++fontLoadSeq;
+        if (palette.fontSources && Object.keys(palette.fontSources).length) {
+            ensureFonts(palette.fontSources, seq);
         }
         for (const meta of doc.querySelectorAll('meta[name="theme-color"]')) meta.setAttribute('content', palette.background);
         root.dataset.accent = palette.accent.join(' ');
@@ -49,15 +94,7 @@ export function createThemeRuntime({ win, doc, storage }) {
         if (!persistenceError) {
             // Pre-paint cache is derived data, not a second source of truth.
             // Cache both modes; never persist a remote cover URL or extracted art.
-            try {
-                const lightTheme = buildTheme(current, 'light');
-                storage.setItem(APPEARANCE_BOOT_KEY, JSON.stringify({
-                    preference: JSON.stringify(current), mode: current.mode,
-                    light: lightTheme.tokens,
-                    dark: buildTheme(current, 'dark').tokens,
-                    fonts: lightTheme.fonts
-                }));
-            } catch { /* Optional pre-paint cache must not invalidate a saved preference. */ }
+            writeBootCache(current);
         }
         apply('save');
         return !persistenceError;

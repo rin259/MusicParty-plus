@@ -5,7 +5,7 @@
 房间首页的调色板按钮、房间桌面顶栏、手机菜单和精简模式均提供「自定义主题」。
 
 - 显示模式：浅色、深色、跟随系统，系统外观变化会即时更新。
-- 界面字体：可读取本机已安装字体（Chromium 支持 `window.queryLocalFonts()`，其他浏览器降级为推荐系统字体与手动输入），分别自定义正文（`--font-sans`）与等宽／歌词字体（`--font-mono`），不上传字体文件。
+- 界面字体：支持读取本机已安装字体（Chromium `window.queryLocalFonts()`）、导入本地字体文件（`.ttf`/`.otf`/`.woff`/`.woff2`，仅存浏览器 IndexedDB，不上传服务器）以及直接输入字体名；输入时仅自动匹配本地字体，点击「搜索匹配」后再按「本地字体 › `fonts.loli.net` › `ZeoSeven Fonts`」查询在线索引（服务端每日缓存目录文件，前端 24h 缓存匹配结果，命中后由用户浏览器直连 CDN 拉取），分别独立自定义界面（`--font-sans`）、等宽（`--font-mono`）与歌词字体（`--font-lyric`）。
 - 手动配色：8 个预设，支持 HEX 与原生选色器。
 - 浅／深色背景、面板色分别保存。极端亮度会校正以保留可读性。
 - Monet：Google Material Color Utilities 的 Celebi 量化、Score 评分和 HCT

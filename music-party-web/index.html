@@ -25,6 +25,7 @@
             const safeFont = value => typeof value === 'string' && value.length > 0 && value.length <= 512 && !/[;{}()\\<>]/.test(value);
             if (safeFont(cached.fonts?.sans)) root.style.setProperty('--font-sans', cached.fonts.sans);
             if (safeFont(cached.fonts?.mono)) root.style.setProperty('--font-mono', cached.fonts.mono);
+            if (safeFont(cached.fonts?.lyric)) root.style.setProperty('--font-lyric', cached.fonts.lyric);
           }
         } catch { /* Restricted/corrupt storage falls back to the CSS defaults. */ }
       })();
@@ -37,9 +38,9 @@
     <meta name="description" content="Music Party — 和朋友在同一个房间里实时听歌、点歌、聊天。" />
     <meta name="theme-color" content="#f9fafb" media="(prefers-color-scheme: light)" />
     <meta name="theme-color" content="#0e1116" media="(prefers-color-scheme: dark)" />
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;700&family=Noto+Sans+SC:wght@400;700&display=swap" rel="stylesheet">
+    <link rel="preconnect" href="https://fonts.loli.net">
+    <link rel="preconnect" href="https://gstatic.loli.net" crossorigin>
+    <link href="https://fonts.loli.net/css2?family=JetBrains+Mono:wght@400;700&family=Noto+Sans+SC:wght@400;700&display=swap" rel="stylesheet">
     <title>MUSIC PARTY</title>
   </head>
   <body>

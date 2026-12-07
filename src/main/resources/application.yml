@@ -115,3 +115,15 @@ app:
         max-attempts: ${AUTH_MAX_ATTEMPTS:5}
         window-seconds: ${AUTH_WINDOW_SECONDS:60}
         block-duration-seconds: ${AUTH_BLOCK_DURATION:300}
+    fonts:
+      cache-dir: ${FONTS_CACHE_DIR:data/font-catalogs}
+      refresh-interval-hours: ${FONTS_REFRESH_INTERVAL_HOURS:24}
+      refresh-check-ms: ${FONTS_REFRESH_CHECK_MS:3600000}
+      initial-delay-ms: ${FONTS_INITIAL_DELAY_MS:5000}
+      failure-backoff-minutes: ${FONTS_FAILURE_BACKOFF_MINUTES:10}
+      loli-catalog-url: ${FONTS_LOLI_CATALOG_URL:https://api.fontsource.org/v1/fonts}
+      loli-fallback-catalog-url: ${FONTS_LOLI_FALLBACK_CATALOG_URL:https://fonts.google.com/metadata/fonts}
+      loli-css-base-url: ${FONTS_LOLI_CSS_BASE_URL:https://fonts.loli.net/css2}
+      zeoseven-catalog-url: ${FONTS_ZEOSEVEN_CATALOG_URL:https://fontsapi.zeoseven.com/opendata/all}
+      zeoseven-cdn-base-url: ${FONTS_ZEOSEVEN_CDN_BASE_URL:https://fontsapi.zeoseven.com}
+      auto-refresh: ${FONTS_AUTO_REFRESH:true}

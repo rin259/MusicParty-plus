@@ -1,6 +1,6 @@
 <template>
   <!-- 移动端紧凑两行模式：固定高度不顶动外层流式布局，新句微位移从模糊渐显 -->
-  <div v-if="compact" class="flex min-h-[3.5rem] flex-col justify-center gap-1 overflow-hidden text-center font-mono">
+  <div v-if="compact" class="flex min-h-[3.5rem] flex-col justify-center gap-1 overflow-hidden text-center font-lyric">
     <Transition name="lyric-bloom-compact" mode="out-in">
       <p :key="compactCurrentKey" class="line-clamp-2 min-h-[2.5rem] text-sm font-bold leading-5 text-medical-900">
         {{ compactCurrentLine || '…' }}
@@ -17,7 +17,7 @@
   <div
       v-else
       ref="viewportRef"
-      class="lyric-stage-viewport relative w-full overflow-hidden font-mono text-xs font-normal leading-tight"
+      class="lyric-stage-viewport relative w-full overflow-hidden font-lyric text-xs font-normal leading-tight"
       :class="viewportClass"
   >
     <div
@@ -28,7 +28,7 @@
         :class="item.isActive ? 'text-medical-900 font-bold' : 'text-medical-500'"
     >
       <span
-          class="mr-2 hidden shrink-0 text-[10px] leading-tight text-accent-text md:inline"
+          class="mr-2 hidden shrink-0 font-mono text-[10px] leading-tight text-accent-text md:inline"
           :class="{ 'animate-pulse': item.isActive }"
       >&gt;</span>
       <span class="min-w-0 break-words">{{ item.text }}</span>

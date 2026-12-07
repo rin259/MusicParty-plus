@@ -1,7 +1,7 @@
 <template>
   <div
       ref="viewportRef"
-      class="bedside-lyrics-viewport pointer-events-none relative h-full w-full select-none overflow-hidden font-sans"
+      class="bedside-lyrics-viewport pointer-events-none relative h-full w-full select-none overflow-hidden font-lyric"
       :style="viewportStyle"
   >
     <div
