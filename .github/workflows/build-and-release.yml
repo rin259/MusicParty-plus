@@ -7,8 +7,12 @@ on:
   workflow_dispatch:
 
 env:
-  REGISTRY: docker.io
-  IMAGE_NAME: thornex/music-party
+  # 用 GHCR + 內建 GITHUB_TOKEN：這個 fork 沒有任何 Docker Hub secrets
+  # （DOCKER_USERNAME / DOCKER_PASSWORD 皆未設定），且原本的鏡像名
+  # thornex/music-party 屬於上游作者，本 fork 推到那裡的權限本來就沒有。
+  # 若日後要改回 Docker Hub，設好兩個 secrets 並把下面兩行換回來即可。
+  REGISTRY: ghcr.io
+  IMAGE_NAME: ${{ github.repository }}
   FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true
 
 jobs:
@@ -30,8 +34,8 @@ jobs:
         uses: docker/login-action@v3
         with:
           registry: ${{ env.REGISTRY }}
-          username: ${{ secrets.DOCKER_USERNAME }}
-          password: ${{ secrets.DOCKER_PASSWORD }}
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
 
       - name: Extract Docker metadata
         id: meta
