@@ -11,7 +11,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 /**
  * OAuth 结果轮询的存储语义。
  *
- * <p>背景：回跳域名固定在 redirect_uri（ajdgsu.online），但用户可能从别的域名
+ * <p>背景：回跳域名固定在 redirect_uri（ajdgsu.site），但用户可能从别的域名
  * （music.rin.red）打开站点；此时 window.opener/postMessage 不可用。
  * 前端改为按 state 轮询，因此服务端结果必须「单次消费、带错误信息」。
  */

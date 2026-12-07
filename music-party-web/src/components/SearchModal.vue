@@ -488,7 +488,7 @@ const applySoundcloudPayload = (payload) => {
   }
 };
 
-// 回跳可能落在固定 redirect_uri 的域名（ajdgsu.online），而用户可能在别的域名
+// 回跳可能落在固定 redirect_uri 的域名（ajdgsu.site），而用户可能在别的域名
 // （music.rin.red）开站；此时 postMessage 会被 origin 校验丢弃。
 // 因此用 state 轮询服务端结果，彻底不依赖 window.opener。
 let scOauthPoll = null;
