@@ -619,6 +619,8 @@ public class MusicPlayerService {
                             }
 
                             queueManager.addToLoopList(music);
+                            // 上一轮失败过的曲目必须清掉失败记录，否则准备窗口会一直跳过它
+                            localCacheService.clearFailure(cacheIdFor(music));
                             log.info("{} enqueued: {}", enqueuer.getName(), music.name());
                             broadcastQueueUpdate();
                             sendEnqueueResult(sessionId, requestId, request.platform(), request.musicId(),
@@ -704,6 +706,7 @@ public class MusicPlayerService {
                                 initialStatus);
                         if (result.ok()) {
                             queueManager.addToLoopList(music);
+                            localCacheService.clearFailure(cacheIdFor(music));
                             added++;
                         } else {
                             skipped++;
@@ -775,6 +778,7 @@ public class MusicPlayerService {
                                 initialStatus);
                         if (result.ok()) {
                             queueManager.addToLoopList(music);
+                            localCacheService.clearFailure(cacheIdFor(music));
                             added++;
                         } else {
                             skipped++;

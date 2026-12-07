@@ -1,5 +1,6 @@
 import { spectrumBandEnergy } from './AudioVisualizer.js';
 import { getVisualTheme } from './themeRuntime.js';
+import { VISUALIZER_GAIN_EVENT, clampVisualizerGain, getVisualizerGain } from './visualizerSettings.js';
 
 /**
  * 頻譜字標（spectral wordmark）—— 取時頻譜之「思想」，不取其形。
@@ -33,6 +34,8 @@ export class SpectralWordmark {
         this._lastSpectrumAt = 0;
         this._theme = null;
         this._themeHandler = null;
+        this.visualGain = getVisualizerGain();
+        this._gainHandler = null;
     }
 
     attach(root) {
@@ -56,8 +59,17 @@ export class SpectralWordmark {
             };
             window.addEventListener('music-party:theme-change', this._themeHandler);
             this._themeHandler();
+            this._gainHandler = (event) => {
+                this.setGain(event?.detail?.gain ?? getVisualizerGain());
+            };
+            window.addEventListener(VISUALIZER_GAIN_EVENT, this._gainHandler);
+            this.setGain(getVisualizerGain());
         }
         if (!this.animationId && typeof requestAnimationFrame === 'function') this.start();
+    }
+
+    setGain(gain) {
+        this.visualGain = clampVisualizerGain(gain);
     }
 
     /** 重新量測字母（字標內容被設定或房間名稱更改時調用，不中斷動態循環） */
@@ -93,7 +105,7 @@ export class SpectralWordmark {
             const fHi = MIN_HZ * Math.pow(MAX_HZ / MIN_HZ, t1);
             const tilt = Math.pow(10, (TILT_DB * (t1 - 0.5)) / 20);
             // 充分提升字标能量增益，使字母对音乐起伏保持灵敏呼吸
-            const gain = (45 + 55 * t1) * tilt;
+            const gain = (45 + 55 * t1) * tilt * this.visualGain;
             const raw = spectrumBandEnergy(data, sampleRate, fftSize, fLo, fHi, gain);
             const target = clamp01(1 - Math.exp(-2.2 * raw));
             const rate = target > this.level[i] ? attack : release;
@@ -147,6 +159,10 @@ export class SpectralWordmark {
         if (this._themeHandler && typeof window !== 'undefined') {
             window.removeEventListener('music-party:theme-change', this._themeHandler);
             this._themeHandler = null;
+        }
+        if (this._gainHandler && typeof window !== 'undefined') {
+            window.removeEventListener(VISUALIZER_GAIN_EVENT, this._gainHandler);
+            this._gainHandler = null;
         }
         if (this.animationId && typeof cancelAnimationFrame === 'function') {
             cancelAnimationFrame(this.animationId);

@@ -199,9 +199,62 @@ class NeteaseMusicApiServiceTest {
     }
 
     /**
-     * 传输超时的自救：重试必须换更小的文件，否则 320kbps 的 10MB 在慢节点上
-     * 每次都会撞同一条传输预算，三次重试注定全灭（线上 netease_2749240712 即如此）。
+     * 传输超时的自救：先续传同一份数据（URL 不变才续得上），确实不行再换更小的文件。
+     * 320kbps 的 10MB 在慢节点上每次都撞同一条传输预算，光靠重试注定全灭。
      */
+    @Test
+    void retryStaysOnThePreferredQualityWhileTheTransferKeepsProgressing() {
+        LocalCacheService cache = mock(LocalCacheService.class);
+        // 断点一直在变长且速度够快：续传路走得通，降档会把已有字节作废。
+        org.mockito.Mockito.when(cache.hasTransferProgress(org.mockito.ArgumentMatchers.anyString())).thenReturn(true);
+        org.mockito.Mockito.when(cache.isFastEnoughToFinish(org.mockito.ArgumentMatchers.anyString(),
+                org.mockito.ArgumentMatchers.anyLong())).thenReturn(true);
+        NeteaseMusicApiService api = service(cache);
+
+        api.prefetchMusic("2749240712", LocalCacheService.DownloadPriority.URGENT);
+
+        @SuppressWarnings("unchecked")
+        org.mockito.ArgumentCaptor<reactor.core.publisher.Mono<LocalCacheService.DownloadSource>> captor =
+                org.mockito.ArgumentCaptor.forClass(reactor.core.publisher.Mono.class);
+        org.mockito.Mockito.verify(cache).submitDownload(
+                org.mockito.ArgumentMatchers.eq("netease_2749240712"),
+                captor.capture(),
+                org.mockito.ArgumentMatchers.eq(LocalCacheService.DownloadPriority.URGENT));
+
+        reactor.core.publisher.Mono<LocalCacheService.DownloadSource> provider = captor.getValue();
+        for (int i = 0; i < 4; i++) provider.block();
+
+        assertThat(levelsSeen).containsOnly("exhigh");
+    }
+
+    /**
+     * 有进展但慢到永远下不完（线上 ~22KB/s、10MB 要七分钟）时不能死守首选音质：
+     * 每轮都能收到一点，只看「有没有进展」会一直不降档，最后判死。
+     */
+    @Test
+    void aTransferTooSlowToEverFinishStillDegradesQuality() {
+        LocalCacheService cache = mock(LocalCacheService.class);
+        org.mockito.Mockito.when(cache.hasTransferProgress(org.mockito.ArgumentMatchers.anyString())).thenReturn(true);
+        org.mockito.Mockito.when(cache.isFastEnoughToFinish(org.mockito.ArgumentMatchers.anyString(),
+                org.mockito.ArgumentMatchers.anyLong())).thenReturn(false);
+        NeteaseMusicApiService api = service(cache);
+
+        api.prefetchMusic("3467825692", LocalCacheService.DownloadPriority.URGENT);
+
+        @SuppressWarnings("unchecked")
+        org.mockito.ArgumentCaptor<reactor.core.publisher.Mono<LocalCacheService.DownloadSource>> captor =
+                org.mockito.ArgumentCaptor.forClass(reactor.core.publisher.Mono.class);
+        org.mockito.Mockito.verify(cache).submitDownload(
+                org.mockito.ArgumentMatchers.eq("netease_3467825692"),
+                captor.capture(),
+                org.mockito.ArgumentMatchers.eq(LocalCacheService.DownloadPriority.URGENT));
+
+        reactor.core.publisher.Mono<LocalCacheService.DownloadSource> provider = captor.getValue();
+        for (int i = 0; i < 3; i++) provider.block();
+
+        assertThat(levelsSeen).containsExactly("exhigh", "higher", "standard");
+    }
+
     @Test
     void eachRetryAsksForALowerQuality() {
         LocalCacheService cache = mock(LocalCacheService.class);
@@ -218,12 +271,9 @@ class NeteaseMusicApiServiceTest {
                 org.mockito.ArgumentMatchers.eq(LocalCacheService.DownloadPriority.URGENT));
 
         reactor.core.publisher.Mono<LocalCacheService.DownloadSource> provider = captor.getValue();
-        // 四次订阅 = 首发 + 三次重试；每次都应当比上一次低一档，到底后停住。
-        provider.block();
-        provider.block();
-        provider.block();
-        provider.block();
+        // 一直没进展（mock 默认 false）：首发 exhigh，之后每次重试降一档，到底后停住。
+        for (int i = 0; i < 5; i++) provider.block();
 
-        assertThat(levelsSeen).containsExactly("exhigh", "higher", "standard", "standard");
+        assertThat(levelsSeen).containsExactly("exhigh", "higher", "standard", "standard", "standard");
     }
 }

@@ -1,5 +1,8 @@
 import client from './client';
 
+/** 刷新可能要多探几页，给足时间；普通接口仍用默认的 10s。 */
+export const REVALIDATE_TIMEOUT_MS = 45000;
+
 export const musicApi = {
     // 搜索歌曲（关键词走 query：歌名含 "/" 时不会再 404）
     search: (platform, keyword, offset = 0, limit = 30, config = {}) =>
@@ -20,6 +23,14 @@ export const musicApi = {
     // 获取用户歌单
     getUserPlaylists: (platform, userId, refresh = false) =>
         client.get(`/api/user/playlists/${platform}/${userId}`, { params: refresh ? { refresh: true } : {} }),
+
+    /**
+     * 刷新用的重取：只带锚点、已加载条数和少量探针，请求体大小与歌单规模无关。
+     * 万级歌单也不会因此变成大请求。
+     */
+    revalidatePlaylistPage: (platform, playlistId, cursor, limit) =>
+        client.post(`/api/playlist/revalidate/${platform}/${encodeURIComponent(playlistId)}`,
+            { ...cursor, limit }, { raw: true, timeout: REVALIDATE_TIMEOUT_MS }),
 
     // 获取歌单详情 (分页)
     getPlaylistSongsPage: (platform, playlistId, offset, limit, refresh = false) =>

@@ -7,6 +7,7 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.core.io.buffer.DataBuffer;
 import org.springframework.core.io.buffer.DataBufferUtils;
+import org.springframework.http.HttpHeaders;
 import org.springframework.stereotype.Service;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.web.reactive.function.client.WebClient;
@@ -16,6 +17,7 @@ import org.thornex.musicparty.config.LocalResourceConfig;
 import org.thornex.musicparty.config.AppProperties;
 import org.thornex.musicparty.enums.CacheStatus;
 import org.thornex.musicparty.event.DownloadStatusEvent;
+import reactor.core.publisher.Flux;
 import reactor.core.publisher.Mono;
 import reactor.core.scheduler.Schedulers;
 
@@ -23,6 +25,7 @@ import java.io.File;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.channels.AsynchronousFileChannel;
 import java.nio.file.StandardOpenOption;
 import java.nio.file.StandardCopyOption;
 import java.time.Duration;
@@ -53,6 +56,9 @@ public class LocalCacheService {
      * 超时后交给 retryWhen 重新取一个新鲜签名地址。
      */
     private static final Duration TRANSFER_IDLE_TIMEOUT = Duration.ofSeconds(30);
+
+    /** 续传进展顺利时的重试上限；普通的「换个地址再来」仍是 2 次。 */
+    private static final int RESUME_RETRY_LIMIT = 6;
 
     // 内存中维护缓存文件的元数据
     private final Map<String, CacheEntry> cacheIndex = new ConcurrentHashMap<>();
@@ -184,6 +190,23 @@ public class LocalCacheService {
         private volatile int retryCount;
         private volatile long startedAtNanos;
         private volatile String lastError;
+        /** 上次尝试中断时已落盘的临时文件；重试据此续传，成功后清空。 */
+        private volatile Path resumeFile;
+        /** 续传区间起点，等于 resumeFile 的长度。 */
+        private volatile long resumeOffset;
+        /** 该曲目的总字节数；Range 响应拿不到或前后不一致时为空，表示不续传。 */
+        private volatile long expectedSize;
+        private volatile String resumeUrl;
+        /** 是否出现过「续传又有新进展」，用来决定还值不值得再试。 */
+        private final java.util.concurrent.atomic.AtomicBoolean resumeProgress =
+                new java.util.concurrent.atomic.AtomicBoolean();
+        /** 最近一轮的平均速率（字节/秒），用于判断「有进展但慢到永远下不完」。 */
+        private volatile long lastRateBytesPerSec;
+
+        void markResumeProgress() { resumeProgress.set(true); }
+        boolean hasResumeProgress() { return resumeProgress.get(); }
+        void setLastRateBytesPerSec(long rate) { this.lastRateBytesPerSec = Math.max(0, rate); }
+        long getLastRateBytesPerSec() { return lastRateBytesPerSec; }
     }
 
     @PostConstruct
@@ -284,12 +307,20 @@ public class LocalCacheService {
             failure = error;
             if (error instanceof Error fatal) throw fatal;
         } finally {
-            if (partial != null) {
+            // partial 可能正是本轮留存下来的断点文件（首次尝试时两者是同一个），
+            // 那就别删；否则重试只能在空文件上续传。
+            if (partial != null && !partial.equals(entry.getResumeFile())) {
                 try { Files.deleteIfExists(partial); }
                 catch (IOException error) { log.warn("Failed to clean partial cache file {}", partial, error); }
             }
             totalWorkMillis.addAndGet(elapsedMillis(start));
             boolean deferred = finishAttempt(id, entry, failure);
+            // 重试会复用同一个临时文件续传，所以断点必须等到「确定不重试」之后才丢。
+            if (!deferred && entry.getResumeFile() != null) {
+                deleteQuietly(entry.getResumeFile());
+                entry.setResumeFile(null);
+                entry.setResumeOffset(0);
+            }
             if (failure != null && running) {
                 if (deferred) log.info("Preparation deferred: {} (retry {})", id, entry.getRetryCount());
                 else log.warn("Preparation failed for {}: {}", id, failure.toString());
@@ -311,7 +342,7 @@ public class LocalCacheService {
             if (failure != null && entry.getStatus() != CacheStatus.COMPLETED) {
                 long delay = retryDelay(failure, entry.getRetryCount());
                 if (isRateLimit(failure)) scheduler.penalize(id, delay);
-                if (running && entry.getRetryCount() < 2 && isRetryableDownloadFailure(failure)
+                if (running && entry.getRetryCount() < retryLimit(entry) && isRetryableDownloadFailure(failure)
                         && elapsedMillis(entry.getStartedAtNanos()) + delay < taskBudgetMillis()
                         && scheduler.defer(id, delay, cooldown)) {
                     entry.setRetryCount(entry.getRetryCount() + 1);
@@ -417,22 +448,93 @@ public class LocalCacheService {
                     // 否则日志里只剩一句 Reactor 内部堆栈，无从判断该改网络还是改预算。
                     java.util.concurrent.atomic.AtomicLong received = new java.util.concurrent.atomic.AtomicLong();
                     long transferBudgetSeconds = Math.max(1, appProperties.getPreparation().getTransferTimeoutSeconds());
+                    long transferBudgetMillis = Math.max(2_000L, Math.min(
+                            transferBudgetSeconds * 1000L,
+                            remaining - 2_000L));
+
+                    // 上一次尝试中断在本曲、且已有落盘字节：从断点续传，不要整首重下。
+                    Path resumeFrom = resumablePartial(entry, source.url());
+                    long offset = resumeFrom == null ? 0L : entry.getResumeOffset();
+                    Path target = resumeFrom == null ? partial : resumeFrom;
+                    if (resumeFrom != null) {
+                        // 本次新建的临时文件用不上，留着只会占空间。
+                        deleteQuietly(partial);
+                        entry.setPhase("transfer (resumed at " + offset + ")");
+                        log.info("Resuming {} at {} bytes", musicId, offset);
+                    }
+                    long resumeOffset = offset;
+                    entry.setResumeUrl(source.url());
+
                     return webClient.get()
                             .uri(source.url())
-                            .headers(httpHeaders -> source.headers().forEach(httpHeaders::add))
-                            .retrieve()
-                            .bodyToFlux(DataBuffer.class)
-                            .doOnNext(buffer -> received.addAndGet(buffer.readableByteCount()))
-                            .timeout(TRANSFER_IDLE_TIMEOUT)
-                            .as(data -> DataBufferUtils.write(data, partial, StandardOpenOption.WRITE, StandardOpenOption.TRUNCATE_EXISTING))
-                            // A trickle of bytes defeats an idle timeout. Bound the entire
-                            // transfer too, so 2B/s downloads cannot monopolize the source.
-                            .timeout(Duration.ofSeconds(transferBudgetSeconds))
-                            .onErrorMap(TimeoutException.class, error -> new IllegalStateException(
-                                    "音频传输超时（已接收 " + received.get() + " 字节，预算 "
-                                            + transferBudgetSeconds + "s）", error))
-                            .thenReturn(new StagedDownload(partial, fileName))
-                            .subscribeOn(Schedulers.boundedElastic());
+                            .headers(httpHeaders -> {
+                                source.headers().forEach(httpHeaders::add);
+                                if (resumeOffset > 0) {
+                                    httpHeaders.set(HttpHeaders.RANGE, "bytes=" + resumeOffset + "-");
+                                }
+                            })
+                            // exchangeToMono 不抢先消费 body：状态码与响应头要先看
+                            // （对端认不认 Range、总长度多少），但缓冲一旦被别人订阅就会被丢掉，
+                            // 那样续传会写出错位的文件。
+                            .exchangeToMono(response -> {
+                                int status = response.statusCode().value();
+                                if (status >= 400) {
+                                    // 不检查状态码会把 404 的错误页当成音频写进缓存，
+                                    // 播出来是一段噪声，而且长度核对也可能碰巧通过。
+                                    return response.bodyToMono(String.class)
+                                            .defaultIfEmpty("")
+                                            .flatMap(body -> Mono.error(new IllegalStateException(
+                                                    "音频源返回 " + status + "：" + body.trim().substring(
+                                                            0, Math.min(120, body.trim().length())))));
+                                }
+                                long start = resumeStart(response.headers().asHttpHeaders(),
+                                        status, resumeOffset);
+                                entry.setExpectedSize(declaredTotal(response.headers().asHttpHeaders(), start));
+                                return response.bodyToFlux(DataBuffer.class)
+                                        // 超时/取消时还在管道里的 buffer 不会被消费，必须显式释放，
+                                        // 否则 Netty 会在 GC 时报 ByteBuf.release() 泄漏。
+                                        .doOnDiscard(DataBuffer.class, DataBufferUtils::release)
+                                        .doOnNext(buffer -> received.addAndGet(buffer.readableByteCount()))
+                                        .timeout(TRANSFER_IDLE_TIMEOUT)
+                                        // Spring 的 write(Path, OpenOption...) 不认 APPEND（只会报
+                                        // "APPEND not allowed"），所以改用能显式给起始位置的 channel 重载。
+                                        .as(data -> writeAt(data, target, start))
+                                        // 传输预算取「单轮预算」和「本任务剩余时间」的较小者。
+                                        // 外层那个总截止是取消而不是错误，一旦它先触发，
+                                        // onErrorResume 不会跑、断点也就存不下来（续传形同虚设）。
+                                        // 这里留 2 秒余量，确保内层先到、能走到保存断点那一步。
+                                        .timeout(Duration.ofMillis(transferBudgetMillis))
+                                        // 先钉住长度：整条管线的 onErrorResume 也会看到这里的失败，
+                                        // 用一个标记把「太慢」与「接错了」分开。
+                                        .then(assertWholeFile(target, entry.getExpectedSize(), received.get()))
+                                        .onErrorMap(TimeoutException.class, error -> new TransferTooSlowException(
+                                                "音频传输超时（已接收 " + received.get() + " 字节，预算 "
+                                                        + (transferBudgetMillis / 1000) + "s）", error))
+                                        .thenReturn(new StagedDownload(target, fileName));
+                            })
+                            .subscribeOn(Schedulers.boundedElastic())
+                            // 断线/超时并不代表白干：把已落盘的字节留给下一次尝试续传；
+                            // 如果它已经完整却没通过长度核对，就丢掉断点，下一趟整份重来。
+                            .onErrorResume(error -> {
+                                if (error instanceof TransferTooSlowException) {
+                                    // 续传若比上次更长，说明这条路走通了，值得多给几次机会。
+                                    if (stashPartial(entry, target) != null && resumeOffset > 0) entry.markResumeProgress();
+                                    long elapsedMs = Math.max(1, elapsedMillis(phaseAt.get()));
+                                    entry.setLastRateBytesPerSec(received.get() * 1000L / elapsedMs);
+                                    return Mono.error(error);
+                                }
+                                Path stashed = stashPartial(entry, target);
+                                if (stashed != null && entry.getExpectedSize() > 0) {
+                                    try {
+                                        if (Files.size(stashed) >= entry.getExpectedSize()) {
+                                            deleteQuietly(stashed);
+                                            entry.setResumeFile(null);
+                                            entry.setResumeOffset(0);
+                                        }
+                                    } catch (IOException ignored) { /* 留着也无妨，下趟会因长度不符丢弃 */ }
+                                }
+                                return Mono.error(error);
+                            });
                 })
                 // Deadline includes every attempt plus time spent in deferred backoff.
                 .timeout(Duration.ofMillis(remaining))
@@ -445,12 +547,151 @@ public class LocalCacheService {
                 .doOnNext(staged -> entry.setTransferMillis(elapsedMillis(phaseAt.get())));
     }
 
+    /**
+     * 可续传的临时文件；条件不满足时返回 null，调用方回落到从头下载。
+     * 同一 URL、有落盘字节、扩展名一致才续传——换了签名地址或换了音质都可能不是同一份数据。
+     */
+    private Path resumablePartial(CacheEntry entry, String url) {
+        if (!appProperties.getPreparation().isResumePartialTransfers()) return null;
+        Path file = entry.getResumeFile();
+        if (file == null || entry.getResumeOffset() <= 0) return null;
+        // 网易云的签名地址带 14 位时间戳前缀，重试时会变；按裸 URL 比会永远不相等，
+        // 续传等于没做。这里比「去掉时间戳后的稳定部分」。
+        if (!resumeKey(url).equals(resumeKey(entry.getResumeUrl()))) return null;
+        try {
+            if (!Files.exists(file) || Files.size(file) != entry.getResumeOffset()) return null;
+        } catch (IOException error) {
+            return null;
+        }
+        return file;
+    }
+
+    /** 206 且带 Content-Range 才算续传；服务器忽略 Range 回了 200 就只能从头写。 */
+    private static long resumeStart(HttpHeaders headers, int status, long requestedOffset) {
+        if (requestedOffset <= 0 || status != 206) return 0L;
+        String contentRange = headers.getFirst(HttpHeaders.CONTENT_RANGE);
+        if (contentRange == null || !contentRange.startsWith("bytes ")) return 0L;
+        int dash = contentRange.indexOf('-');
+        if (dash < 0) return 0L;
+        try {
+            return Long.parseLong(contentRange.substring("bytes ".length(), dash).trim());
+        } catch (NumberFormatException error) {
+            return 0L;
+        }
+    }
+
+    /** 从 Content-Range 的总长度或 Content-Length 推算整份文件应有的大小；未知则返回 -1。 */
+    private static long declaredTotal(HttpHeaders headers, long start) {
+        String contentRange = headers.getFirst(HttpHeaders.CONTENT_RANGE);
+        if (contentRange != null) {
+            int slash = contentRange.lastIndexOf('/');
+            if (slash >= 0) {
+                String total = contentRange.substring(slash + 1).trim();
+                if (!"*".equals(total)) {
+                    try { return Long.parseLong(total); }
+                    catch (NumberFormatException ignored) { /* fall through */ }
+                }
+            }
+        }
+        String length = headers.getFirst(HttpHeaders.CONTENT_LENGTH);
+        if (length != null) {
+            try { return start + Long.parseLong(length); }
+            catch (NumberFormatException ignored) { /* fall through */ }
+        }
+        return -1L;
+    }
+
+    /**
+     * 写完立刻核对长度。对端在 Range 之后给了 200（整份）却被我们以追加方式写入时，
+     * 文件会比预期长一倍；这种残缺文件不该当成成品进缓存。
+     */
+    private static Mono<Void> assertWholeFile(Path file, long expectedSize, long received) {
+        return Mono.fromRunnable(() -> {
+            if (expectedSize <= 0) return;
+            try {
+                long actual = Files.size(file);
+                if (actual != expectedSize) {
+                    throw new IllegalStateException("音频长度不符（应为 " + expectedSize
+                            + " 字节，实收 " + actual + " 字节，本次收到 " + received + "）");
+                }
+            } catch (IOException error) {
+                throw new IllegalStateException("无法核对音频长度: " + error.getMessage(), error);
+            }
+        });
+    }
+
+    /**
+     * 从 {@code start} 处写入；全新下载时先把旧内容截断，续传时原地往后追加。
+     * channel 由 Mono.using 保证在完成、出错、取消三种情况下都会关闭。
+     */
+    private static Mono<Void> writeAt(Flux<DataBuffer> body, Path target, long start) {
+        return Mono.using(
+                () -> {
+                    AsynchronousFileChannel channel = AsynchronousFileChannel.open(
+                            target, StandardOpenOption.WRITE, StandardOpenOption.CREATE);
+                    if (start == 0) channel.truncate(0);
+                    return channel;
+                },
+                channel -> DataBufferUtils.write(body, channel, start).then(),
+                channel -> {
+                    try { channel.close(); } catch (IOException ignored) { /* 已完成的写入不需要再补救 */ }
+                },
+                true);
+    }
+
+    /**
+     * 续传的身份：去掉协议与 URL 里 14 位的时间戳段。
+     *
+     * <p>网易云形如 http://m701.music.126.net/20261205215905/<hash>/jdymusic/obj/…，
+     * 时间戳每次解析都变，其余部分指向同一份文件。只比稳定部分才认得出「还是那首歌」。
+     */
+    private static String resumeKey(String url) {
+        if (url == null) return "";
+        String bare = url.replaceFirst("^https?://", "");
+        bare = bare.replaceFirst("/\\d{14}(?=/)", "");
+        return bare;
+    }
+
+    private Path stashPartial(CacheEntry entry, Path file) {
+        try {
+            if (file == null || !Files.exists(file)) return null;
+            long size = Files.size(file);
+            if (size <= 0) return null;
+            entry.setResumeFile(file);
+            entry.setResumeOffset(size);
+            return file;
+        } catch (IOException ignored) {
+            // 续传只是优化；拿不到长度就当没有断点。
+            return null;
+        }
+    }
+
+    private static void deleteQuietly(Path file) {
+        if (file == null) return;
+        try { Files.deleteIfExists(file); }
+        catch (IOException ignored) { /* 下次启动的 .part 扫描会兜底清理 */ }
+    }
+
+    /** 传输阶段超时：可以续传，也可以换更小的文件，属于可重试。 */
+    static final class TransferTooSlowException extends IllegalStateException {
+        TransferTooSlowException(String message, Throwable cause) { super(message, cause); }
+    }
+
     private boolean isRateLimit(Throwable error) {
         for (Throwable cause = error; cause != null; cause = cause.getCause()) {
             if (cause instanceof WebClientResponseException response && response.getStatusCode().value() == 429) return true;
         }
         return false;
     }
+    /**
+     * 续传有进展就多给几次机会。2 次是「换条路走」的经验值，但在慢节点上
+     * 分段续传要靠好几次才凑得完整份，用同一个数字会把差一点下完的歌判死。
+     * 每轮都有独立的传输预算，所以这里只是在次数上放宽，不放松单轮上限。
+     */
+    private static int retryLimit(CacheEntry entry) {
+        return entry.hasResumeProgress() ? RESUME_RETRY_LIMIT : 2;
+    }
+
     private long retryDelay(Throwable error, int retries) {
         long delay = (1000L << retries) + java.util.concurrent.ThreadLocalRandom.current().nextLong(250);
         for (Throwable cause = error; cause != null; cause = cause.getCause()) {
@@ -489,8 +730,9 @@ public class LocalCacheService {
             entry.setPhase("ready");
             completedTasks.incrementAndGet();
             currentTotalSize.addAndGet(size - previousSize);
-            log.info("Download completed: {} (wait={}ms resolve={}ms transfer={}ms)", fileName,
-                    entry.getQueuedMillis(), entry.getResolveMillis(), entry.getTransferMillis());
+            log.info("Download completed: {} (wait={}ms resolve={}ms transfer={}ms resumed={}B)",
+                    fileName, entry.getQueuedMillis(), entry.getResolveMillis(), entry.getTransferMillis(),
+                    entry.getResumeOffset());
             eventPublisher.publishEvent(new DownloadStatusEvent(this, musicId));
             ensureCapacity();
         } catch (IOException e) {
@@ -587,6 +829,44 @@ public class LocalCacheService {
             return "/media/" + entry.getFileName();
         }
         return null;
+    }
+
+    /** 该曲目是否至少成功续传过一次（即传输确实在推进，值得留在同一档音质）。 */
+    /**
+     * 重新点歌时清掉上一次的失败记录。
+     *
+     * <p>失败条目会以 {@code FAILED} 留在索引里，而准备窗口只挑「没有状态」的曲目，
+     * 于是同一首歌失败一次后就再也不会被提交下载——表现是「秒失败」：队列里有它，
+     * 但日志里一次下载都没有。
+     */
+    public void clearFailure(String musicId) {
+        synchronized (admissionLock) {
+            CacheEntry entry = cacheIndex.get(musicId);
+            if (entry == null || entry.getStatus() != CacheStatus.FAILED) return;
+            cacheIndex.remove(musicId, entry);
+            log.info("Cleared previous failure for {}, will retry on demand", musicId);
+        }
+    }
+
+    public boolean hasTransferProgress(String musicId) {
+        CacheEntry entry = cacheIndex.get(musicId);
+        return entry != null && entry.hasResumeProgress();
+    }
+
+    /**
+     * 是否值得继续用同一档音质：有进展、但慢到在剩余预算里下不完就不值得。
+     *
+     * <p>线上「As Time Slips Slowly」就是这种：每轮都能收到 ~900KB，看着像在动，
+     * 实际只有 ~22KB/s，10MB 要七分钟。只看「有没有进展」会永远不降档，最后判死。
+     */
+    public boolean isFastEnoughToFinish(String musicId, long remainingBudgetSeconds) {
+        CacheEntry entry = cacheIndex.get(musicId);
+        if (entry == null || !entry.hasResumeProgress()) return false;
+        long rate = entry.getLastRateBytesPerSec();
+        long expected = entry.getExpectedSize();
+        if (rate <= 0 || expected <= 0) return true;   // 没速率数据时不轻易降档
+        long remainingBytes = Math.max(0, expected - entry.getResumeOffset());
+        return remainingBytes / Math.max(1, rate) <= Math.max(1, remainingBudgetSeconds);
     }
 
     public CacheStatus getStatus(String musicId) {

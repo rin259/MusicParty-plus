@@ -17,6 +17,7 @@ import { roomMailApi } from '../../api/rooms';
 import { useAppearanceStore } from '../../stores/appearance';
 import { useWallpaperStore } from '../../stores/wallpaper.js';
 import { useWallpaperEdges } from '../../composables/useWallpaperEdges.js';
+import { useBedsideMode } from '../../composables/useBedsideMode.js';
 import { WALLPAPER_EDGES } from '../../logic/wallpaper.js';
 
 const emit = defineEmits(['search', 'switch-room', 'open-about']);
@@ -32,21 +33,35 @@ const adminStore = useAdminStore();
 const appearanceStore = useAppearanceStore();
 const { success } = useToast();
 const wallpaper = useWallpaperStore();
+const { isBedsideEligible, isBedside, enterFullscreen, exitFullscreen } = useBedsideMode();
 const showLite = computed(() => uiStore.isLiteMode && !wallpaper.active);
 const layout = ref(null);
 const wallpaperButton = ref(null);
 const panels = { top: ref(null), right: ref(null), bottom: ref(null), left: ref(null) };
 const { top: topPanel, right: rightPanel, bottom: bottomPanel, left: leftPanel } = panels;
-const { shown, handlePointer, leave, focusOut } = useWallpaperEdges(wallpaper, layout, panels);
+const disabledWallpaperEdges = computed(() => (isBedside.value ? ['bottom'] : []));
+const { shown, handlePointer, leave, focusOut } = useWallpaperEdges(wallpaper, layout, panels, {
+  disabledEdges: disabledWallpaperEdges
+});
 const offsets = computed(() => Object.fromEntries(WALLPAPER_EDGES.map(edge => [
   '--wallpaper-' + edge,
   `min(${wallpaper.settings.deadZone.edges[edge]}px, ${edge === 'top' || edge === 'bottom' ? '25dvh' : '25vw'})`
 ])));
-const edgeHidden = edge => wallpaper.active && !shown[edge];
+const edgeHidden = edge => wallpaper.active && (!shown[edge] || (edge === 'bottom' && isBedside.value));
 
 async function toggleWallpaper(event) {
   const shouldRestoreFocus = event.detail === 0;
-  wallpaper.active = !wallpaper.active;
+  const entering = !wallpaper.active;
+  wallpaper.active = entering;
+  if (entering) {
+    // Scheme B: if already in a Bedside-eligible viewport (mobile UA + width/height >= 0.8),
+    // bind to fullscreen immediately inside this user gesture; narrow portrait stays non-fullscreen.
+    if (isBedsideEligible.value) {
+      enterFullscreen();
+    }
+  } else {
+    exitFullscreen();
+  }
   await nextTick();
   if (!shouldRestoreFocus) return;
   if (wallpaper.active) layout.value?.focus({ preventScroll: true });
@@ -174,11 +189,12 @@ const handleSearchClick = () => {
       <div class="room-header-identity flex min-w-0 items-center gap-2">
         <div class="w-2.5 h-2.5 md:w-3 md:h-3 bg-accent flex-shrink-0"></div>
         <div class="min-w-0 flex flex-col justify-center">
-          <h1 class="font-bold text-sm md:text-xl tracking-tighter text-medical-900 whitespace-nowrap m-0 leading-tight">MUSIC PARTY</h1>
+          <!-- md 起换成窄体标：768 宽的平板上还叫「MUSIC PARTY」会和右侧动作挤到截字 -->
+          <h1 class="font-bold text-sm md:text-base lg:text-xl tracking-tighter text-medical-900 whitespace-nowrap m-0 leading-tight"><span class="lg:hidden">MP</span><span class="hidden lg:inline">MUSIC PARTY</span></h1>
           <span class="sm:hidden truncate max-w-[7.5rem] font-mono text-[9px] leading-4 tracking-[0.08em] text-medical-500">{{ roomStore.currentName }}</span>
         </div>
         <div class="hidden sm:flex min-w-0 items-center gap-2 ml-1">
-          <span class="font-mono text-[10px] text-medical-500 truncate max-w-[120px] md:max-w-[180px]" :title="roomStore.currentName">
+          <span class="font-mono text-[10px] text-medical-500 truncate max-w-[120px] md:max-w-[96px] xl:max-w-[180px]" :title="roomStore.currentName">
             {{ roomStore.currentName }}
           </span>
           <button
@@ -200,36 +216,40 @@ const handleSearchClick = () => {
             <Share2 class="h-3 w-3" aria-hidden="true" />
             <span class="room-header-action-label" aria-hidden="true"><span>INVITE</span><span>邀请</span></span>
           </button>
-          <button v-if="roomMailEnabled" type="button" class="room-header-action hidden md:inline-flex" aria-label="SUB 订阅" @click="mailDialog.open('subscribe')">
+          <button v-if="roomMailEnabled" type="button" class="room-header-action hidden xl:inline-flex" aria-label="SUB 订阅" @click="mailDialog.open('subscribe')">
             <Mail class="h-3 w-3" aria-hidden="true" />
             <span class="room-header-action-label" aria-hidden="true"><span>SUB</span><span>订阅</span></span>
           </button>
-          <button v-if="roomMailEnabled" type="button" class="room-header-action hidden md:inline-flex" aria-label="CALL 召唤" @click="mailDialog.open('summon')">
+          <button v-if="roomMailEnabled" type="button" class="room-header-action hidden xl:inline-flex" aria-label="CALL 召唤" @click="mailDialog.open('summon')">
             <BellRing class="h-3 w-3" aria-hidden="true" />
             <span class="room-header-action-label" aria-hidden="true"><span>CALL</span><span>召唤</span></span>
           </button>
         </div>
       </div>
 
-      <div class="hidden md:flex items-center gap-2 lg:gap-4">
+      <div class="hidden md:flex items-center gap-2 lg:gap-4 flex-shrink-0">
         <button
             ref="wallpaperButton"
             type="button"
             @click="toggleWallpaper"
-            class="flex h-11 w-11 items-center justify-center rounded-sm border border-medical-200 bg-medical-50 text-medical-600 hover:bg-medical-100"
+            class="flex items-center justify-center w-11 h-11 border transition-all rounded-sm"
+            :class="wallpaper.active
+              ? 'border-accent bg-accent/10 text-accent-text'
+              : 'border-medical-200 bg-medical-50 hover:bg-medical-100 text-medical-600'"
+            :aria-pressed="wallpaper.active"
             :aria-label="wallpaper.active ? '退出壁纸模式' : '进入壁纸模式'"
             :title="wallpaper.active ? '退出壁纸模式' : '壁纸模式'"
         >
-          <ImageIcon class="h-4 w-4" aria-hidden="true" />
+          <ImageIcon class="w-4 h-4" aria-hidden="true" />
         </button>
-        <button v-if="wallpaper.active" type="button" @click="chatStore.toggleChat" class="flex h-11 w-11 items-center justify-center rounded-sm border border-medical-200 bg-medical-50 text-medical-600 hover:bg-medical-100" :aria-expanded="chatStore.isOpen" aria-label="聊天">
-          <MessageSquare class="h-4 w-4" aria-hidden="true" />
+        <button v-if="wallpaper.active" type="button" @click="chatStore.toggleChat" class="flex items-center justify-center w-11 h-11 border border-medical-200 bg-medical-50 hover:bg-medical-100 text-medical-600 transition-all rounded-sm" :aria-expanded="chatStore.isOpen" aria-label="聊天">
+          <MessageSquare class="w-4 h-4" aria-hidden="true" />
         </button>
         <!-- 精简模式按钮 -->
         <button
             v-if="!wallpaper.active"
             @click="uiStore.toggleLiteMode"
-            class="flex items-center justify-center w-11 h-11 border border-medical-200 bg-medical-50 hover:bg-medical-100 text-medical-600 transition-all rounded-sm"
+            class="hidden xl:flex flex items-center justify-center w-11 h-11 border border-medical-200 bg-medical-50 hover:bg-medical-100 text-medical-600 transition-all rounded-sm"
             title="精简模式"
             aria-label="进入精简模式"
         >
@@ -238,30 +258,53 @@ const handleSearchClick = () => {
 
         <button
             @click="uiStore.toggleTheme"
-            class="flex items-center justify-center w-11 h-11 border border-medical-200 bg-medical-50 hover:bg-medical-100 text-medical-600 transition-all rounded-sm"
+            class="hidden xl:flex flex items-center justify-center w-11 h-11 border border-medical-200 bg-medical-50 hover:bg-medical-100 text-medical-600 transition-all rounded-sm"
             :title="uiStore.theme === 'dark' ? '切换浅色模式' : '切换深色模式'"
             :aria-label="uiStore.theme === 'dark' ? '切换浅色模式' : '切换深色模式'"
         >
           <Sun v-if="uiStore.theme === 'dark'" class="w-4 h-4" />
           <Moon v-else class="w-4 h-4" />
         </button>
-        <button @click="replayTutorial" class="flex items-center justify-center w-11 h-11 border border-medical-200 bg-medical-50 hover:bg-medical-100 text-medical-600 transition-all rounded-sm" title="重看新手引导" aria-label="重看新手引导">
+        <button @click="replayTutorial" class="hidden xl:flex flex items-center justify-center w-11 h-11 border border-medical-200 bg-medical-50 hover:bg-medical-100 text-medical-600 transition-all rounded-sm" title="重看新手引导" aria-label="重看新手引导">
           <Sparkles class="w-4 h-4" />
         </button>
-        <button @click="emit('open-about')" class="flex items-center justify-center w-11 h-11 border border-medical-200 bg-medical-50 hover:bg-medical-100 text-medical-600 transition-all rounded-sm" title="使用说明" aria-label="使用说明">
+        <button @click="emit('open-about')" class="hidden xl:flex flex items-center justify-center w-11 h-11 border border-medical-200 bg-medical-50 hover:bg-medical-100 text-medical-600 transition-all rounded-sm" title="使用说明" aria-label="使用说明">
           <CircleHelp class="w-4 h-4" />
         </button>
-        <button @click="appearanceStore.open" class="flex items-center justify-center w-11 h-11 border border-medical-200 bg-medical-50 hover:bg-medical-100 text-medical-600 transition-all rounded-sm" title="自定义主题" aria-label="自定义主题">
+        <button @click="appearanceStore.open" class="hidden xl:flex flex items-center justify-center w-11 h-11 border border-medical-200 bg-medical-50 hover:bg-medical-100 text-medical-600 transition-all rounded-sm" title="自定义主题" aria-label="自定义主题">
           <Palette class="w-4 h-4" />
         </button>
 
-        <button id="tutorial-search" @click="handleSearchClick" class="flex items-center justify-center h-11 px-4 border border-accent bg-accent hover:bg-accent-hover font-bold text-sm text-accent-fg transition-all rounded-sm gap-2">
+        <button id="tutorial-search" @click="handleSearchClick" class="flex items-center justify-center h-11 px-4 max-xl:px-0 max-xl:w-11 border border-accent bg-accent hover:bg-accent-hover font-bold text-sm text-accent-fg transition-all rounded-sm gap-2">
           <Search class="w-4 h-4" />
-          <span>添加歌曲</span>
+          <span class="hidden xl:inline">添加歌曲</span>
+        </button>
+        <!-- md~lg：侧栏与菜单都还没常驻，用菜单按钮承接队列 / 在线用户等入口 -->
+        <button
+            type="button"
+            @click="toggleMobileMenu"
+            class="hidden max-xl:flex items-center justify-center w-11 h-11 bg-medical-50 border border-medical-200 text-medical-600 transition-colors rounded-sm"
+            :class="mobileMenuOpen ? 'bg-medical-200 text-medical-900 border-medical-300' : 'hover:bg-medical-100'"
+            :aria-expanded="mobileMenuOpen"
+            aria-controls="mobile-menu"
+            :aria-label="mobileMenuOpen ? '关闭菜单' : '打开菜单'"
+        >
+          <X v-if="mobileMenuOpen" class="w-5 h-5" />
+          <Menu v-else class="w-5 h-5" />
         </button>
       </div>
 
       <div class="room-header-compact flex md:hidden items-center gap-2 flex-shrink-0">
+        <button
+            v-if="wallpaper.active"
+            type="button"
+            @click="toggleWallpaper"
+            class="flex items-center justify-center w-11 h-11 bg-accent/10 border border-accent text-accent-text transition-colors rounded-sm"
+            aria-label="退出壁纸模式"
+            title="退出壁纸模式"
+        >
+          <ImageIcon class="w-5 h-5" aria-hidden="true" />
+        </button>
         <!-- 移动端聊天入口放在头部：不再用浮动 launcher，避免它压在歌词/曲目卡片和播放器上 -->
         <button
             id="tutorial-chat-mobile"
@@ -296,7 +339,7 @@ const handleSearchClick = () => {
     </header>
 
     <!-- 移动端菜单：放在 header 之外，避免被 header 的 z-50 堆叠上下文压在播放条下面 -->
-    <div v-if="!showLite && mobileMenuOpen" class="md:hidden fixed inset-0 z-[60] bg-scrim/55" @click="mobileMenuOpen = false"></div>
+    <div v-if="!showLite && mobileMenuOpen" class="xl:hidden fixed inset-0 z-[60] bg-scrim/55" @click="mobileMenuOpen = false"></div>
     <Transition name="drawer">
       <aside
           v-if="!showLite && mobileMenuOpen"
@@ -304,7 +347,7 @@ const handleSearchClick = () => {
           role="dialog"
           aria-modal="true"
           aria-label="菜单"
-          class="md:hidden fixed inset-y-0 right-0 z-[70] w-[min(18rem,calc(100vw-1rem))] bg-surface-1 border-l border-medical-200 shadow-2xl p-4 pb-[max(1rem,env(safe-area-inset-bottom))] flex flex-col gap-3 overflow-y-auto mp-scroll"
+          class="xl:hidden fixed inset-y-0 right-0 z-[70] w-[min(18rem,calc(100vw-1rem))] bg-surface-1 border-l border-medical-200 shadow-2xl p-4 pb-[max(1rem,env(safe-area-inset-bottom))] flex flex-col gap-3 overflow-y-auto mp-scroll"
       >
         <div class="flex items-center justify-between border-b border-medical-200 pb-3">
           <span class="font-mono text-xs font-bold text-medical-500">MENU</span>
@@ -347,8 +390,19 @@ const handleSearchClick = () => {
           <button v-if="!wallpaper.active" @click="uiStore.toggleLiteMode" class="flex items-center justify-center gap-2 min-h-11 p-3 border border-medical-200 text-medical-600">
             <Minimize2 class="w-4 h-4" /><span class="text-xs font-bold">精简</span>
           </button>
-          <button type="button" @click="toggleWallpaper" class="flex h-11 w-11 items-center justify-center rounded-sm border border-medical-200 bg-medical-50 text-medical-600 hover:bg-medical-100" :aria-label="wallpaper.active ? '退出壁纸模式' : '进入壁纸模式'" :title="wallpaper.active ? '退出壁纸模式' : '壁纸模式'">
-            <ImageIcon class="h-4 w-4" aria-hidden="true" />
+          <button
+              type="button"
+              @click="toggleWallpaper"
+              class="flex items-center justify-center gap-2 min-h-11 p-3 border text-xs font-bold transition-colors"
+              :class="wallpaper.active
+                ? 'border-accent bg-accent/10 text-accent-text'
+                : 'col-span-2 border-medical-200 text-medical-600 hover:border-accent hover:text-accent-text'"
+              :aria-pressed="wallpaper.active"
+              :aria-label="wallpaper.active ? '退出壁纸模式' : '进入壁纸模式'"
+              :title="wallpaper.active ? '退出壁纸模式' : '壁纸模式'"
+          >
+            <ImageIcon class="w-4 h-4" aria-hidden="true" />
+            <span>{{ wallpaper.active ? '退出沉浸' : '沉浸壁纸' }}</span>
           </button>
           <button type="button" @click="emit('open-about')" class="col-span-2 flex items-center justify-center gap-2 min-h-11 p-3 border border-medical-200 text-medical-600"><CircleHelp class="w-4 h-4" /><span class="text-xs font-bold">使用说明</span></button>
           <button type="button" @click="replayTutorial" class="col-span-2 flex items-center justify-center gap-2 min-h-11 p-3 border border-medical-200 text-medical-600"><Sparkles class="h-4 w-4" /><span class="text-xs font-bold">重看新手引导</span></button>
@@ -366,28 +420,28 @@ const handleSearchClick = () => {
 
     <!-- 2. 主体内容区 -->
     <div v-if="!showLite" class="flex-1 flex overflow-hidden relative">
-      <aside ref="leftPanel" data-wallpaper-edge="left" aria-label="在线用户" :class="{ 'wallpaper-edge-hidden': edgeHidden('left') }" :inert="edgeHidden('left')" class="w-64 bg-medical-50 border-r border-medical-200 hidden md:block">
+      <aside ref="leftPanel" data-wallpaper-edge="left" aria-label="在线用户" :class="{ 'wallpaper-edge-hidden': edgeHidden('left') }" :inert="edgeHidden('left')" class="w-64 bg-medical-50 border-r border-medical-200 hidden xl:block">
         <div class="h-full overflow-y-auto">
           <UserList />
         </div>
       </aside>
 
-      <main class="flex-1 bg-medical-100/30 relative flex flex-col overflow-hidden z-10">
+      <main class="flex-1 bg-medical-100/30 relative flex flex-col overflow-hidden z-10 min-w-0">
         <slot></slot>
       </main>
 
-      <aside ref="rightPanel" data-wallpaper-edge="right" aria-label="播放队列" :class="{ 'wallpaper-edge-hidden': edgeHidden('right') }" :inert="edgeHidden('right')" class="w-80 bg-surface-1 border-l border-medical-200 hidden md:block overflow-hidden">
+      <aside ref="rightPanel" data-wallpaper-edge="right" aria-label="播放队列" :class="{ 'wallpaper-edge-hidden': edgeHidden('right') }" :inert="edgeHidden('right')" class="w-80 bg-surface-1 border-l border-medical-200 hidden xl:block overflow-hidden">
         <QueueList />
       </aside>
 
       <Transition name="slide-fade">
-        <div v-if="mobileQueueOpen" class="md:hidden absolute inset-0 bg-surface-1 z-30 overflow-y-auto">
+        <div v-if="mobileQueueOpen" class="xl:hidden absolute inset-0 bg-surface-1 z-30 overflow-y-auto">
           <QueueList dismissible @close="mobileQueueOpen = false" />
         </div>
       </Transition>
 
       <Transition name="slide-fade">
-        <div v-if="mobileUserOpen" class="md:hidden absolute inset-0 bg-medical-50 z-30 overflow-y-auto">
+        <div v-if="mobileUserOpen" class="xl:hidden absolute inset-0 bg-medical-50 z-30 overflow-y-auto">
           <UserList dismissible @close="mobileUserOpen = false" />
         </div>
       </Transition>
@@ -485,8 +539,9 @@ const handleSearchClick = () => {
 
         <button type="button" @click="appearanceStore.open" class="flex w-full min-h-11 items-center justify-center gap-2 border border-medical-200 text-xs font-bold text-medical-600 hover:border-accent hover:text-accent-text"><Palette class="h-4 w-4" />自定义主题</button>
 
-        <button type="button" @click="toggleWallpaper" class="flex h-11 w-11 items-center justify-center rounded-sm border border-medical-200 bg-medical-50 text-medical-600 hover:bg-medical-100" aria-label="进入壁纸模式" title="壁纸模式">
+        <button type="button" @click="toggleWallpaper" class="flex w-full min-h-11 items-center justify-center gap-2 border border-medical-200 text-xs font-bold text-medical-600 hover:border-accent hover:text-accent-text" aria-label="进入壁纸模式" title="壁纸模式">
           <ImageIcon class="h-4 w-4" aria-hidden="true" />
+          沉浸壁纸模式
         </button>
 
         <!-- 退出动作（次级） -->

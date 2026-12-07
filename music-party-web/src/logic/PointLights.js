@@ -14,6 +14,7 @@
  *  - 低解析度畫布再放大：柔化天然，光斑使用预绘制精灵。
  */
 import { getVisualTheme } from './themeRuntime.js';
+import { VISUALIZER_GAIN_EVENT, clampVisualizerGain, getVisualizerGain } from './visualizerSettings.js';
 
 const COUNT = 16;
 const MIN_HZ = 20;
@@ -125,6 +126,8 @@ export class PointLights {
         this.time = 0;
         this.flash = 0;
         this.crowd = 0;
+        this.visualGain = getVisualizerGain();
+        this._gainHandler = null;
         this.animationId = null;
         this._last = 0;
         this.lights = this.seed();
@@ -213,6 +216,11 @@ export class PointLights {
                 if (accent.join(',') !== this._accentKey) this.buildSprites();
             };
             window.addEventListener('music-party:theme-change', this._themeHandler);
+            this._gainHandler = (e) => {
+                this.setGain(e?.detail?.gain ?? getVisualizerGain());
+            };
+            window.addEventListener(VISUALIZER_GAIN_EVENT, this._gainHandler);
+            this.setGain(getVisualizerGain());
         }
         this.start();
     }
@@ -222,12 +230,20 @@ export class PointLights {
             window.removeEventListener('music-party:theme-change', this._themeHandler);
             this._themeHandler = null;
         }
+        if (this._gainHandler && typeof window !== 'undefined') {
+            window.removeEventListener(VISUALIZER_GAIN_EVENT, this._gainHandler);
+            this._gainHandler = null;
+        }
         if (this.animationId) cancelAnimationFrame(this.animationId);
         this.animationId = null;
         this._observer?.disconnect();
         this._observer = null;
         this.canvas = null;
         this.ctx = null;
+    }
+
+    setGain(gain) {
+        this.visualGain = clampVisualizerGain(gain);
     }
 
     /** 预渲染 16×2 张宽柔光斑，不逐帧创建渐变。 */
@@ -297,7 +313,7 @@ export class PointLights {
             const bandEnd = (i + 1) / COUNT;
             // Retain the incumbent 18dB tilt: low −9dB, high +9dB.
             const tilt = Math.pow(10, (TILT_DB * (bandEnd - 0.5)) / 20);
-            const gain = (34 + 46 * bandEnd) * tilt;
+            const gain = (34 + 46 * bandEnd) * tilt * this.visualGain;
             const raw = pointLightBandEnergy(data, sampleRate, fftSize, fLo, fHi, gain);
             const target = pointLightLevel(raw);
             const rate = target > this.levels[i] ? attack : release;
