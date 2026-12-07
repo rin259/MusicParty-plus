@@ -73,6 +73,22 @@ export default {
           'Arial',
           'sans-serif'
         ],
+        lyric: [
+          'var(--font-lyric)',
+          '"Noto Sans SC"',
+          '"PingFang SC"',
+          '"Hiragino Sans GB"',
+          '"Microsoft YaHei"',
+          '"微软雅黑"',
+          'system-ui',
+          '-apple-system',
+          'BlinkMacSystemFont',
+          '"Segoe UI"',
+          'Roboto',
+          '"Helvetica Neue"',
+          'Arial',
+          'sans-serif'
+        ],
       },
       transitionTimingFunction: {
         soft: 'cubic-bezier(.22, 1, .36, 1)',

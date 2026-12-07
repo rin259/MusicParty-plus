@@ -2,24 +2,74 @@ import { CorePalette, argbFromHex, hexFromArgb } from '@material/material-color-
 
 export const APPEARANCE_KEY = 'mp_appearance_v1';
 export const APPEARANCE_BOOT_KEY = 'mp_appearance_boot_v1';
+export const FONT_SLOTS = ['sans', 'mono', 'lyric'];
 export const DEFAULT_FONT_STACKS = {
     sans: '"Noto Sans SC", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "微软雅黑", system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif',
-    mono: '"JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace, "PingFang SC", "Microsoft YaHei"'
+    mono: '"JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace, "PingFang SC", "Microsoft YaHei"',
+    lyric: '"Noto Sans SC", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "微软雅黑", system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif'
 };
-export const LOCAL_SANS_SUGGESTIONS = [
-    'PingFang SC', 'Microsoft YaHei', 'HarmonyOS Sans SC', 'MiSans',
-    'LXGW WenKai', 'Source Han Sans SC', 'Segoe UI', 'system-ui'
-];
-export const LOCAL_MONO_SUGGESTIONS = [
-    'Cascadia Mono', 'Consolas', 'SF Mono', 'Fira Code',
-    'Sarasa Mono SC', 'Maple Mono', 'ui-monospace'
-];
 const GENERIC_FONT_FAMILIES = new Set([
     'sans-serif', 'serif', 'monospace', 'system-ui', 'ui-sans-serif',
     'ui-serif', 'ui-monospace', 'cursive', 'fantasy'
 ]);
 const CSS_WIDE_KEYWORDS = new Set(['inherit', 'initial', 'unset', 'revert', 'revert-layer']);
 const SAFE_FONT_FAMILY_RE = /^[\p{L}\p{N}\s._+-]+$/u;
+const SAFE_LOLI_URL_RE = /^https:\/\/fonts\.loli\.net\/css2\?[A-Za-z0-9._~:/?#[\]@!$&'()*+,;=%-]+$/;
+const SAFE_ZEOSEVEN_ID_RE = /^[a-zA-Z0-9_-]{1,32}$/;
+const SAFE_UPLOAD_ID_RE = /^uf_[a-zA-Z0-9_-]{1,64}$/;
+const SAFE_UPLOAD_FAMILY_RE = /^mp-upload-[a-zA-Z0-9_-]{1,64}$/;
+
+export function isGenericFontFamily(value) {
+    if (typeof value !== 'string') return false;
+    return GENERIC_FONT_FAMILIES.has(value.trim().toLowerCase());
+}
+
+export function normalizeFontSource(raw, { strict = false } = {}) {
+    if (raw === undefined || raw === null) return null;
+    if (typeof raw !== 'object' || Array.isArray(raw)) {
+        if (strict) throw new Error('字体来源配置无效');
+        return null;
+    }
+    const provider = typeof raw.provider === 'string' ? raw.provider.trim().toLowerCase() : '';
+    if (provider === 'loli') {
+        const family = normalizeFontFamily(raw.family, { strict });
+        const url = typeof raw.url === 'string' ? raw.url.trim() : '';
+        if (!family || url.length > 300 || !SAFE_LOLI_URL_RE.test(url)) {
+            if (strict) throw new Error('fonts.loli.net 字体来源配置无效');
+            return null;
+        }
+        const displayName = normalizeFontFamily(raw.displayName) || family;
+        return { provider: 'loli', family, displayName, format: 'css', url };
+    }
+    if (provider === 'zeoseven') {
+        const id = typeof raw.id === 'string' ? raw.id.trim() : '';
+        const format = raw.format === 'woff2' ? 'woff2' : (raw.format === 'css' ? 'css' : '');
+        if (!SAFE_ZEOSEVEN_ID_RE.test(id) || !format) {
+            if (strict) throw new Error('ZeoSeven 字体来源配置无效');
+            return null;
+        }
+        const url = format === 'woff2'
+            ? `https://fontsapi.zeoseven.com/${id}/main.woff2`
+            : `https://fontsapi.zeoseven.com/${id}/main/result.css`;
+        const displayName = normalizeFontFamily(raw.displayName) || normalizeFontFamily(raw.family) || id;
+        const family = format === 'woff2'
+            ? `mp-zsft-${id}`
+            : (normalizeFontFamily(raw.family) || displayName);
+        return { provider: 'zeoseven', id, family, displayName, format, url };
+    }
+    if (provider === 'upload') {
+        const id = typeof raw.id === 'string' ? raw.id.trim() : '';
+        const family = typeof raw.family === 'string' ? raw.family.trim() : '';
+        if (!SAFE_UPLOAD_ID_RE.test(id) || !SAFE_UPLOAD_FAMILY_RE.test(family)) {
+            if (strict) throw new Error('导入字体来源配置无效');
+            return null;
+        }
+        const displayName = normalizeFontFamily(raw.displayName) || 'Custom Font';
+        return { provider: 'upload', id, family, displayName, format: 'upload' };
+    }
+    if (strict) throw new Error('不支持的字体来源类型');
+    return null;
+}
 
 export function normalizeFontFamily(value, { strict = false } = {}) {
     if (value === undefined || value === null || value === '') return '';
@@ -37,7 +87,7 @@ export function normalizeFontFamily(value, { strict = false } = {}) {
 }
 
 export function buildFontStack(family, kind = 'sans') {
-    const fallback = kind === 'mono' ? DEFAULT_FONT_STACKS.mono : DEFAULT_FONT_STACKS.sans;
+    const fallback = DEFAULT_FONT_STACKS[kind] || DEFAULT_FONT_STACKS.sans;
     const normalized = normalizeFontFamily(family);
     if (!normalized) return fallback;
     const lead = GENERIC_FONT_FAMILIES.has(normalized.toLowerCase())
@@ -50,7 +100,7 @@ export const DEFAULT_APPEARANCE = {
     version: 1, mode: 'system', source: 'manual', accent: '#f97316',
     light: { background: '#f9fafb', surface: '#ffffff' },
     dark: { background: '#0e1116', surface: '#161a22' },
-    fonts: { sans: '', mono: '' }
+    fonts: { sans: '', mono: '', lyric: '' }
 };
 export const THEME_PRESETS = [
     { name: '标志橙', color: '#f97316' }, { name: '海洋蓝', color: '#2563eb' },
@@ -109,15 +159,31 @@ export function normalizeAppearance(raw = {}, { strict = false } = {}) {
         for (const key of ['background', 'surface']) result[name][key] = color(raw[name]?.[key], DEFAULT_APPEARANCE[name][key]);
     }
     if (raw.fonts === undefined) {
-        result.fonts = { sans: '', mono: '' };
+        result.fonts = { sans: '', mono: '', lyric: '' };
     } else if (!raw.fonts || typeof raw.fonts !== 'object' || Array.isArray(raw.fonts)) {
         if (strict) throw new Error('字体配置格式无效');
-        result.fonts = { sans: '', mono: '' };
+        result.fonts = { sans: '', mono: '', lyric: '' };
     } else {
         result.fonts = {
             sans: normalizeFontFamily(raw.fonts.sans, { strict }),
-            mono: normalizeFontFamily(raw.fonts.mono, { strict })
+            mono: normalizeFontFamily(raw.fonts.mono, { strict }),
+            lyric: normalizeFontFamily(raw.fonts.lyric, { strict })
         };
+        if (raw.fonts.sources !== undefined && raw.fonts.sources !== null) {
+            if (typeof raw.fonts.sources !== 'object' || Array.isArray(raw.fonts.sources)) {
+                if (strict) throw new Error('字体来源配置格式无效');
+            } else {
+                const sources = {};
+                for (const slot of FONT_SLOTS) {
+                    if (!result.fonts[slot]) continue;
+                    const normalizedSource = normalizeFontSource(raw.fonts.sources[slot], { strict });
+                    if (normalizedSource) sources[slot] = normalizedSource;
+                }
+                if (Object.keys(sources).length) {
+                    result.fonts.sources = sources;
+                }
+            }
+        }
     }
     return result;
 }
@@ -168,9 +234,11 @@ export function buildTheme(appearance, resolvedMode = 'light', accentOverride = 
         tokens[`${name}-border`] = mixRgb(surface, tokens[name], 0.4);
         tokens[`${name}-fg`] = readableColor([255, 255, 255], [tokens[name]]);
     }
+    const fontSources = prefs.fonts.sources || {};
     const fonts = {
-        sans: buildFontStack(prefs.fonts.sans, 'sans'),
-        mono: buildFontStack(prefs.fonts.mono, 'mono')
+        sans: buildFontStack(fontSources.sans?.family || prefs.fonts.sans, 'sans'),
+        mono: buildFontStack(fontSources.mono?.family || prefs.fonts.mono, 'mono'),
+        lyric: buildFontStack(fontSources.lyric?.family || prefs.fonts.lyric, 'lyric')
     };
-    return { mode, tokens, fonts, background: rgbHex(background), accent, hover, glow: tokens['accent-glow'] };
+    return { mode, tokens, fonts, fontSources, background: rgbHex(background), accent, hover, glow: tokens['accent-glow'] };
 }

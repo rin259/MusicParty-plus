@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { APPEARANCE_KEY, APPEARANCE_BOOT_KEY, DEFAULT_APPEARANCE, DEFAULT_FONT_STACKS, normalizeHex, normalizeFontFamily, buildFontStack, normalizeAppearance, parseAppearance, buildTheme, contrast } from './theme.js';
+import { APPEARANCE_KEY, APPEARANCE_BOOT_KEY, DEFAULT_APPEARANCE, DEFAULT_FONT_STACKS, normalizeHex, normalizeFontFamily, normalizeFontSource, buildFontStack, normalizeAppearance, parseAppearance, buildTheme, contrast } from './theme.js';
 import { createThemeRuntime } from './themeRuntime.js';
 import { seedFromPixels, extractCoverColor } from './monet.js';
 
@@ -135,21 +135,95 @@ test('custom local fonts sanitize unsafe input, stay backward-compatible, and sy
     assert.ok(buildFontStack('Consolas', 'mono').startsWith('"Consolas", '));
     assert.ok(buildFontStack('system-ui', 'sans').startsWith('system-ui, '));
 
-    // Legacy v1 JSON without fonts field remains strictly valid
+    // Legacy v1 JSON without fonts field or without lyric field remains strictly valid
     const legacy = { ...DEFAULT_APPEARANCE };
     delete legacy.fonts;
     const parsedLegacy = parseAppearance(JSON.stringify(legacy));
-    assert.deepEqual(parsedLegacy.fonts, { sans: '', mono: '' });
+    assert.deepEqual(parsedLegacy.fonts, { sans: '', mono: '', lyric: '' });
+    const legacyTwoSlots = parseAppearance(JSON.stringify({ ...DEFAULT_APPEARANCE, fonts: { sans: 'PingFang SC', mono: 'Consolas' } }));
+    assert.deepEqual(legacyTwoSlots.fonts, { sans: 'PingFang SC', mono: 'Consolas', lyric: '' });
 
     const f = fakeRuntime();
-    f.runtime.preview({ ...DEFAULT_APPEARANCE, fonts: { sans: 'PingFang SC', mono: 'Consolas' } });
+    f.runtime.preview({ ...DEFAULT_APPEARANCE, fonts: { sans: 'PingFang SC', mono: 'Consolas', lyric: 'LXGW WenKai' } });
     assert.ok(f.css.get('--font-sans').startsWith('"PingFang SC", '));
     assert.ok(f.css.get('--font-mono').startsWith('"Consolas", '));
+    assert.ok(f.css.get('--font-lyric').startsWith('"LXGW WenKai", '));
     f.runtime.cancel();
     assert.equal(f.css.get('--font-sans'), DEFAULT_FONT_STACKS.sans);
-    f.runtime.save({ ...DEFAULT_APPEARANCE, fonts: { sans: 'MiSans', mono: 'Fira Code' } });
+    assert.equal(f.css.get('--font-lyric'), DEFAULT_FONT_STACKS.lyric);
+    f.runtime.save({ ...DEFAULT_APPEARANCE, fonts: { sans: 'MiSans', mono: 'Fira Code', lyric: 'Noto Serif SC' } });
     const boot = JSON.parse(f.storageMap.get(APPEARANCE_BOOT_KEY));
     assert.ok(boot.fonts.sans.startsWith('"MiSans", '));
     assert.ok(boot.fonts.mono.startsWith('"Fira Code", '));
+    assert.ok(boot.fonts.lyric.startsWith('"Noto Serif SC", '));
     f.runtime.dispose();
+});
+
+test('font sources validate provider whitelists, canonicalize zeoseven URLs, and drive font stacks', () => {
+    const loli = normalizeFontSource({
+        provider: 'loli',
+        family: 'Noto Serif SC',
+        url: 'https://fonts.loli.net/css2?family=Noto+Serif+SC:wght@400;700&display=swap'
+    }, { strict: true });
+    assert.equal(loli.provider, 'loli');
+    assert.equal(loli.format, 'css');
+
+    // Reject untrusted remote URL in strict mode
+    assert.throws(() => normalizeFontSource({
+        provider: 'loli',
+        family: 'Evil',
+        url: 'https://evil.example/font.css'
+    }, { strict: true }));
+    assert.equal(normalizeFontSource({
+        provider: 'loli',
+        family: 'Evil',
+        url: 'https://evil.example/font.css'
+    }), null);
+
+    // ZeoSeven always reconstructs canonical URL and rejects traversal ids
+    const zsftCss = normalizeFontSource({
+        provider: 'zeoseven',
+        id: '309',
+        family: 'KingHwaOldSong',
+        displayName: '京华老宋体',
+        format: 'css',
+        url: 'https://evil.example/ignored.css'
+    }, { strict: true });
+    assert.equal(zsftCss.url, 'https://fontsapi.zeoseven.com/309/main/result.css');
+    assert.equal(zsftCss.family, 'KingHwaOldSong');
+
+    const zsftWoff2 = normalizeFontSource({
+        provider: 'zeoseven',
+        id: '1001',
+        displayName: '秋浮繁星体',
+        format: 'woff2'
+    }, { strict: true });
+    assert.equal(zsftWoff2.url, 'https://fontsapi.zeoseven.com/1001/main.woff2');
+    assert.equal(zsftWoff2.family, 'mp-zsft-1001');
+
+    assert.throws(() => normalizeFontSource({ provider: 'zeoseven', id: '../bad', format: 'css' }, { strict: true }));
+
+    // Upload source
+    const upload = normalizeFontSource({
+        provider: 'upload',
+        id: 'uf_abc123',
+        family: 'mp-upload-uf_abc123',
+        displayName: 'MyFont'
+    }, { strict: true });
+    assert.equal(upload.format, 'upload');
+    assert.equal(upload.url, undefined);
+
+    // buildTheme uses resolved CSS family from fontSources when present
+    const theme = buildTheme({
+        ...DEFAULT_APPEARANCE,
+        fonts: {
+            sans: '京华老宋体',
+            mono: '秋浮繁星体',
+            lyric: 'Noto Serif SC',
+            sources: { sans: zsftCss, mono: zsftWoff2, lyric: loli }
+        }
+    });
+    assert.ok(theme.fonts.sans.startsWith('"KingHwaOldSong", '));
+    assert.ok(theme.fonts.mono.startsWith('"mp-zsft-1001", '));
+    assert.ok(theme.fonts.lyric.startsWith('"Noto Serif SC", '));
 });

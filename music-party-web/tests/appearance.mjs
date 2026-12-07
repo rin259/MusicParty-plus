@@ -13,17 +13,41 @@ try {
     const origin = `http://127.0.0.1:${server.httpServer.address().port}`;
     browser = await chromium.launch({ headless: true, ...(process.env.CHROMIUM_PATH ? { executablePath: process.env.CHROMIUM_PATH } : {}), args: ['--no-sandbox'] });
     const context = await browser.newContext({ viewport: { width: 1200, height: 900 }, colorScheme: 'light' });
+    let fontMatchCalls = 0;
     await context.route(`${origin}/api/**`, route => {
-        const path = new URL(route.request().url()).pathname;
+        const reqUrl = new URL(route.request().url());
+        const path = reqUrl.pathname;
         const room = { id: 'main', name: '主题测试房间', visibility: 'public', hasPassword: false, onlineCount: 0 };
-        const data = path.includes('/lyric/') ? '' : path === '/api/config' ? { authorName: 'ThorNex', backWords: 'MUSIC PARTY' }
-            : path.includes('/rooms') ? [room]
-                : path.includes('/search/albums') ? [{ id: 'album', name: '一张专辑', artist: '歌手', trackCount: 1 }]
-                    : path === '/api/search' ? [{ id: 'song', name: 'Test Song', artists: ['Artist'], platform: 'netease', duration: 1000 }] : [];
+        let data;
+        if (path === '/api/fonts/match') {
+            fontMatchCalls++;
+            const q = (reqUrl.searchParams.get('name') || '').trim();
+            data = q === '霞鹜文楷'
+                ? { matched: true, provider: 'zeoseven', id: '292', family: '霞鹜文楷', displayName: '霞鹜文楷', format: 'css', url: 'https://fontsapi.zeoseven.com/292/main/result.css', catalogReady: true, catalogVersion: 'test' }
+                : { matched: false, provider: null, id: null, family: null, displayName: null, format: null, url: null, catalogReady: true, catalogVersion: 'test' };
+        } else {
+            data = path.includes('/lyric/') ? '' : path === '/api/config' ? { authorName: 'ThorNex', backWords: 'MUSIC PARTY' }
+                : path.includes('/rooms') ? [room]
+                    : path.includes('/search/albums') ? [{ id: 'album', name: '一张专辑', artist: '歌手', trackCount: 1 }]
+                        : path === '/api/search' ? [{ id: 'song', name: 'Test Song', artists: ['Artist'], platform: 'netease', duration: 1000 }] : [];
+        }
         return route.fulfill({ json: data });
     });
     await context.route('https://fonts.googleapis.com/**', route => route.abort());
     await context.route('https://fonts.gstatic.com/**', route => route.abort());
+    await context.route('https://fonts.loli.net/**', route => route.abort());
+    await context.route('https://gstatic.loli.net/**', route => route.abort());
+    await context.route('https://fontsapi.zeoseven.com/**', route => {
+        if (route.request().url() === 'https://fontsapi.zeoseven.com/292/main/result.css') {
+            return route.fulfill({
+                status: 200,
+                contentType: 'text/css; charset=utf-8',
+                headers: { 'access-control-allow-origin': '*' },
+                body: '@font-face{font-family:"LXGW WenKai";src:local("serif");}'
+            });
+        }
+        return route.abort();
+    });
     await context.addInitScript(() => localStorage.setItem('mp_tutorial_done_v1', 'true'));
     await context.route(`${origin}/cover-blue.svg`, route => route.fulfill({ contentType: 'image/svg+xml', body: '<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64"><rect width="64" height="64" fill="#205be0"/></svg>' }));
     await context.route(`${origin}/cover-red.svg`, route => route.fulfill({ contentType: 'image/svg+xml', body: '<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64"><rect width="64" height="64" fill="#e02535"/></svg>' }));
@@ -38,6 +62,24 @@ try {
     await page.getByRole('button', { name: '自定义主题', exact: true }).click();
     const dialog = page.getByRole('dialog', { name: '外观与主题' });
     await dialog.waitFor();
+    assert.equal(await dialog.getByRole('button', { name: 'PingFang SC', exact: true }).count(), 0, 'preset font suggestion buttons removed');
+    assert.equal(await dialog.getByLabel('导入字体文件', { exact: true }).count(), 1, 'font file import control present');
+    // Online font match: ZeoSeven CSS resolves actual declared font-family ("LXGW WenKai") and caches match result.
+    assert.equal(await dialog.getByLabel('等宽字体 (Mono)', { exact: true }).count(), 1, 'mono font input present');
+    assert.equal(await dialog.getByLabel('歌词字体 (Lyric)', { exact: true }).count(), 1, 'lyric font input present');
+    await dialog.getByLabel('界面字体 (Sans)', { exact: true }).fill('霞鹜文楷');
+    await page.waitForTimeout(150);
+    assert.equal(fontMatchCalls, 0, 'typing alone must not hit online font index');
+    await dialog.getByRole('button', { name: '搜索匹配', exact: true }).first().click();
+    await dialog.getByText('来源：ZeoSeven Fonts（霞鹜文楷）', { exact: true }).waitFor();
+    assert.ok((await page.evaluate(() => document.documentElement.style.getPropertyValue('--font-sans'))).startsWith('"LXGW WenKai", '));
+    assert.equal(fontMatchCalls, 1, 'online font match hits backend once');
+    // Independent lyric font updates --font-lyric without altering --font-mono
+    await dialog.getByLabel('歌词字体 (Lyric)', { exact: true }).fill('serif');
+    assert.ok((await page.evaluate(() => document.documentElement.style.getPropertyValue('--font-lyric'))).startsWith('serif, '));
+    assert.ok(!(await page.evaluate(() => document.documentElement.style.getPropertyValue('--font-mono'))).startsWith('serif, '));
+    await dialog.getByRole('button', { name: '恢复默认', exact: true }).nth(0).click();
+    await dialog.getByRole('button', { name: '恢复默认', exact: true }).nth(2).click();
     await dialog.getByRole('button', { name: '海洋蓝', exact: true }).click();
     assert.equal(await accent(), '37 99 235'); assert.equal(await pref(), null, 'preview does not persist');
     await page.keyboard.press('Escape');
@@ -103,7 +145,7 @@ try {
             return width >= 768 || !!mobileLayout;
         }, width);
         await page.waitForFunction(() => window.appearanceFixture && document.querySelector('header'));
-        if (width < 768) {
+        if (width < 1280) {
             await page.getByRole('button', { name: '打开菜单', exact: true }).click();
             await page.getByRole('button', { name: '关闭菜单', exact: true }).first().waitFor();
         }
@@ -122,7 +164,7 @@ try {
         for (let i = 0; i < 25; i++) { await page.keyboard.press('Tab'); assert.ok(await dialog.evaluate(el => el.contains(document.activeElement))); }
         if (output) await page.screenshot({ path: `${output}/settings-${width}.png` });
         await dialog.getByRole('button', { name: '保存设置', exact: true }).click();
-        if (width < 768) {
+        if (width < 1280) {
             await page.getByRole('button', { name: '关闭菜单', exact: true }).last().click();
             await page.locator('#mobile-menu').waitFor({ state: 'hidden' });
         }
@@ -137,7 +179,7 @@ try {
     await dialog.getByRole('button', { name: '取消', exact: true }).click();
     assert.equal((await pref()).accent, '#0891b2', 'cancelled reset must retain last saved theme');
     await page.evaluate(() => { window.appearanceFixture.ui.isLiteMode = false; });
-    await page.setViewportSize({ width: 1200, height: 850 });
+    await page.setViewportSize({ width: 1280, height: 850 });
     // All modal surfaces read the same tokens, including admin and search.
     await page.getByRole('button', { name: '添加歌曲', exact: true }).click();
     const searchDialog = page.getByRole('dialog', { name: '添加歌曲', exact: true });
