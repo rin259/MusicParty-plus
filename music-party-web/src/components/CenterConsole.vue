@@ -7,8 +7,7 @@
           // 只会把歌词/队列裁掉，内层那个 overflow-y-auto 根本收不到溢出。
           'overflow-y-auto mp-scroll overscroll-contain': isMobile && !wallpaper.active,
           'overflow-hidden': !isMobile || wallpaper.active,
-          'wallpaper-console': wallpaper.active,
-          'wallpaper-console-compact': wallpaper.active && isMobile && !isBedside,
+          'wallpaper-console-compact': isPortraitWallpaper,
           'bedside-console': isBedside
       }"
   >
@@ -114,9 +113,9 @@
       </div>
     </div>
 
-    <!-- 移动端：独立纵向流式布局。桌面那套绝对定位的歌词/遥测/封面在窄屏会互相压叠，
-         这里不再复用，改为封面 → 标题 → 歌词/曲目信息 的自然顺序，内容可滚动。 -->
-    <div v-else-if="isMobile" class="relative h-full overflow-y-auto mp-scroll">
+    <!-- 竖屏/移动端：独立纵向流式布局（普通模式下 width < 768，或沉浸模式下宽高比 < 0.8）。
+         桌面那套绝对定位的歌词/遥测/封面在窄屏或竖屏沉浸下会互相压叠，改为封面 → 标题 → 歌词/曲目信息的自然顺序，内容可滚动。 -->
+    <div v-else-if="isPortraitLayout" class="relative h-full overflow-y-auto mp-scroll">
       <div aria-hidden="true" class="pointer-events-none absolute inset-0 opacity-40">
         <div class="absolute inset-0 bg-[linear-gradient(rgb(var(--medical-900)/0.04)_1px,transparent_1px),linear-gradient(90deg,rgb(var(--medical-900)/0.04)_1px,transparent_1px)] bg-[size:32px_32px]"></div>
       </div>
@@ -292,7 +291,7 @@
     </div>
 
     <!-- LAYER 2.5: live chat danmaku. It is visual-only and never blocks playback controls. -->
-    <div v-show="!wallpaper.active" aria-hidden="true" class="absolute inset-0 z-20 overflow-hidden pointer-events-none">
+    <div aria-hidden="true" class="absolute inset-0 z-20 overflow-hidden pointer-events-none">
       <!-- 统一单侧弹出：原 lane%5 对双轨渲染导致 3/5 的弹幕被静默丢弃 -->
       <TransitionGroup name="danmaku" tag="div" class="danmaku-lane left-[4%] md:left-[8%]">
         <div v-for="message in danmakuMessages" :key="message.instanceId" class="danmaku-item max-w-[38vw] md:max-w-[30vw] truncate rounded-full border border-white/50 bg-scrim/75 px-3 py-1.5 text-xs text-white shadow-lg backdrop-blur-sm">
@@ -321,15 +320,11 @@
             @like="handleCoverClick"
         />
       </div>
-      <div v-if="wallpaper.active && player.nowPlaying" class="wallpaper-track px-4 text-center">
-        <h2 class="line-clamp-2 text-[clamp(1.25rem,3vmin,2.25rem)] font-bold leading-tight text-medical-900">{{ player.nowPlaying.music.name }}</h2>
-        <p class="mt-1 truncate text-sm text-medical-600">{{ player.nowPlaying.music.artists.join(' / ') }}</p>
-      </div>
     </div>
     </div>
     <!-- 右侧：音频遥测（真实测量；B1 三频段电平 + B4 带时间戳的滚动日志）；横屏沉浸态附带磨砂背板并位于歌词之上 -->
     <div
-        v-if="isBedside || !isMobile || wallpaper.active"
+        v-if="wallpaper.active || !isMobile"
         :class="isBedside
             ? 'bedside-bottom-right-dock pointer-events-none absolute bottom-[max(0.75rem,env(safe-area-inset-bottom))] right-[max(0.75rem,env(safe-area-inset-right))] z-30 flex items-end gap-2.5'
             : 'contents'"
@@ -435,7 +430,7 @@ const userStore = useUserStore();
 const player = usePlayerStore();
 const wallpaper = useWallpaperStore();
 const uiStore = useUiStore();
-const { width, height, isBedside, showFullscreenButton, enterFullscreen } = useBedsideMode();
+const { width, height, isBedside, isPortraitWallpaper, showFullscreenButton, enterFullscreen } = useBedsideMode();
 const canvasRef = ref(null);
 const wordRef = ref(null);
 const lightsRef = ref(null);
@@ -461,6 +456,8 @@ const coverBoxRef = ref(null);
 const resolveCoverEl = () => coverBoxRef.value?.el || coverBoxRef.value || null;
 const currentCover = computed(() => player.nowPlaying?.music.coverUrl);
 const isMobile = computed(() => width.value < 768);
+// 竖屏/移动端纵向布局：普通模式下宽度 < 768px，或沉浸模式下宽高比 < 0.8
+const isPortraitLayout = computed(() => isPortraitWallpaper.value || isMobile.value);
 
 // 无歌词时（B站 / SoundCloud / YouTube）不留空白：显示可核对的曲目事实，
 // 同时把「解析/缓存/队列」这些真实状态露出来。
@@ -720,11 +717,10 @@ watch([telemetryRef, srRef], ([root, summary]) => telemetry.attach(root, summary
 // crossing without remounting CenterConsole. Own resources by node identity,
 // not just by this component's first onMounted.
 //
-// The cover is observed alongside the canvas because wallpaper mode resizes it
-// over a 500ms transition and layoutRings() derives the ring geometry from the
-// cover's width. Watching only the canvas froze that geometry at the
-// pre-transition size, so after switching modes the rings no longer matched the
-// cover until some unrelated resize happened to re-run the layout.
+// The cover is observed alongside the canvas because its size responds to
+// viewport and Bedside layout changes, and layoutRings() derives the ring
+// geometry from the cover's width. Watching only the canvas could leave ring
+// geometry out of sync with the cover after a resize or mode transition.
 watch(canvasRef, (canvas) => {
   resizeObserver?.disconnect();
   resizeObserver = null;
@@ -810,11 +806,6 @@ onUnmounted(() => {
 </script>
 
 <style scoped>
-.wallpaper-console { --wallpaper-cover-size: clamp(8rem, 46vmin, 32rem); }
-.wallpaper-console:not(.bedside-console) .studio-cover { width: var(--wallpaper-cover-size); height: auto; aspect-ratio: 1; }
-.wallpaper-console:not(.wallpaper-console-compact):not(.bedside-console) :is(.console-lyrics, .console-telemetry) {
-  max-width: calc((100% - var(--wallpaper-cover-size)) / 2 - 3rem);
-}
 .bedside-stage {
   --bedside-cover: clamp(150px, min(58dvh, 30vw), 500px);
   --bedside-left-inset: max(env(safe-area-inset-left), 6vw);
@@ -878,9 +869,8 @@ onUnmounted(() => {
   width: min(20rem, calc(100% - 1.5rem));
   margin: 0 auto .75rem;
 }
-.wallpaper-track { position: absolute; top: calc(100% + clamp(.75rem, 2.5vmin, 1.5rem)); width: var(--wallpaper-cover-size); }
-@media (max-width: 767px) {
-  .wallpaper-console .mobile-cover { max-width: min(72vw, 43dvh, 20rem); }
+.wallpaper-console-compact .mobile-cover {
+  max-width: min(72vw, 43dvh, 20rem);
 }
 
 .danmaku-lane {

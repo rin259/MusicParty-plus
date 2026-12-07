@@ -5,6 +5,7 @@ import {
     isBedsideActive,
     isBedsideViewport,
     isMobileUserAgent,
+    isPortraitWallpaperActive,
     shouldShowFullscreenButton
 } from '../logic/bedsideMode.js';
 
@@ -46,6 +47,12 @@ export function useBedsideMode() {
     const isBedsideEligible = computed(() => isBedsideViewport(width.value, height.value));
 
     const isBedside = computed(() => isBedsideActive({
+        wallpaperActive: wallpaper.active,
+        width: width.value,
+        height: height.value
+    }));
+
+    const isPortraitWallpaper = computed(() => isPortraitWallpaperActive({
         wallpaperActive: wallpaper.active,
         width: width.value,
         height: height.value
@@ -116,6 +123,7 @@ export function useBedsideMode() {
         isLandscape,
         isBedsideEligible,
         isBedside,
+        isPortraitWallpaper,
         fullscreenSupported,
         isFullscreen,
         isStandalone,
