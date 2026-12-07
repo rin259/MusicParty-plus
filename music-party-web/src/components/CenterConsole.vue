@@ -13,7 +13,7 @@
       }"
   >
 
-    <!-- 移动端横屏沉浸模式（Bedside Mode）：仅移动设备 UA + 横屏 + 沉浸模式生效 -->
+    <!-- 横屏/宽屏沉浸模式（Bedside Mode）：所有设备在沉浸模式且宽高比 >= 0.8 时生效 -->
     <div v-if="isBedside" ref="bedsideStageRef" class="bedside-stage relative h-full w-full overflow-hidden">
       <!-- LAYER 0: 继承方格网格与可视化点光源，不显示 MUSIC PARTY 字标 -->
       <div class="pointer-events-none absolute inset-0 z-0">
@@ -72,7 +72,7 @@
           <BedsideMarquee
               tag="h2"
               :text="player.nowPlaying?.music.name || '系统待机'"
-              text-class="text-[clamp(1.05rem,min(3.6dvh,3.1vw),1.55rem)] font-bold leading-tight tracking-tight text-medical-900"
+              text-class="text-[clamp(1.05rem,min(3.6dvh,3.1vw),2rem)] font-bold leading-tight tracking-tight text-medical-900"
               class="bedside-title-marquee"
           />
           <button
@@ -86,10 +86,10 @@
           <BedsideMarquee
               tag="p"
               :text="player.nowPlaying?.music.artists?.join(', ') || '选择一首歌，或者等下一首'"
-              text-class="text-[clamp(0.68rem,min(2dvh,1.8vw),0.82rem)] leading-tight text-medical-500"
+              text-class="text-[clamp(0.68rem,min(2dvh,1.8vw),1rem)] leading-tight text-medical-500"
               class="bedside-artist-marquee"
           />
-          <div class="bedside-req-by self-end translate-y-[1px] max-w-[9rem] truncate text-right font-mono text-[clamp(0.5rem,1.45dvh,0.5625rem)] leading-tight text-medical-500">
+          <div class="bedside-req-by self-end translate-y-[1px] max-w-[11rem] truncate text-right font-mono text-[clamp(0.5rem,1.45dvh,0.72rem)] leading-tight text-medical-500">
             <template v-if="player.nowPlaying?.enqueuedById">
               REQ_BY {{ userStore.resolveName(player.nowPlaying.enqueuedById, player.nowPlaying.enqueuedByName) }}
             </template>
@@ -100,11 +100,12 @@
         <StudioCover
             ref="coverBoxRef"
             cover-class="w-full aspect-square"
-            :is-hovering="false"
+            :is-hovering="!isMobile && isHovering"
             :is-bursting="isBursting"
             :has-liked="hasLiked"
-            :allow-hover="false"
+            :allow-hover="!isMobile"
             :interactive-attr="true"
+            @hover-change="v => (isHovering = v)"
             @like="handleCoverClick"
         />
 
@@ -384,7 +385,7 @@
         </div>
       </div>
 
-      <!-- 仅在需要时出现：移动端横屏沉浸态 + 浏览器支持全屏 + 当前未全屏 + 非独立 PWA -->
+      <!-- 仅在需要时出现：移动端 + Bedside 沉浸态 + 浏览器支持全屏 + 当前未全屏 + 非独立 PWA（桌面端按 F11） -->
       <button
           v-if="showFullscreenButton"
           type="button"
@@ -632,7 +633,7 @@ const refreshVisualizerMetrics = () => {
     };
     canvas.style.width = `${plan.canvasSize}px`;
     canvas.style.height = `${plan.canvasSize}px`;
-    visualizer.fitResolution(1400);
+    visualizer.fitResolution(2048);
     visualizer.layoutCustomRings(plan.radiiCss);
     updateBedsideTelemetryScale(vh);
     return;
@@ -815,7 +816,7 @@ onUnmounted(() => {
   max-width: calc((100% - var(--wallpaper-cover-size)) / 2 - 3rem);
 }
 .bedside-stage {
-  --bedside-cover: clamp(150px, min(58dvh, 30vw), 310px);
+  --bedside-cover: clamp(150px, min(58dvh, 30vw), 500px);
   --bedside-left-inset: max(env(safe-area-inset-left), 6vw);
   --bedside-lyric-left: max(51%, calc(var(--bedside-left-inset) + var(--bedside-cover) + 12vw));
 }
@@ -846,6 +847,29 @@ onUnmounted(() => {
 }
 .bedside-telemetry [data-meta="link"] {
   font-size: 8px;
+}
+@media (min-width: 1024px) and (min-height: 640px) {
+  .bedside-telemetry {
+    width: 224px;
+    font-size: 9.5px;
+    line-height: 1.2;
+  }
+  .bedside-telemetry > .relative {
+    gap: 3px;
+    padding: 6px 8px;
+  }
+  .bedside-telemetry [data-band] > span:nth-child(2) {
+    height: 5px;
+  }
+  .bedside-telemetry .telem-value {
+    font-size: 10px;
+  }
+  .bedside-telemetry [data-line] {
+    font-size: 8.5px;
+  }
+  .bedside-telemetry [data-meta="link"] {
+    font-size: 8.5px;
+  }
 }
 .wallpaper-console-compact { display: grid; grid-template-rows: minmax(0, 1fr) auto; }
 .wallpaper-console-compact .console-telemetry {

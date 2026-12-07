@@ -43,7 +43,7 @@ test('isMobileUserAgent distinguishes mobile UAs from desktop UAs', () => {
     assert.equal(isMobileUserAgent(null), false);
 });
 
-test('isBedsideActive requires wallpaper mode, mobile UA, and width / height >= 0.8', () => {
+test('isBedsideActive requires wallpaper mode and width / height >= 0.8 regardless of UA', () => {
     assert.equal(isBedsideViewport(956, 440), true);
     assert.equal(isBedsideViewport(680, 800), true); // unfolded foldable portrait (0.85)
     assert.equal(isBedsideViewport(800, 1000), true); // exact 0.8 boundary
@@ -53,26 +53,33 @@ test('isBedsideActive requires wallpaper mode, mobile UA, and width / height >= 
     assert.equal(isBedsideActive({ wallpaperActive: true, mobileUA: true, width: 956, height: 440 }), true);
     assert.equal(isBedsideActive({ wallpaperActive: true, mobileUA: true, width: 680, height: 800 }), true);
     assert.equal(isBedsideActive({ wallpaperActive: true, mobileUA: true, width: 500, height: 500 }), true);
-    assert.equal(isBedsideActive({ wallpaperActive: true, mobileUA: false, width: 956, height: 440 }), false);
+    assert.equal(isBedsideActive({ wallpaperActive: true, mobileUA: false, width: 1920, height: 1080 }), true);
+    assert.equal(isBedsideActive({ wallpaperActive: true, mobileUA: false, width: 956, height: 440 }), true);
+    assert.equal(isBedsideActive({ wallpaperActive: true, width: 1280, height: 800 }), true);
+    assert.equal(isBedsideActive({ wallpaperActive: true, mobileUA: false, width: 440, height: 956 }), false);
     assert.equal(isBedsideActive({ wallpaperActive: true, mobileUA: true, width: 440, height: 956 }), false);
     assert.equal(isBedsideActive({ wallpaperActive: false, mobileUA: true, width: 956, height: 440 }), false);
+    assert.equal(isBedsideActive({ wallpaperActive: false, width: 1920, height: 1080 }), false);
 });
 
-test('shouldShowFullscreenButton only returns true when needed', () => {
+test('shouldShowFullscreenButton only returns true on mobile devices when needed', () => {
     assert.equal(shouldShowFullscreenButton({
-        isBedside: true, fullscreenSupported: true, isFullscreen: false, isStandalone: false
+        isBedside: true, isMobileDevice: true, fullscreenSupported: true, isFullscreen: false, isStandalone: false
     }), true);
     assert.equal(shouldShowFullscreenButton({
-        isBedside: false, fullscreenSupported: true, isFullscreen: false, isStandalone: false
+        isBedside: true, isMobileDevice: false, fullscreenSupported: true, isFullscreen: false, isStandalone: false
     }), false);
     assert.equal(shouldShowFullscreenButton({
-        isBedside: true, fullscreenSupported: false, isFullscreen: false, isStandalone: false
+        isBedside: false, isMobileDevice: true, fullscreenSupported: true, isFullscreen: false, isStandalone: false
     }), false);
     assert.equal(shouldShowFullscreenButton({
-        isBedside: true, fullscreenSupported: true, isFullscreen: true, isStandalone: false
+        isBedside: true, isMobileDevice: true, fullscreenSupported: false, isFullscreen: false, isStandalone: false
     }), false);
     assert.equal(shouldShowFullscreenButton({
-        isBedside: true, fullscreenSupported: true, isFullscreen: false, isStandalone: true
+        isBedside: true, isMobileDevice: true, fullscreenSupported: true, isFullscreen: true, isStandalone: false
+    }), false);
+    assert.equal(shouldShowFullscreenButton({
+        isBedside: true, isMobileDevice: true, fullscreenSupported: true, isFullscreen: false, isStandalone: true
     }), false);
 });
 

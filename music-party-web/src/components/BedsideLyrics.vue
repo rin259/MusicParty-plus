@@ -25,7 +25,7 @@
                   item.isActive ? 'font-bold' : 'font-medium',
                   hasSecondary ? 'text-xs leading-[1.25] line-clamp-1' : 'text-[13px] leading-[1.35] line-clamp-2'
                 ]
-              : 'text-[clamp(1rem,min(3.6dvh,3.1vw),1.55rem)] font-bold leading-snug'"
+              : 'text-[clamp(1rem,min(3.6dvh,3.1vw),2.15rem)] font-bold leading-snug'"
       >
         {{ item.primary }}
       </div>
@@ -34,7 +34,7 @@
           class="bedside-lyric-secondary font-normal text-medical-500"
           :class="isPortrait
               ? 'mt-0.5 text-[10px] leading-[1.2] line-clamp-1'
-              : 'mt-1 whitespace-pre-line text-[clamp(0.78rem,min(2.5dvh,2.2vw),1.1rem)] leading-snug break-words'"
+              : 'mt-1 whitespace-pre-line text-[clamp(0.78rem,min(2.5dvh,2.2vw),1.35rem)] leading-snug break-words'"
       >
         {{ item.secondary }}
       </div>
@@ -93,7 +93,6 @@ const setRowEl = (id, el) => {
 
 const groups = computed(() => groupBilingualLyrics(props.lines));
 const hasSecondary = computed(() => groups.value.some(group => Boolean(group.secondary)));
-const rowGapPx = computed(() => (isPortrait.value ? (hasSecondary.value ? 6 : 10) : 18));
 const enterOffsetPx = computed(() => (isPortrait.value ? 24 : 42));
 const exitEdgePadding = computed(() => (isPortrait.value ? 28 : 64));
 const activeGroupIndex = computed(() => findActiveGroupIndex(groups.value, props.activeIndex));
@@ -179,6 +178,11 @@ function measureHeights(slice) {
     });
 }
 
+function getRowGapPx() {
+    if (isPortrait.value) return hasSecondary.value ? 6 : 10;
+    const h = viewportRef.value?.clientHeight || 0;
+    return h >= 700 ? 24 : 18;
+}
 function stopLoop() {
     if (rafId !== null && typeof cancelAnimationFrame === 'function') {
         cancelAnimationFrame(rafId);
@@ -272,7 +276,7 @@ async function syncLayout({ instant = false, oldSlice = [], direction = 1 } = {}
     }
 
     const heights = measureHeights(slice);
-    const targets = computeCenteredLyricTargets(slice, heights, rowGapPx.value);
+    const targets = computeCenteredLyricTargets(slice, heights, getRowGapPx());
     const now = performance.now();
     const activeIds = new Set(slice.map(item => item.id));
     const blurEnabled = useBlur.value;

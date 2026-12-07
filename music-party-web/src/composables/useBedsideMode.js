@@ -43,11 +43,10 @@ export function useBedsideMode() {
     });
 
     const isLandscape = computed(() => width.value > height.value);
-    const isBedsideEligible = computed(() => isMobileDevice.value && isBedsideViewport(width.value, height.value));
+    const isBedsideEligible = computed(() => isBedsideViewport(width.value, height.value));
 
     const isBedside = computed(() => isBedsideActive({
         wallpaperActive: wallpaper.active,
-        mobileUA: isMobileDevice.value,
         width: width.value,
         height: height.value
     }));
@@ -64,6 +63,7 @@ export function useBedsideMode() {
 
     const showFullscreenButton = computed(() => shouldShowFullscreenButton({
         isBedside: isBedside.value,
+        isMobileDevice: isMobileDevice.value,
         fullscreenSupported: fullscreenSupported.value,
         isFullscreen: isFullscreen.value,
         isStandalone: isStandalone.value

@@ -33,7 +33,7 @@ const adminStore = useAdminStore();
 const appearanceStore = useAppearanceStore();
 const { success } = useToast();
 const wallpaper = useWallpaperStore();
-const { isBedsideEligible, isBedside, enterFullscreen, exitFullscreen } = useBedsideMode();
+const { isBedside, exitFullscreen } = useBedsideMode();
 const showLite = computed(() => uiStore.isLiteMode && !wallpaper.active);
 const layout = ref(null);
 const wallpaperButton = ref(null);
@@ -53,13 +53,7 @@ async function toggleWallpaper(event) {
   const shouldRestoreFocus = event.detail === 0;
   const entering = !wallpaper.active;
   wallpaper.active = entering;
-  if (entering) {
-    // Scheme B: if already in a Bedside-eligible viewport (mobile UA + width/height >= 0.8),
-    // bind to fullscreen immediately inside this user gesture; narrow portrait stays non-fullscreen.
-    if (isBedsideEligible.value) {
-      enterFullscreen();
-    }
-  } else {
+  if (!entering) {
     exitFullscreen();
   }
   await nextTick();
