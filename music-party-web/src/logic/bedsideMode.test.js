@@ -9,6 +9,7 @@ import {
     computeBedsideLyricArcShift,
     groupBilingualLyrics,
     findActiveGroupIndex,
+    computeCenteredLyricTargets,
     computeBedsideLyricVisuals,
     computeMarqueeState
 } from './bedsideMode.js';
@@ -145,6 +146,36 @@ test('computeBedsideLyricVisuals sharpens active line and monotonically blurs di
     assert.ok(v0.blur < v1.blur && v1.blur < v2.blur && v2.blur < v4.blur);
     assert.ok(v0.opacity > v1.opacity && v1.opacity > v2.opacity && v2.opacity > v4.opacity);
     assert.ok(v0.scale > v1.scale && v1.scale > v2.scale && v2.scale > v4.scale);
+});
+
+test('computeBedsideLyricVisuals disables blur while preserving opacity and scale when blur is false', () => {
+    for (const d of [0, 1, -1, 2, -2, 4]) {
+        const withBlur = computeBedsideLyricVisuals(d);
+        const noBlur = computeBedsideLyricVisuals(d, { blur: false });
+        assert.equal(noBlur.blur, 0);
+        assert.equal(noBlur.opacity, withBlur.opacity);
+        assert.equal(noBlur.scale, withBlur.scale);
+    }
+});
+
+test('computeCenteredLyricTargets centers active row at 0 and stacks neighbors symmetrically', () => {
+    assert.deepEqual(computeCenteredLyricTargets([], [], 10), []);
+    assert.deepEqual(computeCenteredLyricTargets([{ distance: 0 }], [18], 10), [0]);
+    // Start of track: active + next
+    assert.deepEqual(
+        computeCenteredLyricTargets([{ distance: 0 }, { distance: 1 }], [18, 18], 10),
+        [0, 28]
+    );
+    // End of track: prev + active
+    assert.deepEqual(
+        computeCenteredLyricTargets([{ distance: -1 }, { distance: 0 }], [18, 18], 10),
+        [-28, 0]
+    );
+    // Trio with varying heights (e.g. wrapped active line)
+    assert.deepEqual(
+        computeCenteredLyricTargets([{ distance: -1 }, { distance: 0 }, { distance: 1 }], [18, 36, 18], 10),
+        [-37, 0, 37]
+    );
 });
 
 test('computeMarqueeState dwells at edges and scrolls ping-pong across overflow', () => {

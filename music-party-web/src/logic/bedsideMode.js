@@ -139,21 +139,55 @@ export function findActiveGroupIndex(groups, activeLineIndex) {
 }
 
 /**
- * Spicy Lyrics Bloom visual target state (blur, opacity, scale) by line distance from active focus.
+ * Computes centered vertical offsets (dy from stage center) for a visible lyric slice.
+ * The active line (`distance === 0`) anchors at `0`; lines above stack upward (negative dy)
+ * and lines below stack downward (positive dy), separated by `rowGapPx`.
  */
-export function computeBedsideLyricVisuals(distanceFromActive) {
+export function computeCenteredLyricTargets(slice, heights, rowGapPx = 18) {
+    const n = Array.isArray(slice) ? slice.length : 0;
+    if (n === 0) return [];
+    const gap = Math.max(0, Number(rowGapPx) || 0);
+    const targets = new Array(n).fill(0);
+    const centerPos = slice.findIndex(item => item.distance === 0);
+    const pivot = centerPos >= 0 ? centerPos : 0;
+    const h = (i) => Math.max(0, Number(heights?.[i]) || 0);
+
+    targets[pivot] = 0;
+
+    let upCursor = -(h(pivot) * 0.5);
+    for (let i = pivot - 1; i >= 0; i--) {
+        upCursor -= gap + h(i) * 0.5;
+        targets[i] = upCursor;
+        upCursor -= h(i) * 0.5;
+    }
+
+    let downCursor = h(pivot) * 0.5;
+    for (let i = pivot + 1; i < n; i++) {
+        downCursor += gap + h(i) * 0.5;
+        targets[i] = downCursor;
+        downCursor += h(i) * 0.5;
+    }
+
+    return targets;
+}
+
+/**
+ * Spicy Lyrics Bloom visual target state (blur, opacity, scale) by line distance from active focus.
+ * Pass `{ blur: false }` (used by portrait 3-line mode) to keep identical opacity/scale without blur.
+ */
+export function computeBedsideLyricVisuals(distanceFromActive, { blur = true } = {}) {
     const d = Math.abs(Number(distanceFromActive) || 0);
     if (d === 0) {
         return { blur: 0, opacity: 1, scale: 1 };
     }
     if (d === 1) {
-        return { blur: 1.4, opacity: 0.46, scale: 0.96 };
+        return { blur: blur ? 1.4 : 0, opacity: 0.46, scale: 0.96 };
     }
     if (d === 2) {
-        return { blur: 2.8, opacity: 0.28, scale: 0.93 };
+        return { blur: blur ? 2.8 : 0, opacity: 0.28, scale: 0.93 };
     }
     return {
-        blur: Math.min(6.2, 1.35 * d),
+        blur: blur ? Math.min(6.2, 1.35 * d) : 0,
         opacity: Math.max(0.11, 0.34 / Math.pow(d, 0.72)),
         scale: Math.max(0.89, 1 - d * 0.03)
     };

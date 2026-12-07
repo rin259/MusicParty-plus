@@ -185,18 +185,19 @@
           </p>
         </div>
 
-        <!-- 歌词：固定两行高度，当前句微位移从模糊渐显，不顶动外层流式布局 -->
-        <div v-if="parsedLyrics.length" class="mx-auto w-full max-w-[min(20rem,calc(100%-1.5rem))] border border-medical-200 bg-surface-1/85 p-3">
-          <div class="mb-2 flex items-center justify-between font-mono text-[9px] tracking-[0.16em] text-medical-500">
+        <!-- 歌词：固定紧凑高度，仅显示上句 / 当前句 / 下句并居中对齐，采用与横屏沉浸一致的 Bloom 滚动（无模糊） -->
+        <div v-if="parsedLyrics.length" class="mx-auto w-full max-w-[min(20rem,calc(100%-1.5rem))] border border-medical-200 bg-surface-1/85 px-3 py-2.5">
+          <div class="mb-1.5 flex items-center justify-between font-mono text-[9px] tracking-[0.16em] text-medical-500">
             <span>LYRICS</span><span>SYNC</span>
           </div>
-          <LyricStage
-              :lines="parsedLyrics"
-              :active-index="currentLineIndex"
-              :track-key="player.nowPlaying?.music?.id || ''"
-              :max-history="6"
-              viewport-class="h-40 pb-2"
-          />
+          <div class="h-[6.5rem] w-full">
+            <BedsideLyrics
+                variant="portrait"
+                :lines="parsedLyrics"
+                :active-index="currentLineIndex"
+                :track-key="player.nowPlaying?.music?.id || ''"
+            />
+          </div>
         </div>
 
         <!-- 无歌词：两列曲目信息，不再做成横跨整屏的键值行 -->

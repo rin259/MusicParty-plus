@@ -10,7 +10,9 @@ import {
     computeBottomStackTargets,
     resolveLyricTransition,
     computeVisibleStackExtent,
-    computeStageViewportMetrics
+    computeStageViewportMetrics,
+    classifyStackTransitionBounds,
+    resolveNewStackRowEdge
 } from './lyricBloom.js';
 
 test('parseLyrics expands multi-timestamp lines, preserves duplicate timestamps, and assigns unique ids', () => {
@@ -148,4 +150,38 @@ test('computeStageViewportMetrics hugs short content without fade and clamps cle
     assert.deepEqual(computeStageViewportMetrics(120, 0), {
         height: 120, overflow: 0, fadePx: 0, isCapped: false
     });
+});
+
+test('classifyStackTransitionBounds and resolveNewStackRowEdge classify multi-line forward entries as bottom and backward seeks as top', () => {
+    const mk = (...ids) => ids.map(id => ({ id }));
+
+    // 1-line forward advance
+    const b1 = classifyStackTransitionBounds(mk(0, 1, 2), mk(0, 1));
+    assert.deepEqual(b1, { firstPrevPos: 0, lastPrevPos: 1 });
+    assert.equal(resolveNewStackRowEdge(2, b1), 'bottom');
+
+    // 2-line bilingual forward advance: BOTH new rows enter from bottom
+    const b2 = classifyStackTransitionBounds(mk(0, 1, 2, 3), mk(0, 1));
+    assert.deepEqual(b2, { firstPrevPos: 0, lastPrevPos: 1 });
+    assert.equal(resolveNewStackRowEdge(2, b2), 'bottom');
+    assert.equal(resolveNewStackRowEdge(3, b2), 'bottom');
+
+    // 3-line forward advance with top eviction: all new bottom rows enter from bottom
+    const b3 = classifyStackTransitionBounds(mk(2, 3, 4, 5), mk(0, 1, 2));
+    assert.deepEqual(b3, { firstPrevPos: 0, lastPrevPos: 0 });
+    assert.equal(resolveNewStackRowEdge(1, b3), 'bottom');
+    assert.equal(resolveNewStackRowEdge(2, b3), 'bottom');
+    assert.equal(resolveNewStackRowEdge(3, b3), 'bottom');
+
+    // Backward seek revealing older history at the top
+    const bBack = classifyStackTransitionBounds(mk(0, 1, 2, 3), mk(2, 3, 4));
+    assert.deepEqual(bBack, { firstPrevPos: 2, lastPrevPos: 3 });
+    assert.equal(resolveNewStackRowEdge(0, bBack), 'top');
+    assert.equal(resolveNewStackRowEdge(1, bBack), 'top');
+
+    // Empty / no overlap falls back to bottom
+    const bEmpty = classifyStackTransitionBounds(mk(4, 5), []);
+    assert.deepEqual(bEmpty, { firstPrevPos: -1, lastPrevPos: -1 });
+    assert.equal(resolveNewStackRowEdge(0, bEmpty), 'bottom');
+    assert.equal(resolveNewStackRowEdge(1, bEmpty), 'bottom');
 });
