@@ -33,12 +33,15 @@ public class RoomController {
     private final RoomRegistry roomRegistry;
     private final SimpMessagingTemplate messagingTemplate;
     private final RoomMailSettings roomMailSettings;
+    private final org.thornex.musicparty.service.PasswordAttemptLimiter limiter;
 
     public RoomController(RoomRegistry roomRegistry, SimpMessagingTemplate messagingTemplate,
-                          RoomMailSettings roomMailSettings) {
+                          RoomMailSettings roomMailSettings,
+                          org.thornex.musicparty.service.PasswordAttemptLimiter limiter) {
         this.roomRegistry = roomRegistry;
         this.messagingTemplate = messagingTemplate;
         this.roomMailSettings = roomMailSettings;
+        this.limiter = limiter;
     }
 
     private RoomSummary summary(Room room, String deviceId) {
@@ -178,9 +181,22 @@ public class RoomController {
     public ResponseEntity<?> verify(@PathVariable String id, @RequestBody RoomVerifyRequest request) {
         Room room = roomRegistry.get(id);
         if (room == null) return ResponseEntity.notFound().build();
+
+        // 按房间限流：一个人试错只锁这一间，不牵连其它房间。
+        // 冷却期内不计数、不延长，到期从完整额度重来。
+        String key = "room:" + id;
+        long blocked = limiter.blockedSeconds(key);
+        if (blocked > 0) {
+            return ResponseEntity.status(HttpStatus.TOO_MANY_REQUESTS)
+                    .header("Retry-After", String.valueOf(blocked))
+                    .body(Map.of("valid", false, "retryAfter", blocked));
+        }
+
         if (roomRegistry.verifyPassword(id, request.password())) {
+            limiter.clear(key);
             return ResponseEntity.ok(Map.of("valid", true));
         }
+        limiter.recordFailure(key);
         return ResponseEntity.status(HttpStatus.FORBIDDEN).body(Map.of("valid", false));
     }
 

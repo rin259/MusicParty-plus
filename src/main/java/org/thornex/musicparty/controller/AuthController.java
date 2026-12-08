@@ -10,9 +10,7 @@ import org.thornex.musicparty.config.AppProperties;
 import org.thornex.musicparty.event.RuntimeConfigChangedEvent;
 
 import java.time.Duration;
-import java.time.Instant;
 import java.util.Map;
-import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicReference;
 
 @RestController
@@ -28,21 +26,12 @@ public class AuthController {
     private final AppProperties.AuthConfig authConfig;
     private final ApplicationEventPublisher eventPublisher;
 
-    // IP限流记录
-    private final ConcurrentHashMap<String, FailedAttempt> ipAttempts = new ConcurrentHashMap<>();
+    // 按 IP 限流：主房间密码尝试
+    private final org.thornex.musicparty.service.PasswordAttemptLimiter limiter;
 
-    private static class FailedAttempt {
-        int count;
-        Instant firstAttemptTime;
-        Instant blockedUntil;
-
-        FailedAttempt() {
-            this.count = 1;
-            this.firstAttemptTime = Instant.now();
-        }
-    }
-
-    public AuthController(AppProperties appProperties, ApplicationEventPublisher eventPublisher) {
+    public AuthController(AppProperties appProperties, ApplicationEventPublisher eventPublisher,
+                          org.thornex.musicparty.service.PasswordAttemptLimiter limiter) {
+        this.limiter = limiter;
         // 从配置中获取管理员密码
         this.adminPassword = appProperties.getAdminPassword();
         this.authConfig = appProperties.getAuth();
@@ -111,13 +100,12 @@ public class AuthController {
     public ResponseEntity<?> verifyPassword(@RequestBody Map<String, String> body, HttpServletRequest request) {
         String clientIp = getClientIp(request);
 
-        // 检查限流。被挡期间只回 429、不再记失败，并带上剩余秒数：
-        // 原先调用方把它当普通 401，无限重试又都计入，解除时间被越推越远。
-        if (authConfig.isRateLimitEnabled() && isBlocked(clientIp)) {
-            long retry = kvRetrySeconds(clientIp);
+        // 冷却期内一律不再计数，也不延长冷却
+        long blocked = limiter.blockedSeconds(clientIp);
+        if (blocked > 0) {
             return ResponseEntity.status(429)
-                    .header("Retry-After", String.valueOf(retry))
-                    .body(Map.of("valid", false, "retryAfter", retry, "message", "尝试次数过多，请稍后再试"));
+                    .header("Retry-After", String.valueOf(blocked))
+                    .body(Map.of("valid", false, "retryAfter", blocked, "message", "尝试次数过多，请稍后再试"));
         }
 
         String inputPassword = body.getOrDefault("password", "");
@@ -135,71 +123,18 @@ public class AuthController {
 
         // 3. 如果输入的是管理员密码，直接通过 (万能钥匙)
         if (adminPassword != null && adminPassword.equals(inputPassword)) {
-            clearAttempts(clientIp);
+            limiter.clear(clientIp);
             return ResponseEntity.ok(Map.of("valid", true));
         }
 
         // 3. 比对密码
         if (currentPassword.equals(inputPassword)) {
-            clearAttempts(clientIp);
+            limiter.clear(clientIp);
             return ResponseEntity.ok(Map.of("valid", true));
         } else {
-            recordFailure(clientIp);
+            limiter.recordFailure(clientIp);
             return ResponseEntity.status(401).body(Map.of("valid", false));
         }
-    }
-
-    private void recordFailure(String ip) {
-        if (!authConfig.isRateLimitEnabled()) return;
-
-        ipAttempts.compute(ip, (k, attempt) -> {
-            Instant now = Instant.now();
-            if (attempt == null) {
-                return new FailedAttempt();
-            }
-
-            // 检查窗口是否已过，如果过了，重置
-            if (now.isAfter(attempt.firstAttemptTime.plusSeconds(authConfig.getWindowSeconds()))) {
-                return new FailedAttempt();
-            }
-
-            // 增加计数
-            attempt.count++;
-            
-            // 检查是否达到封锁阈值
-            if (attempt.count >= authConfig.getMaxAttempts()) {
-                attempt.blockedUntil = now.plusSeconds(authConfig.getBlockDurationSeconds());
-            }
-            return attempt;
-        });
-    }
-
-    private void clearAttempts(String ip) {
-        ipAttempts.remove(ip);
-    }
-
-    private boolean isBlocked(String ip) {
-        FailedAttempt attempt = ipAttempts.get(ip);
-        if (attempt == null) return false;
-        
-        if (attempt.blockedUntil != null) {
-            if (Instant.now().isBefore(attempt.blockedUntil)) {
-                return true;
-            } else {
-                // 封锁时间已过，移除记录
-                ipAttempts.remove(ip);
-                return false;
-            }
-        }
-        return false;
-    }
-
-    /** 距解封的秒数；无记录返回 0。 */
-    private long kvRetrySeconds(String ip) {
-        FailedAttempt a = ipAttempts.get(ip);
-        if (a == null || a.blockedUntil == null) return 0;
-        long left = Duration.between(Instant.now(), a.blockedUntil).getSeconds();
-        return Math.max(0, left);
     }
 
     private String getClientIp(HttpServletRequest request) {

@@ -24,7 +24,8 @@ class AuthRateLimitTest {
     private AuthController controller(String password, AppProperties.AuthConfig config) {
         AppProperties props = mock(AppProperties.class);
         org.mockito.Mockito.when(props.getAuth()).thenReturn(config);
-        AuthController c = new AuthController(props, mock(ApplicationEventPublisher.class));
+        AuthController c = new AuthController(props, mock(ApplicationEventPublisher.class),
+                new org.thornex.musicparty.service.PasswordAttemptLimiter(props));
         c.forceSetPassword(password);
         return c;
     }
