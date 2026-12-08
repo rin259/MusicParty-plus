@@ -35,7 +35,7 @@ jobs:
           if [ "${{ github.ref_type }}" = "tag" ]; then
             echo "name=${GITHUB_REF_NAME#android-v}" >> "$GITHUB_OUTPUT"
           else
-            echo "name=${{ inputs.versionName }}" >> "$GITHUB_OUTPUT"
+            echo "name=${{ inputs.versionName || '1.0.0' }}" >> "$GITHUB_OUTPUT"
           fi
 
       - name: Assemble release
