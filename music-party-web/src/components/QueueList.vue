@@ -148,7 +148,7 @@
             :key="`${song.platform}:${song.id}:${i}`"
             class="flex items-center gap-2 border border-medical-200 bg-surface-1 px-2 py-1.5"
         >
-          <span class="w-4 flex-shrink-0 font-mono text-[10px] text-medical-400">{{ String(i + 1).padStart(2, '0') }}</span>
+          <span class="w-4 flex-shrink-0 font-mono text-[10px] text-medical-500">{{ String(i + 1).padStart(2, '0') }}</span>
           <span class="min-w-0 flex-1">
             <span class="block truncate text-xs font-bold text-medical-700" :title="song.name">{{ song.name }}</span>
             <span class="block truncate font-mono text-[10px] text-medical-500">

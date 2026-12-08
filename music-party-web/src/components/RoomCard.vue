@@ -25,7 +25,7 @@
         </span>
       </span>
       <span v-if="current" class="shrink-0 self-center text-[10px] text-accent-text">当前房间</span>
-      <ChevronRight v-else class="h-4 w-4 flex-shrink-0 self-center text-medical-400 transition-colors group-hover:text-accent-text" aria-hidden="true" />
+      <ChevronRight v-else class="h-4 w-4 flex-shrink-0 self-center text-medical-500 transition-colors group-hover:text-accent-text" aria-hidden="true" />
     </button>
 
     <button

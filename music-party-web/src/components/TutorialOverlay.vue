@@ -37,7 +37,7 @@
     >
       <div class="flex items-center justify-between border-b border-medical-100 pb-2">
         <span class="text-xs font-mono font-bold text-accent-text">TUTORIAL_SYSTEM // {{ currentStepIndex + 1 }}/{{ steps.length }}</span>
-        <button @click="skipTutorial" class="min-h-9 px-2 -mr-2 text-xs text-medical-600 hover:text-medical-900 font-mono" aria-label="跳过新手引导">[SKIP]</button>
+        <button @click="skipTutorial" class="min-h-11 px-2 -mr-2 text-xs text-medical-600 hover:text-medical-900 font-mono" aria-label="跳过新手引导">[SKIP]</button>
       </div>
       
       <div class="text-sm font-bold text-medical-900 leading-relaxed">

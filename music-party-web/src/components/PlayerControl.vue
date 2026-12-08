@@ -110,7 +110,7 @@
       <!-- 进度条 -->
       <div
           ref="progressTrackRef"
-          class="group/progress h-4 w-full md:h-8 relative flex items-center cursor-pointer touch-none select-none"
+          class="group/progress -my-1 h-6 w-full md:my-0 md:h-8 relative flex items-center cursor-pointer touch-none select-none"
           role="slider"
           aria-label="播放进度"
           :aria-valuemin="0"
@@ -178,7 +178,7 @@
               @click="downloadCurrentMusic"
               :disabled="downloading"
               :aria-busy="downloading"
-              class="flex h-10 w-10 items-center justify-center justify-self-center text-medical-500 active:bg-medical-100 disabled:cursor-wait disabled:opacity-70"
+              class="flex h-11 w-11 items-center justify-center justify-self-center text-medical-500 active:bg-medical-100 disabled:cursor-wait disabled:opacity-70"
               :aria-label="downloading ? downloadLabel : '下载当前歌曲'"
           >
             <Download class="h-[18px] w-[18px]" />
@@ -191,7 +191,7 @@
             id="tutorial-random-mobile"
             @click="player.cyclePlayMode"
             :disabled="!player.connected || player.isPlayModeLocked"
-            class="flex h-10 w-10 items-center justify-center justify-self-center text-medical-500 transition-colors disabled:opacity-50"
+            class="flex h-11 w-11 items-center justify-center justify-self-center text-medical-500 transition-colors disabled:opacity-50"
             :class="player.playMode !== 'SEQUENTIAL' ? 'text-accent-text' : ''"
             :aria-label="modeTitle"
             :title="modeTitle"
@@ -222,7 +222,7 @@
             id="tutorial-skip-mobile"
             @click="player.playNext"
             :disabled="isSkipDisabled"
-            class="relative flex h-10 w-10 items-center justify-center justify-self-center transition-colors disabled:opacity-50"
+            class="relative flex h-11 w-11 items-center justify-center justify-self-center transition-colors disabled:opacity-50"
             :class="voteActive ? 'text-accent-text' : 'text-medical-700'"
             :aria-pressed="player.isVoteSkipEnabled && canVote ? player.hasVoted : undefined"
             :aria-label="skipBtnTitle"
@@ -240,7 +240,7 @@
         <button
             id="tutorial-queue-bar"
             type="button"
-            class="flex h-10 w-10 items-center justify-center justify-self-center text-medical-500 active:bg-medical-100"
+            class="flex h-11 w-11 items-center justify-center justify-self-center text-medical-500 active:bg-medical-100"
             aria-label="打开队列"
             @click="toggleQueueMobile"
         >
@@ -286,7 +286,7 @@
             class="flex items-center justify-center h-11 w-11 bg-surface-strong text-white border border-surface-strong disabled:opacity-50"
             :aria-label="player.isPaused ? '播放' : '暂停'"
         >
-          <Lock v-if="player.isPauseLocked && !player.isPaused" class="h-4 w-4 text-medical-400" />
+          <Lock v-if="player.isPauseLocked && !player.isPaused" class="h-4 w-4 text-medical-500" />
           <template v-else>
             <Play v-if="player.isPaused" class="h-4 w-4 fill-current" />
             <Pause v-else class="h-4 w-4 fill-current" />

@@ -287,3 +287,50 @@ input[type="range"].mp-range:hover::-moz-range-thumb,
 input[type="range"].mp-range:focus-visible::-moz-range-thumb {
   background: rgb(var(--accent));
 }
+
+/* ==== 試套：Cinder Wall（草稿，未進正式；用 ?theme=cinder-wall 開） ==== */
+.appearance-cinder {
+  --accent: 245 91 35 !important;
+  --accent-hover: 251 141 46 !important;
+  --accent-text: 245 91 35 !important;
+  --accent-fg: 26 11 3 !important;
+  --accent-glow: 251 141 46 !important;
+  --accent-on-strong: 249 115 22 !important;
+  --radius-panel: 16px !important;
+  --radius-field: 12px !important;
+  --radius-chip: 5px !important;
+  --radius-cover: 10px !important;
+}
+.appearance-cinder:not(.dark) {
+  --medical-50: 255 255 255 !important;
+  --medical-100: 242 242 244 !important;
+  --medical-200: 230 230 234 !important;
+  --medical-300: 200 201 205 !important;
+  --medical-400: 142 143 148 !important;
+  --medical-500: 94 95 99 !important;
+  --medical-600: 72 73 77 !important;
+  --medical-700: 52 53 57 !important;
+  --medical-800: 30 31 34 !important;
+  --medical-900: 17 18 20 !important;
+  --surface-1: 255 255 255 !important;
+  --surface-2: 242 242 244 !important;
+  --surface-strong: 17 18 20 !important;
+}
+.appearance-cinder.dark {
+  --accent-text: 251 141 46 !important;
+  --medical-50: 11 12 14 !important;
+  --medical-100: 23 24 27 !important;
+  --medical-200: 35 36 40 !important;
+  --medical-300: 58 59 65 !important;
+  --medical-400: 118 118 114 !important;
+  --medical-500: 166 166 162 !important;
+  --medical-600: 190 190 186 !important;
+  --medical-700: 214 213 209 !important;
+  --medical-800: 235 234 230 !important;
+  --medical-900: 245 243 239 !important;
+  --surface-1: 23 24 27 !important;
+  --surface-2: 35 36 40 !important;
+  --surface-strong: 245 243 239 !important;
+  --ink: 245 243 239 !important;
+  --ink-fg: 11 12 14 !important;
+}

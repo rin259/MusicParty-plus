@@ -12,3 +12,7 @@ if ('scrollRestoration' in history) history.scrollRestoration = 'manual'
 
 app.use(pinia)
 app.mount('#app')
+
+// 设计预览钩：?theme=<slug> 时套外观 class，正式主题另行接线
+const previewSlug = new URLSearchParams(location.search).get('theme');
+if (previewSlug) document.documentElement.classList.add(`appearance-${previewSlug}`);
