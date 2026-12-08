@@ -55,6 +55,17 @@
                     android:textSize="28sp"
                     android:textStyle="bold" />
 
+                <TextView
+                    android:id="@+id/update"
+                    android:layout_width="wrap_content"
+                    android:layout_height="36dp"
+                    android:background="?attr/selectableItemBackground"
+                    android:gravity="center"
+                    android:paddingHorizontal="10dp"
+                    android:text="@string/update_title"
+                    android:textColor="@color/txt_hint"
+                    android:textSize="12.5sp" />
+
                 <ImageButton
                     android:id="@+id/help"
                     android:layout_width="42dp"

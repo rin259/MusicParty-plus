@@ -42,4 +42,11 @@
     <string name="notif_action_play">播放</string>
     <string name="notif_action_pause">暂停</string>
     <string name="notif_action_next">下一首</string>
+    <string name="update_title">有新版本</string>
+    <string name="update_now">下载更新</string>
+    <string name="update_later">稍后</string>
+    <string name="update_skip">跳过此版</string>
+    <string name="update_downloading">已交给系统下载，完成后会提示安装</string>
+    <string name="update_failed">检查更新失败</string>
+    <string name="update_no_perm">需要允许「安装未知应用」才能更新</string>
 </resources>

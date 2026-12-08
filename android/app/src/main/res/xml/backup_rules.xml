@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 只备份身份与地址，不备份 WebView 缓存与已下载的 APK -->
+<full-backup-content>
+    <include domain="sharedpref" path="musicparty_identity.xml" />
+    <include domain="sharedpref" path="musicparty.xml" />
+    <include domain="sharedpref" path="musicparty_theme.xml" />
+</full-backup-content>

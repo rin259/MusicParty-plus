@@ -128,6 +128,8 @@ class ConnectActivity : AppCompatActivity() {
         }
         b.scan.setOnClickListener { if (scanRunning) stopScan() else startScan() }
         b.help.setOnClickListener { showHelp() }
+        b.update.setOnClickListener { UpdatePrompt.check(this) }
+        UpdatePrompt.maybeCheck(this)
     }
 
     private fun refreshValidity() {

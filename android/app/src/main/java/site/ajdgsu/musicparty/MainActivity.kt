@@ -79,6 +79,7 @@ class MainActivity : AppCompatActivity() {
         buildWeb()
 
         maybeAskNotification()
+        UpdatePrompt.maybeCheck(this)
 
         MediaSessionManager.init(this)
         MediaSessionManager.onControl = { action -> runOnUiThread { controlWeb(action) } }
@@ -167,12 +168,15 @@ class MainActivity : AppCompatActivity() {
 
             override fun onPageStarted(view: WebView, url: String, favicon: Bitmap?) {
                 swipe.isRefreshing = false
+                seedIdentity()
             }
 
             override fun onPageFinished(view: WebView, url: String) {
                 swipe.isRefreshing = false
                 // 只认第一层文档结束，iframe 不算
                 pushInsets() // 页面刚载入时 insets 早于文档就绪，这里补推一次
+                ensureIdentity()
+                persistProfile()
                 if (view.url?.let { sameHost(android.net.Uri.parse(it), App.instance.roomUrl ?: "") } != false) {
                     showWeb()
                     ServerStore.touchRecent(this@MainActivity, url)
@@ -297,6 +301,53 @@ class MainActivity : AppCompatActivity() {
         webView?.evaluateJavascript(js, null)
     }
 
+
+    /**
+     * 身份种子。
+     *
+     * 设备 id 就是网页的 mp_user_token，服务端拿它判房主（删房、改房、机房上限）。
+     * 它只存在网页 localStorage 里，而 App 一旦清数据/换 WebView 就会生成新值，
+     * 房主随即丢失。所以原生这边存一份，每次进页都写回去。
+     */
+    private fun seedIdentity() {
+        val token = ServerStore.deviceId(this)
+        val name = ServerStore.userName(this)
+        webView.evaluateJavascript(
+            "(function(){var l=window.localStorage;l.setItem('mp_user_token','$token');" +
+                "if(!l.getItem('mp_username'))l.setItem('mp_username','${escapeJs(name)}');})()",
+            null
+        )
+    }
+
+    /** 页面若已自行生成了不同 token，纠正回去，保证与服务端认得的房主一致。 */
+    private fun ensureIdentity() {
+        val token = ServerStore.deviceId(this)
+        webView.evaluateJavascript(
+            "(function(){var l=window.localStorage;" +
+                "if(l.getItem('mp_user_token')!=='$token'){l.setItem('mp_user_token','$token');}" +
+                "window.dispatchEvent(new Event('mp-identity-restored'));})()",
+            null
+        )
+    }
+
+
+    /**
+     * 把网页当前的身份与房间密码回写到原生。
+     * 网页是唯一知道这些值变化的地方（改名、设密码、进新房），由它驱动更可靠。
+     */
+    private fun persistProfile() {
+        webView.evaluateJavascript(
+            "(function(){try{" +
+                "var l=window.localStorage,out={t:l.getItem('mp_user_token'),n:l.getItem('mp_username'),p:{}};" +
+                "for(var i=0;i<l.length;i++){var k=l.key(i);" +
+                "if(k&&k.indexOf('mp_room_password')===0)out.p[k]=l.getItem(k);}" +
+                "AndroidBridge.saveIdentity(JSON.stringify(out));}catch(e){}})()",
+            null
+        )
+    }
+
+    private fun escapeJs(value: String) = value.replace("\\", "\\\\").replace("'", "\\'")
+
     private fun controlWeb(action: String) {
         val js = when (action) {
             "play", "pause" -> "window.MusicPartyControl && window.MusicPartyControl.togglePause()"
@@ -344,6 +395,28 @@ class MainActivity : AppCompatActivity() {
     inner class Bridge {
         @android.webkit.JavascriptInterface
         fun updateMedia(json: String) = MediaSessionManager.update(json)
+
+        /** 网页 → 原生身份存档（设备 id / 昵称 / 各房密码）。 */
+        @android.webkit.JavascriptInterface
+        fun saveIdentity(json: String) {
+            runCatching {
+                val obj = org.json.JSONObject(json)
+                val passwords = mutableMapOf<String, String>()
+                obj.optJSONObject("p")?.let { p ->
+                    p.keys().forEach { raw ->
+                        // 网页里是 mp_room_password（全局）或 mp_room_password:<房间>
+                        val room = if (raw.contains(':')) raw.substringAfter(':') else ""
+                        passwords[room] = p.optString(raw)
+                    }
+                }
+                Identity.sync(
+                    this@MainActivity,
+                    obj.optString("t").takeIf { it.isNotBlank() },
+                    obj.optString("n").takeIf { it.isNotBlank() },
+                    passwords
+                )
+            }
+        }
     }
 
     companion object {

@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Android 12+ 的备份/迁移规则：同上，只带身份与地址 -->
+<data-extraction-rules>
+    <cloud-backup>
+        <include domain="sharedpref" path="musicparty_identity.xml" />
+        <include domain="sharedpref" path="musicparty.xml" />
+        <include domain="sharedpref" path="musicparty_theme.xml" />
+    </cloud-backup>
+    <device-transfer>
+        <include domain="sharedpref" path="musicparty_identity.xml" />
+        <include domain="sharedpref" path="musicparty.xml" />
+        <include domain="sharedpref" path="musicparty_theme.xml" />
+    </device-transfer>
+</data-extraction-rules>

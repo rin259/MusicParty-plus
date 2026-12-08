@@ -16,6 +16,15 @@ if (!storedToken) {
 }
 const userToken = ref(storedToken);
 
+// 原生壳在页面加载后会核对设备 id；若与本地不同会改成它持有的一份并通知这里，
+// 重载一次让模块级 token、socket 头与各组件都切过去。只在真的不同才重载，避免循环。
+if (typeof window !== 'undefined') {
+    window.addEventListener('mp-identity-restored', () => {
+        const current = localStorage.getItem(STORAGE_KEYS.TOKEN);
+        if (current && current !== storedToken) window.location.reload();
+    });
+}
+
 const storageName = localStorage.getItem(STORAGE_KEYS.USERNAME);
 const currentUser = ref({
     name: storageName || '游客',

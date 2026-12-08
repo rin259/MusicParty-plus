@@ -18,6 +18,8 @@ object ServerStore {
     private const val KEY_PENDING = "pending_url"
     private const val KEY_RECENT = "recent_urls"
     private const val MAX_RECENT = 5
+    private const val KEY_DEVICE_ID = "device_id"
+    private const val KEY_USER_NAME = "user_name"
 
     private fun prefs(context: Context): SharedPreferences =
         context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
@@ -55,4 +57,9 @@ object ServerStore {
     fun clearRecent(context: Context) {
         prefs(context).edit().remove(KEY_RECENT).apply()
     }
+
+    /** 身份已迁到 Identity（要能随备份带走，且不跟地址混在一起）。 */
+    fun deviceId(context: Context): String = Identity.deviceId(context)
+
+    fun userName(context: Context): String = Identity.name(context)
 }
