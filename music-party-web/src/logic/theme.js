@@ -104,10 +104,12 @@ export const APPEARANCES = {
         // 中性阶必须由 JS 注入的 inline important 才压得住 runtime 自己写的 inline，
         // 所以这些值必须留在这里，不能只写进 CSS。
         light: {
-            'medical-50': '255 255 255', 'medical-100': '242 242 244', 'medical-200': '230 230 234',
+            // 浅色态是灰墙，不是白纸：页面与 raised 分别压到 6%/4%，
+            // 面板才浮得起来（白纸上一片白卡片等于没有层次）。
+            'medical-50': '239 239 239', 'medical-100': '244 244 245', 'medical-200': '226 226 228',
             'medical-300': '200 201 205', 'medical-400': '142 143 148', 'medical-500': '94 95 99',
             'medical-600': '72 73 77', 'medical-700': '52 53 57', 'medical-800': '30 31 34',
-            'medical-900': '17 18 20', 'surface-1': '255 255 255', 'surface-2': '242 242 244',
+            'medical-900': '17 18 20', 'surface-1': '255 255 255', 'surface-2': '250 250 251',
             'surface-strong': '17 18 20'
         },
         dark: {
