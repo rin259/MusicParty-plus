@@ -53,7 +53,8 @@
     </span>
   </div>
 
-  <div v-else class="bg-surface-1 border-t border-medical-200 flex items-center px-3 md:px-8 pt-1.5 pb-1 md:py-0 md:min-h-24 pb-[max(0.375rem,env(safe-area-inset-bottom))] md:py-0 md:pb-0 pb-0 relative z-50 shadow-lg">
+  <div v-else class="bg-surface-1 border-t border-medical-200 flex flex-col md:flex-row md:items-center px-3 md:px-8 pt-1.5 pb-[max(0.375rem,env(safe-area-inset-bottom))] md:py-0 md:pb-0 md:min-h-24 relative z-50 shadow-lg">
+    <div class="flex w-full items-center md:contents">
     <!-- 封面 -->
     <button
         id="tutorial-source"
@@ -165,139 +166,169 @@
         </span>
         <span class="shrink-0 text-medical-500">{{ player.isPaused ? 'PAUSED' : 'PLAYING' }}</span>
       </div>
-      <div class="md:hidden flex items-center justify-between gap-2 min-w-0 pt-1">
-        <div class="flex w-full justify-center gap-2">
-        <span class="relative hidden min-[360px]:inline-flex flex-shrink-0">
-          <button id="tutorial-download-mobile" @click="downloadCurrentMusic" :disabled="downloading" :aria-busy="downloading" class="flex items-center justify-center h-10 w-10 bg-medical-50 border border-medical-200 rounded-sm text-medical-500 active:bg-medical-200 disabled:cursor-wait disabled:opacity-70" :aria-label="downloading ? downloadLabel : '下载当前歌曲'">
-            <Download class="w-4 h-4" />
+    </div>
+  </div>
+
+      <!-- 手机：主控居中放大，两侧次要动作压平，不再四个等重 -->
+      <div class="md:hidden grid w-full grid-cols-5 items-center">
+        <!-- 下载：次要，最左 -->
+        <span class="relative flex justify-center">
+          <button
+              id="tutorial-download-mobile"
+              @click="downloadCurrentMusic"
+              :disabled="downloading"
+              :aria-busy="downloading"
+              class="flex h-10 w-10 items-center justify-center justify-self-center text-medical-500 active:bg-medical-100 disabled:cursor-wait disabled:opacity-70"
+              :aria-label="downloading ? downloadLabel : '下载当前歌曲'"
+          >
+            <Download class="h-[18px] w-[18px]" />
           </button>
-          <SignalRail v-if="downloading" :ratio="downloadRatio" class="absolute inset-x-1 bottom-1" />
+          <SignalRail v-if="downloading" :ratio="downloadRatio" class="absolute inset-x-2 bottom-1.5" />
         </span>
+
+        <!-- 播放模式：次要 -->
         <button
             id="tutorial-random-mobile"
             @click="player.cyclePlayMode"
             :disabled="!player.connected || player.isPlayModeLocked"
-            class="flex items-center justify-center h-10 w-10 border rounded-sm disabled:opacity-50 transition-colors bg-medical-50 border-medical-200 text-medical-500"
+            class="flex h-10 w-10 items-center justify-center justify-self-center text-medical-500 transition-colors disabled:opacity-50"
+            :class="player.playMode !== 'SEQUENTIAL' ? 'text-accent-text' : ''"
             :aria-label="modeTitle"
             :title="modeTitle"
         >
-          <ListOrdered v-if="player.playMode === 'SEQUENTIAL'" class="w-4 h-4" />
-          <Shuffle v-else-if="player.playMode === 'SHUFFLE'" class="w-4 h-4" />
-          <Repeat1 v-else-if="player.playMode === 'REPEAT_ONE'" class="w-4 h-4" />
-          <Repeat v-else class="w-4 h-4" />
+          <ListOrdered v-if="player.playMode === 'SEQUENTIAL'" class="h-[18px] w-[18px]" />
+          <Shuffle v-else-if="player.playMode === 'SHUFFLE'" class="h-[18px] w-[18px]" />
+          <Repeat1 v-else-if="player.playMode === 'REPEAT_ONE'" class="h-[18px] w-[18px]" />
+          <Repeat v-else class="h-[18px] w-[18px]" />
         </button>
-         <button id="tutorial-pause-mobile" @click="player.togglePause" :disabled="player.isPauseLocked && !player.isPaused" class="flex items-center justify-center h-10 w-10 bg-surface-strong text-white border border-surface-strong rounded-sm disabled:opacity-50" :aria-label="player.isPaused ? '播放' : '暂停'">
-             <Lock v-if="player.isPauseLocked && !player.isPaused" class="w-4 h-4 text-medical-500" />
-             <template v-else>
-                 <Play v-if="player.isPaused" class="w-4 h-4" />
-                 <Pause v-else class="w-4 h-4" />
-             </template>
-         </button>
-         <button 
-             @click="player.playNext" 
-             :disabled="isSkipDisabled" 
-             class="flex items-center justify-center h-10 w-10 rounded-sm border relative transition-colors disabled:opacity-50"
-             :class="voteActive
-               ? 'bg-accent border-accent text-accent-fg'
-               : 'bg-medical-50 border-medical-200 text-medical-600'"
-             :aria-pressed="player.isVoteSkipEnabled && canVote ? player.hasVoted : undefined"
-             :aria-label="skipBtnTitle"
-         >
-             <SkipForward class="w-4 h-4" />
-             <!-- Badge：票数 / 可投人数 -->
-             <!-- 触屏没有 hover：等待时间直接占角标位，否则按钮变灰像坏了 -->
-             <div v-if="voteCountdownText"
-                  class="absolute -top-1 -right-1 bg-scrim px-1 font-mono text-[10px] leading-4 text-white">
-                 {{ voteCountdownText }}
-             </div>
-             <div v-else-if="voteBadgeText" class="absolute -top-1 -right-1 bg-accent text-accent-fg text-[11px] font-bold px-1 min-w-[12px] h-3 flex items-center justify-center rounded-sm shadow-sm">
-                {{ voteBadgeText }}
-             </div>
-         </button>
-        </div>
-      </div>
-    </div>
 
-    <!-- PC端：右侧控制区 -->
-    <div class="hidden md:flex items-center gap-6 flex-shrink-0">
-      
-      <!-- 播放控制 -->
-      <div class="flex items-center gap-2 border-r border-medical-200 pr-4">
-        <!-- 新增：下载按钮 (放在 Shuffle 旁边或者 Next 后面) -->
-        <span class="relative inline-flex flex-shrink-0">
-          <button id="tutorial-download" @click="downloadCurrentMusic" :disabled="downloading" :aria-busy="downloading" class="flex items-center justify-center w-11 h-11 text-medical-500 hover:text-accent-text transition-colors disabled:cursor-wait disabled:text-accent-text" :title="downloading ? downloadLabel : '下载当前歌曲'" :aria-label="downloading ? downloadLabel : '下载当前歌曲'">
-            <Download class="w-5 h-5" />
-          </button>
-          <SignalRail v-if="downloading" :ratio="downloadRatio" class="absolute inset-x-2 bottom-2" />
-        </span>
-
-        <button id="tutorial-random" @click="player.cyclePlayMode" :disabled="player.isPlayModeLocked" :class="['flex items-center justify-center w-11 h-11 text-medical-500', player.isPlayModeLocked ? 'opacity-50 cursor-not-allowed' : '']" :title="modeTitle" :aria-label="modeTitle">
-            <ListOrdered v-if="player.playMode === 'SEQUENTIAL'" class="w-5 h-5" />
-            <Shuffle v-else-if="player.playMode === 'SHUFFLE'" class="w-5 h-5" />
-            <Repeat1 v-else-if="player.playMode === 'REPEAT_ONE'" class="w-5 h-5" />
-            <Repeat v-else class="w-5 h-5" />
-        </button>
-        
-        <button 
-            id="tutorial-pause"
-            @click="player.togglePause" 
+        <!-- 播放/暂停：唯一主控，加大加实心 -->
+        <button
+            id="tutorial-pause-mobile"
+            @click="player.togglePause"
             :disabled="player.isPauseLocked && !player.isPaused"
-            class="w-11 h-11 bg-surface-strong text-white flex items-center justify-center hover:bg-accent hover:text-accent-fg transition-colors chamfer-tl disabled:opacity-50 disabled:hover:bg-surface-strong disabled:hover:text-white disabled:cursor-not-allowed"
+            class="flex h-[52px] w-[52px] items-center justify-center justify-self-center rounded-full bg-surface-strong text-white shadow-lg transition-transform active:scale-95 disabled:opacity-50"
             :aria-label="player.isPaused ? '播放' : '暂停'"
         >
-            <Lock v-if="player.isPauseLocked && !player.isPaused" class="w-4 h-4 text-white" />
-            <template v-else>
-                <Play v-if="player.isPaused" class="w-4 h-4 fill-current" />
-                <Pause v-else class="w-4 h-4 fill-current" />
-            </template>
+          <Lock v-if="player.isPauseLocked && !player.isPaused" class="h-5 w-5 text-medical-300" />
+          <template v-else>
+            <Play v-if="player.isPaused" class="h-6 w-6 translate-x-px fill-current" />
+            <Pause v-else class="h-6 w-6 fill-current" />
+          </template>
         </button>
 
-        <button 
-            @click="player.playNext" 
-            :disabled="isSkipDisabled" 
-            class="flex items-center justify-center w-11 h-11 transition-colors disabled:opacity-50 disabled:cursor-not-allowed relative group/skip"
-            :class="voteActive ? 'text-accent-text' : 'text-medical-800 hover:text-accent-text'"
-            :title="skipBtnTitle"
-            :aria-label="skipBtnTitle"
+        <!-- 下一首：次要，但投票态要显眼 -->
+        <button
+            id="tutorial-skip-mobile"
+            @click="player.playNext"
+            :disabled="isSkipDisabled"
+            class="relative flex h-10 w-10 items-center justify-center justify-self-center transition-colors disabled:opacity-50"
+            :class="voteActive ? 'text-accent-text' : 'text-medical-700'"
             :aria-pressed="player.isVoteSkipEnabled && canVote ? player.hasVoted : undefined"
+            :aria-label="skipBtnTitle"
         >
-            <SkipForward class="w-6 h-6 fill-current" />
-            <!-- Badge：票数 / 可投人数 -->
-            <!-- 角标只有一处：等待时显示倒计时，开放后显示票数。二者互斥，不会互相压住，
-                 也不会像悬停提示那样溢出播放条被裁掉。 -->
-            <div v-if="voteCountdownText" class="absolute -top-1 -right-1 bg-scrim px-1 font-mono text-[10px] leading-4 text-white">
-                {{ voteCountdownText }}
-            </div>
-            <div v-else-if="voteBadgeText" class="absolute -top-0.5 -right-0.5 bg-accent text-accent-fg text-[11px] font-bold px-1 min-w-[14px] h-3.5 flex items-center justify-center rounded-sm shadow-sm">
-                {{ voteBadgeText }}
-            </div>
+          <SkipForward class="h-[18px] w-[18px] fill-current" />
+          <div v-if="voteCountdownText" class="absolute -right-1 -top-1 rounded-sm bg-scrim px-1 font-mono text-[10px] leading-4 text-white">
+            {{ voteCountdownText }}
+          </div>
+          <div v-else-if="voteBadgeText" class="absolute -right-1.5 -top-1 flex h-3.5 min-w-[14px] items-center justify-center rounded-sm bg-accent px-1 text-[10px] font-bold text-accent-fg shadow-sm">
+            {{ voteBadgeText }}
+          </div>
+        </button>
+
+        <!-- 第五格：队列入口 -->
+        <button
+            id="tutorial-queue-bar"
+            type="button"
+            class="flex h-10 w-10 items-center justify-center justify-self-center text-medical-500 active:bg-medical-100"
+            aria-label="打开队列"
+            @click="toggleQueueMobile"
+        >
+          <ListMusic class="h-[18px] w-[18px]" />
         </button>
       </div>
 
-      <!-- 音量控制 -->
-      <div class="flex items-center gap-2 group">
-        <button @click="toggleMute" class="flex items-center justify-center w-11 h-11 flex-shrink-0 text-medical-500 hover:text-medical-900 transition-colors" :aria-label="ui.volume === 0 ? '取消静音' : '静音'">
-          <VolumeX v-if="ui.volume === 0" class="w-5 h-5" />
-          <Volume1 v-else-if="ui.volume < 0.5" class="w-5 h-5" />
-          <Volume2 v-else class="w-5 h-5" />
+      <!-- 桌面动作区：满高，右贴边用 ml-auto；手机隐藏 -->
+      <div class="hidden md:flex md:ml-auto md:h-full items-center gap-1.5 md:pr-1">
+        <span class="relative hidden lg:block">
+          <button
+              id="tutorial-download"
+              @click="downloadCurrentMusic"
+              :disabled="downloading"
+              :aria-busy="downloading"
+              class="flex items-center justify-center h-11 w-11 border border-medical-200 bg-medical-50 text-medical-600 hover:border-accent hover:text-accent-text disabled:cursor-wait disabled:opacity-70"
+              :aria-label="downloading ? downloadLabel : '下载当前歌曲'"
+          >
+            <Download class="h-4 w-4" />
+          </button>
+          <SignalRail v-if="downloading" :ratio="downloadRatio" class="absolute inset-x-1.5 bottom-1.5" />
+        </span>
+
+        <button
+            id="tutorial-random"
+            @click="player.cyclePlayMode"
+            :disabled="!player.connected || player.isPlayModeLocked"
+            class="flex items-center justify-center h-11 w-11 border border-medical-200 bg-medical-50 text-medical-600 hover:border-accent hover:text-accent-text disabled:opacity-50"
+            :class="player.playMode !== 'SEQUENTIAL' ? 'border-accent text-accent-text' : ''"
+            :aria-label="modeTitle"
+            :title="modeTitle"
+        >
+          <ListOrdered v-if="player.playMode === 'SEQUENTIAL'" class="h-4 w-4" />
+          <Shuffle v-else-if="player.playMode === 'SHUFFLE'" class="h-4 w-4" />
+          <Repeat1 v-else-if="player.playMode === 'REPEAT_ONE'" class="h-4 w-4" />
+          <Repeat v-else class="h-4 w-4" />
         </button>
 
-        <!-- 滑块：原生 range，支持键盘与触摸 -->
+        <button
+            id="tutorial-pause"
+            @click="player.togglePause"
+            :disabled="player.isPauseLocked && !player.isPaused"
+            class="flex items-center justify-center h-11 w-11 bg-surface-strong text-white border border-surface-strong disabled:opacity-50"
+            :aria-label="player.isPaused ? '播放' : '暂停'"
+        >
+          <Lock v-if="player.isPauseLocked && !player.isPaused" class="h-4 w-4 text-medical-400" />
+          <template v-else>
+            <Play v-if="player.isPaused" class="h-4 w-4 fill-current" />
+            <Pause v-else class="h-4 w-4 fill-current" />
+          </template>
+        </button>
+
+        <button
+            id="tutorial-next"
+            @click="player.playNext"
+            :disabled="isSkipDisabled"
+            class="relative flex items-center justify-center h-11 w-11 border disabled:opacity-50"
+            :class="voteActive ? 'bg-accent border-accent text-accent-fg' : 'bg-medical-50 border-medical-200 text-medical-600'"
+            :aria-pressed="player.isVoteSkipEnabled && canVote ? player.hasVoted : undefined"
+            :aria-label="skipBtnTitle"
+        >
+          <SkipForward class="h-4 w-4" />
+          <div v-if="voteCountdownText" class="absolute -top-1 -right-1 bg-scrim px-1 font-mono text-[10px] leading-4 text-white">
+            {{ voteCountdownText }}
+          </div>
+          <div v-else-if="voteBadgeText" class="absolute -top-1 -right-1 bg-accent text-accent-fg text-[11px] font-bold px-1 min-w-[12px] h-3 flex items-center justify-center">
+            {{ voteBadgeText }}
+          </div>
+        </button>
+
+        <button
+            id="tutorial-volume"
+            type="button"
+            @click="toggleMute"
+            class="flex items-center justify-center h-11 w-11 text-medical-600 hover:text-accent-text"
+            :aria-label="ui.volume > 0 ? '静音' : '取消静音'"
+        >
+          <Volume2 v-if="ui.volume > 0.5" class="h-4 w-4" />
+          <Volume1 v-else-if="ui.volume > 0" class="h-4 w-4" />
+          <VolumeX v-else class="h-4 w-4" />
+        </button>
         <input
-            type="range"
-            min="0"
-            max="1"
-            step="0.01"
             v-model.number="ui.volume"
-            class="mp-range w-24 flex-shrink-0"
+            type="range" min="0" max="1" step="0.01"
+            class="mp-range hidden w-20 lg:block"
             aria-label="音量"
         />
-
-        <div class="w-8 text-[11px] font-mono text-medical-500 text-right">
-          {{ Math.round(ui.volume * 100) }}%
-        </div>
       </div>
-    </div>
   </div>
 </template>
 
@@ -307,7 +338,7 @@ import { usePlayerStore } from '../stores/player';
 import { useUiStore } from '../stores/ui';
 import { useUserStore } from '../stores/user';
 import { formatDuration } from '../utils/format';
-import { Download, ListOrdered, Repeat1, Repeat, Shuffle, SkipForward, Play, Pause, Volume2, Volume1, VolumeX, ExternalLink, Zap, Lock } from 'lucide-vue-next';
+import { Download, ListMusic, ListOrdered, Repeat1, Repeat, Shuffle, SkipForward, Play, Pause, Volume2, Volume1, VolumeX, ExternalLink, Zap, Lock } from 'lucide-vue-next';
 import CoverImage from './CoverImage.vue';
 import SignalLight from './SignalLight.vue';
 import SignalRail from './SignalRail.vue';
@@ -323,6 +354,7 @@ const props = defineProps({
 
 const player = usePlayerStore();
 const ui = useUiStore();
+const toggleQueueMobile = () => { ui.mobileQueueOpen = !ui.mobileQueueOpen; };
 const progressTrackRef = ref(null);
 const isSeeking = ref(false);
 const seekPreview = ref(0);

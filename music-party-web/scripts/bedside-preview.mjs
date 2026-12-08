@@ -360,7 +360,13 @@ export function createMockRoomPlugin() {
         }
     };
 
-    const broadcastState = () => broadcastTopic('/state', buildState());
+    const ROOM_ID = 'bedside-demo';
+    const broadcastState = () => {
+        const payload = buildState();
+        // 真实服务器推的是房间主题；前端订的正是它。只推 /state 会让控件按了没反应。
+        broadcastTopic(`/topic/r/${ROOM_ID}/player/state`, payload);
+        broadcastTopic('/state', payload);
+    };
 
     const sendJson = (res, data, status = 200) => {
         res.statusCode = status;
@@ -545,12 +551,12 @@ export function createMockRoomPlugin() {
                         let body = {};
                         try { body = frame.body ? JSON.parse(frame.body) : {}; } catch { /* ignore */ }
 
-                        if (dest === '/app/music/pause') {
+                        if ((dest === '/app/music/pause' || dest === '/app/control/toggle-pause')) {
                             anchorPosMs = getLivePosition();
                             anchorAt = Date.now();
                             isPaused = !isPaused;
                             broadcastState();
-                        } else if (dest === '/app/music/next') {
+                        } else if ((dest === '/app/music/next' || dest === '/app/control/next')) {
                             trackIndex = (trackIndex + 1) % DEMO_TRACKS.length;
                             anchorPosMs = 0;
                             anchorAt = Date.now();
@@ -558,7 +564,7 @@ export function createMockRoomPlugin() {
                             likedUserIds = [];
                             likeMarkers = [];
                             broadcastState();
-                        } else if (dest === '/app/music/like') {
+                        } else if ((dest === '/app/music/like' || dest === '/app/control/like')) {
                             if (!likedUserIds.includes(client.token)) likedUserIds.push(client.token);
                             likeMarkers.push(getLivePosition());
                             broadcastTopic('/event', {
@@ -567,15 +573,15 @@ export function createMockRoomPlugin() {
                                 message: `${client.name} 点赞了`
                             });
                             broadcastState();
-                        } else if (dest === '/app/music/seek') {
+                        } else if ((dest === '/app/music/seek' || dest === '/app/control/seek')) {
                             anchorPosMs = Math.max(0, Number(body.positionMs) || 0);
                             anchorAt = Date.now();
                             broadcastState();
-                        } else if (dest === '/app/music/shuffle') {
+                        } else if ((dest === '/app/music/shuffle' || dest === '/app/control/toggle-shuffle')) {
                             const modes = ['SEQUENTIAL', 'SHUFFLE', 'REPEAT_ONE', 'LIST_LOOP'];
                             playMode = modes[(modes.indexOf(playMode) + 1) % modes.length];
                             broadcastState();
-                        } else if (dest === '/app/music/enqueue') {
+                        } else if ((dest === '/app/music/enqueue' || dest === '/app/enqueue')) {
                             sendToClient(client, '/user/queue/enqueue-result', {
                                 requestId: body.requestId,
                                 platform: body.platform,

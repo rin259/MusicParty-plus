@@ -11,6 +11,8 @@ export const useUiStore = defineStore('ui', () => {
     const keepAliveEnabled = ref(localStorage.getItem(STORAGE_KEYS.KEEP_ALIVE) === 'true');
     // 移动端抽屉/全屏面板打开时，隐藏浮动聊天按钮，避免它压在面板和播放器上
     const mobileOverlayOpen = ref(false);
+    /** 手机底栏的队列按钮与抽屉共享；MainLayout 原本用本地 ref。 */
+    const mobileQueueOpen = ref(false);
     const themeRuntime = getThemeRuntime();
     const theme = ref(themeRuntime.getSnapshot().palette.mode);
     const appearanceSource = ref(themeRuntime.getSnapshot().appearance.source);
@@ -63,6 +65,7 @@ export const useUiStore = defineStore('ui', () => {
     });
 
     return {
+        mobileQueueOpen,
         isLiteMode,
         toggleLiteMode,
         volume,

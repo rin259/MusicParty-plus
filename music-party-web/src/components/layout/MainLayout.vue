@@ -118,10 +118,14 @@ onMounted(() => {
 });
 
 
-const mobileQueueOpen = ref(false);
 const mobileUserOpen = ref(false);
 const mobileMenuOpen = ref(false);
 const mobileMenuButton = ref(null);
+
+const mobileQueueOpen = computed({
+  get: () => uiStore.mobileQueueOpen,
+  set: v => { uiStore.mobileQueueOpen = v; },
+});
 
 const toggleMobileQueue = () => {
   mobileQueueOpen.value = !mobileQueueOpen.value;
