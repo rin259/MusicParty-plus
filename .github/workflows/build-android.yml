@@ -4,14 +4,19 @@ on:
   workflow_dispatch:
     inputs:
       versionName:
-        description: 版本名（例如 1.0.0）
+        description: 版本名（例如 1.0.1）
         required: false
         default: "1.0.0"
+      channel:
+        description: 发布通道
+        type: choice
+        options: [debug, beta, latest]
+        default: debug
   push:
     tags: [ 'android-v*.*.*' ]
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   build:
@@ -33,36 +38,97 @@ jobs:
           yes | "$SDKMGR" --licenses > /dev/null
           "$SDKMGR" "platforms;android-35" "build-tools;35.0.0" > /dev/null
 
-      - name: Resolve version
-        id: ver
+      - name: Resolve version and channel
+        id: v
         run: |
           if [ "${{ github.ref_type }}" = "tag" ]; then
             echo "name=${GITHUB_REF_NAME#android-v}" >> "$GITHUB_OUTPUT"
+            echo "channel=latest" >> "$GITHUB_OUTPUT"
           else
-            echo "name=${{ inputs.versionName || '1.0.0' }}" >> "$GITHUB_OUTPUT"
+            echo "name=${{ inputs.versionName }}" >> "$GITHUB_OUTPUT"
+            echo "channel=${{ inputs.channel }}" >> "$GITHUB_OUTPUT"
           fi
 
-      - name: Assemble release
+      # 正式通道会当场生成密钥，只在该次运行内有效。
+      # 因此 beta 与 latest 的 APK 签名不同，交叉升级需先卸载；
+      # 想要长期一致的签名，就在仓库 secrets 里放 MP_* 四项。
+      - name: Prepare signing
+        if: steps.v.outputs.channel != 'debug'
+        run: |
+          if [ -n "${{ secrets.MP_STORE_FILE_BASE64 }}" ]; then
+            echo "${{ secrets.MP_STORE_FILE_BASE64 }}" | base64 -d > "$RUNNER_TEMP/mp.jks"
+            {
+              echo "MP_STORE_FILE=$RUNNER_TEMP/mp.jks"
+              echo "MP_STORE_PASSWORD=${{ secrets.MP_STORE_PASSWORD }}"
+              echo "MP_KEY_ALIAS=${{ secrets.MP_KEY_ALIAS }}"
+              echo "MP_KEY_PASSWORD=${{ secrets.MP_KEY_PASSWORD }}"
+            } >> "$GITHUB_ENV"
+          else
+            keytool -genkeypair -v \
+              -keystore "$RUNNER_TEMP/mp.jks" -storepass mpbuild -keypass mpbuild \
+              -alias mp -keyalg RSA -keysize 2048 -validity 10000 \
+              -dname "CN=MusicParty,O=MusicParty,C=CN" > /dev/null 2>&1
+            {
+              echo "MP_STORE_FILE=$RUNNER_TEMP/mp.jks"
+              echo "MP_STORE_PASSWORD=mpbuild"
+              echo "MP_KEY_ALIAS=mp"
+              echo "MP_KEY_PASSWORD=mpbuild"
+            } >> "$GITHUB_ENV"
+          fi
+
+      - name: Assemble
         working-directory: android
         run: |
-          # 无签名密钥时退回 debug 签名，产物仍可直接安装
-          ./gradlew --no-daemon assembleRelease \
-            -PversionName="${{ steps.ver.outputs.name }}" \
-            -PversionCode="${{ github.run_number }}"
+          if [ "${{ steps.v.outputs.channel }}" = "debug" ]; then
+            ./gradlew --no-daemon assembleDebug \
+              -PversionName="${{ steps.v.outputs.name }}" \
+              -PversionCode="${{ github.run_number }}"
+          else
+            ./gradlew --no-daemon assembleRelease \
+              -PversionName="${{ steps.v.outputs.name }}" \
+              -PversionCode="${{ github.run_number }}"
+          fi
 
-      - name: Assemble debug
-        working-directory: android
-        run: ./gradlew --no-daemon assembleDebug -PversionName="${{ steps.ver.outputs.name }}"
-
-      - name: Collect artifacts
+      - name: Collect artifact
+        id: out
         run: |
-          mkdir -p out
-          cp android/app/build/outputs/apk/release/*.apk out/ 2>/dev/null || true
-          cp android/app/build/outputs/apk/debug/*.apk out/ 2>/dev/null || true
-          ls -lh out
+          VERSION="${{ steps.v.outputs.name }}"
+          CHANNEL="${{ steps.v.outputs.channel }}"
+          if [ "$CHANNEL" = "debug" ]; then
+            SRC=android/app/build/outputs/apk/debug/app-debug.apk
+          else
+            SRC=android/app/build/outputs/apk/release/app-release.apk
+          fi
+          FILE="music-party-${VERSION}-${CHANNEL}.apk"
+          cp "$SRC" "$FILE"
+          echo "file=$FILE" >> "$GITHUB_OUTPUT"
+          ls -lh "$FILE"
 
-      - uses: actions/upload-artifact@v4
-        with:
-          name: musicparty-android-${{ steps.ver.outputs.name }}
-          path: out/*.apk
-          if-no-files-found: error
+      # 按通道挂到 Release：debug 装完即用；beta 标记为预发布；latest 是稳定版
+      - name: Publish to release channel
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          CHANNEL="${{ steps.v.outputs.channel }}"
+          VERSION="${{ steps.v.outputs.name }}"
+          FILE="${{ steps.out.file }}"
+
+          if [ "$CHANNEL" = "latest" ]; then
+            TAG="android-v${VERSION}"
+          else
+            TAG="android-${CHANNEL}"
+          fi
+
+          if ! gh release view "$TAG" --repo "$GITHUB_REPOSITORY" > /dev/null 2>&1; then
+            gh release create "$TAG" --repo "$GITHUB_REPOSITORY" \
+              --title "Android $CHANNEL" \
+              --notes "自动构建，提交 \`${GITHUB_SHA::7}\`。安装说明见 README。"
+          fi
+
+          gh release upload "$TAG" "$FILE" --repo "$GITHUB_REPOSITORY" --clobber
+
+          if [ "$CHANNEL" = "beta" ]; then
+            gh release edit "$TAG" --repo "$GITHUB_REPOSITORY" --prerelease
+          elif [ "$CHANNEL" = "latest" ]; then
+            gh release edit "$TAG" --repo "$GITHUB_REPOSITORY" --latest --prerelease=false
+          fi

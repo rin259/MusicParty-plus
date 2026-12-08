@@ -28,6 +28,20 @@ android {
         viewBinding = true
     }
 
+    // 有正式密钥就用它，否则回落到 debug 密钥，产物始终可安装
+    val storePath = (project.findProperty("MP_STORE_FILE") as String?)
+        ?: System.getenv("MP_STORE_FILE")
+    signingConfigs {
+        if (storePath != null) {
+            create("release") {
+                storeFile = file(storePath)
+                storePassword = (project.findProperty("MP_STORE_PASSWORD") as String?) ?: System.getenv("MP_STORE_PASSWORD")
+                keyAlias = (project.findProperty("MP_KEY_ALIAS") as String?) ?: System.getenv("MP_KEY_ALIAS")
+                keyPassword = (project.findProperty("MP_KEY_PASSWORD") as String?) ?: System.getenv("MP_KEY_PASSWORD")
+            }
+        }
+    }
+
     buildTypes {
         release {
             isMinifyEnabled = true
@@ -36,6 +50,11 @@ android {
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro"
             )
+            signingConfig = if (storePath != null) {
+                signingConfigs.getByName("release")
+            } else {
+                signingConfigs.getByName("debug")
+            }
         }
     }
 
