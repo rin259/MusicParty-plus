@@ -28,7 +28,7 @@ class HomeViewModel(private val api: Api) : ViewModel() {
         if (_ui.value.loading) return
         _ui.value = _ui.value.copy(loading = true, error = null)
         viewModelScope.launch {
-            runCatching { api.recentRooms() }
+            runCatching { api.rooms() }
                 .onSuccess { _ui.value = _ui.value.copy(loading = false, rooms = it) }
                 .onFailure { _ui.value = _ui.value.copy(loading = false, error = "列表加载失败") }
         }
@@ -38,7 +38,7 @@ class HomeViewModel(private val api: Api) : ViewModel() {
     fun open(room: RoomInfo, onReady: (RoomInfo) -> Unit) {
         _ui.value = _ui.value.copy(joining = room.id)
         viewModelScope.launch {
-            runCatching { api.roomInfo(room.id) }
+            runCatching { api.openRoom(room) }
                 .onSuccess { info ->
                     _ui.value = _ui.value.copy(joining = null)
                     onReady(info ?: room)
@@ -48,10 +48,10 @@ class HomeViewModel(private val api: Api) : ViewModel() {
     }
 
     companion object {
-        fun factory(base: String) = object : androidx.lifecycle.ViewModelProvider.Factory {
+        fun factory(base: String, deviceId: String) = object : androidx.lifecycle.ViewModelProvider.Factory {
             @Suppress("UNCHECKED_CAST")
             override fun <T : ViewModel> create(modelClass: Class<T>): T =
-                HomeViewModel(Api(base)) as T
+                HomeViewModel(Api(base, deviceId)) as T
         }
     }
 }

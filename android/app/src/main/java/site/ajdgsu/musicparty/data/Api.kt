@@ -17,7 +17,7 @@ import kotlin.coroutines.resume
  * Cookie 与 WebView 共用 CookieManager：网页在 WebView 里登录/过了房间密码后，
  * 这里自动带上，不用另存。
  */
-class Api(base: String) {
+class Api(base: String, private val deviceId: String = "") {
 
     private val root = base.trimEnd('/')
 
@@ -31,15 +31,18 @@ class Api(base: String) {
         coerceInputValues = true
     }
 
-    private fun cookieHeader(): String? {
-        val cm = CookieManager.getInstance()
-        val cookies = cm.getCookie(root) ?: return null
-        return cookies.takeIf { it.isNotBlank() }
-    }
+    /**
+     * Cookie 与网页共用。但 CookieManager 在 WebView 尚未创建时会抛，
+     * 房间列表往往比 WebView 先请求，必须兜住，否则列表整个失败。
+     */
+    private fun cookieHeader(): String? = runCatching {
+        CookieManager.getInstance().getCookie(root)?.takeIf { it.isNotBlank() }
+    }.getOrNull()
 
     private fun req(path: String, method: String = "GET", body: String? = null) = Request.Builder()
         .url(root + path)
         .header("Accept", "application/json")
+        .header("X-Device-Id", deviceId)
         .header("User-Agent", "MusicPartyAndroid/${site.ajdgsu.musicparty.BuildConfig.VERSION_NAME}")
         .apply {
             cookieHeader()?.let { header("Cookie", it) }
@@ -82,9 +85,13 @@ class Api(base: String) {
         json.decodeFromString<RoomInfo>(body(client.newCall(req("/api/rooms/${enc(roomId)}")).execute()))
         }.getOrNull()
 
-    suspend fun recentRooms(): List<RoomInfo> = runCatching {
-        json.decodeFromString<List<RoomInfo>>(body(client.newCall(req("/api/rooms")).execute()))
-    }.getOrDefault(emptyList())
+    /** 抛异常，由调用方区分「空」与「失败」。 */
+    suspend fun rooms(): List<RoomInfo> =
+        json.decodeFromString(body(client.newCall(req("/api/rooms")).execute()))
+
+    /** 未上锁的房直接进，不先探测。 */
+    suspend fun openRoom(room: RoomInfo): RoomInfo? =
+        if (!room.hasPassword) room else roomInfo(room.id)
 
     private suspend fun get(block: () -> Any): List<Track> = suspendCancellableCoroutine { cont ->
         try {
@@ -114,5 +121,9 @@ class Api(base: String) {
 data class RoomInfo(
     val id: String,
     val name: String,
-    val visibility: String = "public"
+    /** 私有房不出现在列表里，只能凭链接进入 */
+    val listed: Boolean = true,
+    val hasPassword: Boolean = false,
+    val onlineCount: Int = 0,
+    val mainRoom: Boolean = false
 )

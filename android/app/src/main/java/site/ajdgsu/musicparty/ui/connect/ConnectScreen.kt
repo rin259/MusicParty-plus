@@ -2,6 +2,7 @@ package site.ajdgsu.musicparty.ui.connect
 
 import android.webkit.WebView
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -161,7 +162,14 @@ fun ConnectScreen(
                     onValueChange = { text = it },
                     label = { Text(stringResource(R.string.connect_label)) },
                     placeholder = { Text(stringResource(R.string.connect_hint)) },
-                    leadingIcon = { Text(scheme, style = MaterialTheme.typography.labelLarge) },
+                    // leadingIcon 自带槽位但没有内距，补一层以免贴左边框
+                    leadingIcon = {
+                        Text(
+                            scheme,
+                            style = MaterialTheme.typography.labelLarge,
+                            modifier = Modifier.padding(start = 16.dp)
+                        )
+                    },
                     singleLine = true,
                     enabled = !busy,
                     isError = showInvalid,

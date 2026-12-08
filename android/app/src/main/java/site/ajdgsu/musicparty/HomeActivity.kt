@@ -27,7 +27,7 @@ class HomeActivity : AppCompatActivity() {
                 theme = ThemePrefs.theme(this),
                 darkOverride = ThemePrefs.dark(this)
             ) {
-                val vm: HomeViewModel = viewModel(factory = HomeViewModel.factory(base))
+                val vm: HomeViewModel = viewModel(factory = HomeViewModel.factory(base, ServerStore.deviceId(this)))
                 val ui by vm.ui.collectAsState()
 
                 RoomsScreen(

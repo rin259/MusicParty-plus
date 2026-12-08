@@ -93,9 +93,15 @@ fun RoomsScreen(
                         headlineContent = {
                             Text(room.name, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         },
-                        supportingContent = if (room.visibility != "public") {
-                            { Text(stringResource(R.string.room_unlisted)) }
-                        } else null,
+                        supportingContent = when {
+                            room.onlineCount > 0 -> {
+                                { Text(stringResource(R.string.room_online, room.onlineCount)) }
+                            }
+                            !room.listed -> {
+                                { Text(stringResource(R.string.room_unlisted)) }
+                            }
+                            else -> null
+                        },
                         trailingContent = {
                             if (joining == room.id) {
                                 CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)

@@ -45,7 +45,7 @@ class ScreensTest {
         site.ajdgsu.musicparty.ui.home.RoomsScreen(
             rooms = listOf(
                 site.ajdgsu.musicparty.data.RoomInfo("a", "whenFM"),
-                site.ajdgsu.musicparty.data.RoomInfo("b", "琉璃的星间列车", "unlisted")
+                site.ajdgsu.musicparty.data.RoomInfo("b", "琉璃的星间列车", listed = false)
             ),
             loading = false,
             error = null,
