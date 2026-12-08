@@ -13,9 +13,13 @@ export function useAudio(audioRef, playerStore, { beforePlay = () => {}, isOutpu
     let bufferingUntil = 0;
     let lastForcedSyncAt = 0;
     let lastRepeatRestartAt = 0;
+    let lastShellNotifyAt = 0;
     let retryTimer = null;
     let playRequest = 0;
     let disposed = false;
+
+    // 通知栏进度上报间隔（WebView 没有原生 MediaSession，只能靠轮询补偿）
+    const SHELL_NOTIFY_INTERVAL = 15000;
 
     // 请求唤醒锁 (防止 WebSocket 断连)
     const requestWakeLock = async () => {
@@ -87,6 +91,34 @@ export function useAudio(audioRef, playerStore, { beforePlay = () => {}, isOutpu
             navigator.mediaSession.setActionHandler('nexttrack', () => playerStore.playNext());
         } catch (e) {
             console.warn('Media Session actions warning:', e);
+        }
+
+        notifyAndroidShell(true);
+    };
+
+    // 安卓原生壳：把播放状态推给通知栏。原生侧再转进 MediaSession，
+    // 这样 WebView 里的 <audio> 也能出锁屏控制与耳机按键。
+    // 每 15 秒一次即可，进度条本来就只需要粗粒度。
+    const notifyAndroidShell = (force = false) => {
+        const bridge = typeof window !== 'undefined' ? window.AndroidBridge : null;
+        if (!bridge?.updateMedia || !playerStore.nowPlaying) return;
+        const now = Date.now();
+        if (!force && now - lastShellNotifyAt < SHELL_NOTIFY_INTERVAL) return;
+        lastShellNotifyAt = now;
+        const music = playerStore.nowPlaying.music;
+        try {
+            bridge.updateMedia(
+                JSON.stringify({
+                    title: music.name || '',
+                    artist: (music.artists || []).join(' / '),
+                    position: Math.round(localProgress.value / 1000),
+                    duration: Math.round((music.duration || 0) / 1000),
+                    paused: playerStore.isPaused,
+                    coverUrl: music.coverUrl || ''
+                })
+            );
+        } catch (err) {
+            console.warn('Android bridge update failed:', err);
         }
     };
 
@@ -285,6 +317,14 @@ export function useAudio(audioRef, playerStore, { beforePlay = () => {}, isOutpu
         window.addEventListener('pageshow', handlePageResume);
         window.addEventListener('music-party:seek', handleRemoteSeek);
 
+        // 通知栏按钮经 evaluateJavascript 调进来
+        if (typeof window !== 'undefined') {
+            window.MusicPartyControl = {
+                togglePause: () => playerStore.togglePause(),
+                next: () => playerStore.playNext()
+            };
+        }
+
         syncTimer = setInterval(() => {
             if (!playerStore.nowPlaying) {
                 localProgress.value = 0;
@@ -304,6 +344,9 @@ export function useAudio(audioRef, playerStore, { beforePlay = () => {}, isOutpu
             } else {
                 localProgress.value = targetTime;
             }
+
+            // 通知栏进度（节流到 15 秒，见 SHELL_NOTIFY_INTERVAL）
+            notifyAndroidShell();
 
             // 3. 强行同步逻辑 (纠偏)
             if (audioRef.value && !isBuffering.value && !isErrorState.value) {

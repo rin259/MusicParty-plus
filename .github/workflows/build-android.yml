@@ -1,0 +1,64 @@
+name: Build Android APK
+
+on:
+  workflow_dispatch:
+    inputs:
+      versionName:
+        description: 版本名（例如 1.0.0）
+        required: false
+        default: "1.0.0"
+  push:
+    tags: [ 'android-v*.*.*' ]
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          java-version: '17'
+          distribution: temurin
+          cache: gradle
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Resolve version
+        id: ver
+        run: |
+          if [ "${{ github.ref_type }}" = "tag" ]; then
+            echo "name=${GITHUB_REF_NAME#android-v}" >> "$GITHUB_OUTPUT"
+          else
+            echo "name=${{ inputs.versionName }}" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Assemble release
+        working-directory: android
+        run: |
+          # 无签名密钥时退回 debug 签名，产物仍可直接安装
+          ./gradlew --no-daemon assembleRelease \
+            -PversionName="${{ steps.ver.outputs.name }}" \
+            -PversionCode="${{ github.run_number }}"
+
+      - name: Assemble debug
+        working-directory: android
+        run: ./gradlew --no-daemon assembleDebug -PversionName="${{ steps.ver.outputs.name }}"
+
+      - name: Collect artifacts
+        run: |
+          mkdir -p out
+          cp android/app/build/outputs/apk/release/*.apk out/ 2>/dev/null || true
+          cp android/app/build/outputs/apk/debug/*.apk out/ 2>/dev/null || true
+          ls -lh out
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: musicparty-android-${{ steps.ver.outputs.name }}
+          path: out/*.apk
+          if-no-files-found: error
