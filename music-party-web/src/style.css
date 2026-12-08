@@ -298,39 +298,47 @@ input[type="range"].mp-range:focus-visible::-moz-range-thumb {
 .appearance-cinder-wall.rounded-sm,
 .appearance-cinder-wall .rounded-sm { border-radius: 0; }
 
-/* 播放主控：全屏只有这里实心橙，别的都退到描边/文字。
- * 用 id 选择，免得跟别处共用 surface-strong 的面板标题、按钮一起变橙。 */
+/* 播放主控：保留圆形（换方角或实心，都会顶成一颗突兀的圆粒/色块），
+ * 改成空心描边，跟旁边四个次要格同一套语汇，只靠 52 的尺寸和一圈框当主控。 */
 .appearance-cinder-wall #tutorial-pause-mobile,
 .appearance-cinder-wall #tutorial-pause {
-  background-color: rgb(var(--accent)) !important;
-  border-color: rgb(var(--accent)) !important;
-  color: rgb(var(--accent-fg)) !important;
+  position: relative;
+  background-color: transparent !important;
+  border: 1px solid rgb(var(--medical-400)) !important;
+  color: rgb(var(--medical-900)) !important;
 }
 .appearance-cinder-wall #tutorial-pause-mobile svg,
-.appearance-cinder-wall #tutorial-pause svg { color: rgb(var(--accent-fg)) !important; }
+.appearance-cinder-wall #tutorial-pause svg {
+  color: rgb(var(--medical-900)) !important;
+  fill: rgb(var(--medical-900)) !important;
+}
+/* 主控是透明的，禁用态只换框与图标，别让它整块变灰面 */
+.appearance-cinder-wall #tutorial-pause-mobile:disabled,
+.appearance-cinder-wall #tutorial-pause:disabled {
+  background-color: transparent !important;
+  border-color: rgb(var(--medical-300)) !important;
+  color: rgb(var(--medical-500)) !important;
+}
+.appearance-cinder-wall #tutorial-pause-mobile:disabled svg,
+.appearance-cinder-wall #tutorial-pause:disabled svg { color: rgb(var(--medical-500)) !important; }
 
 .appearance-cinder-wall .bg-accent { background-color: rgb(251 141 46) !important; }
 .appearance-cinder-wall .bg-accent.text-white { background-color: rgb(194 65 12) !important; }
 .appearance-cinder-wall .hover\:bg-accent:hover,
 .appearance-cinder-wall .hover\:bg-accent-hover:hover { background-color: rgb(var(--accent)) !important; }
 
-/* 禁用态不再靠 50% 透明度（白底上一层薄橙几乎看不出还分不清）；
- * 换成灰面灰字，启用时才转实心橙，一眼能看出「现在按不了」。
- * 这是「状态」不是「层级」，用属性选择器命中，才盖得过上一条的实心橙。 */
-.appearance-cinder-wall [data-state="disabled"] {
-  background-color: rgb(var(--medical-200)) !important;
-  color: rgb(var(--medical-500)) !important;
-  opacity: 1 !important;
-}
-.appearance-cinder-wall #tutorial-pause-mobile[data-state="disabled"],
-.appearance-cinder-wall #tutorial-pause[data-state="disabled"] {
-  background-color: rgb(var(--medical-200)) !important;
-  border-color: rgb(var(--medical-200)) !important;
-  color: rgb(var(--medical-500)) !important;
-}
-
 /* 橙色填充上的字：base 的 --accent 是品牌橙，配白字只有 2.8:1。
  * 站内填充面基本都配 --accent-fg（深墨字，本来就是照这个设计），这里把填充面
  * 换成亮一档 ember-hi，深墨字有 6.7:1，且仍是同一个橙相；只有少数真的写了白字
  * 的按钮，换成压深一档（4.2:1 对白字）。交互态整体回落到品牌橙——深底上
  * 4.4:1、亮底上 2.6:1，鼠标悬停都看得出反馈；键盘焦点仍交给 outline。 */
+
+/* 禁用态别靠 50% 透明度：白底上一层薄橙既看不出还分不清。
+ * 换成灰面灰字。同一个 author 层里特異性更高才压得过 .bg-accent。 */
+.appearance-cinder-wall .bg-accent:disabled,
+.appearance-cinder-wall button:disabled,
+.appearance-cinder-wall input:disabled {
+  background-color: rgb(var(--medical-200)) !important;
+  color: rgb(var(--medical-500)) !important;
+  opacity: 1 !important;
+}
