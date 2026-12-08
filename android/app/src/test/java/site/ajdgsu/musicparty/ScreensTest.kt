@@ -1,65 +1,158 @@
 package site.ajdgsu.musicparty
 
-import android.view.View
+import androidx.compose.runtime.Composable
 import app.cash.paparazzi.DeviceConfig
 import app.cash.paparazzi.Paparazzi
 import org.junit.Rule
 import org.junit.Test
+import site.ajdgsu.musicparty.ui.MainScreen
+import site.ajdgsu.musicparty.ui.SplashState
+import site.ajdgsu.musicparty.ui.connect.ConnectScreen
+import site.ajdgsu.musicparty.ui.theme.MusicPartyTheme
 
-/** 全部界面状态都渲染一遍，用来目检排版。 */
+/** 界面目检。全部走 Compose，不依赖 XML。 */
 class ScreensTest {
 
     @get:Rule
     val paparazzi = Paparazzi(
         deviceConfig = DeviceConfig.PIXEL_6,
-        theme = "Theme.MusicParty",
         showSystemUi = true
     )
 
-    @Test fun connect_empty() = shot(R.layout.activity_connect)
-
-    @Test fun connect_scanning() = shot(R.layout.activity_connect) { v ->
-        v.findViewById<android.widget.TextView>(R.id.scan).text = "扫描中…"
-        v.findViewById<android.widget.TextView>(R.id.lan_status).text = "扫描中…"
-        val list = v.findViewById<androidx.recyclerview.widget.RecyclerView>(R.id.lan_list)
-        list.layoutManager = androidx.recyclerview.widget.LinearLayoutManager(list.context)
-        list.adapter = ServerAdapter({}, null, false).apply {
-            submit(listOf(ServerAdapter.Item("http://192.168.1.7:18720", "whenFM @ NAS", true)))
+    private fun shot(composable: @Composable () -> Unit) {
+        paparazzi.snapshot {
+            MusicPartyTheme(theme = site.ajdgsu.musicparty.ui.theme.AppTheme.EMBER) { composable() }
         }
-        list.visibility = View.VISIBLE
     }
 
-    @Test fun connect_invalid() = shot(R.layout.activity_connect) { v ->
-        v.findViewById<android.widget.TextView>(R.id.input).apply { setText("abc 空白") }
-        v.findViewById<android.widget.TextView>(R.id.hint).text = "地址格式不对"
+    private fun connect(recent: List<String> = emptyList()) = @Composable {
+        ConnectScreen(
+            recent = recent,
+            initialText = "",
+            onConnect = { _, _ -> },
+            onForget = {},
+            onClearRecent = {},
+            onStartScan = { _, _ -> },
+            onTheme = {}
+        )
     }
 
-    @Test fun help_dialog() = shot(R.layout.dialog_help)
+    @Test
+    fun connect_empty() = shot(connect())
 
-    @Test fun main_splash() = shot(R.layout.activity_main)
-
-    @Test fun main_failed() = shot(R.layout.activity_main) { v ->
-        v.findViewById<android.widget.TextView>(R.id.status).text = "连不上服务器"
-        v.findViewById<View>(R.id.progress).visibility = View.INVISIBLE
-        v.findViewById<View>(R.id.failed).visibility = View.VISIBLE
-        v.findViewById<android.widget.TextView>(R.id.failed_url).text = "ajdgsu.site:50820"
+    @Test
+    fun rooms() = shot {
+        site.ajdgsu.musicparty.ui.home.RoomsScreen(
+            rooms = listOf(
+                site.ajdgsu.musicparty.data.RoomInfo("a", "whenFM"),
+                site.ajdgsu.musicparty.data.RoomInfo("b", "琉璃的星间列车", "unlisted")
+            ),
+            loading = false,
+            error = null,
+            joining = null,
+            onOpen = {},
+            onRefresh = {},
+            onChangeServer = {}
+        )
     }
 
-    @Test fun error_page() = shot(R.layout.view_error) { v ->
-        v.findViewById<android.widget.TextView>(R.id.detail).text = "ajdgsu.site:50820"
+    @Test
+    fun room_playing() = shot {
+        val track = site.ajdgsu.musicparty.data.Track(
+            id = "1", platform = "netease", name = "As Time Slips Slowly",
+            artists = listOf("Asterism"), duration = 175_000
+        )
+        site.ajdgsu.musicparty.ui.room.RoomScreen(
+            roomName = "whenFM",
+            state = site.ajdgsu.musicparty.data.PlayerState(
+                nowPlaying = site.ajdgsu.musicparty.data.NowPlaying(track, "Asterism"),
+                queue = listOf(
+                    site.ajdgsu.musicparty.data.QueueItem("q1", "PENDING", track, "Asterism"),
+                    site.ajdgsu.musicparty.data.QueueItem(
+                        "q2", "FAILED",
+                        site.ajdgsu.musicparty.data.Track("2", "netease", "Watercolor", listOf("x")),
+                        "y"
+                    )
+                )
+            ),
+            connected = true,
+            onSearch = {}, onNext = {}, onToggle = {}, onRemove = {}, onSeek = {}, onReconnect = {}
+        )
     }
 
-    @Test fun error_page_offline() = shot(R.layout.view_error) { v ->
-        v.findViewById<android.widget.TextView>(R.id.detail).text = "当前没有网络"
+    @Test
+    fun search_results() = shot {
+        site.ajdgsu.musicparty.ui.room.SearchScreen(
+            query = "time",
+            platform = "netease",
+            searching = false,
+            results = listOf(
+                site.ajdgsu.musicparty.data.Track("1", "netease", "As Time Slips Slowly", listOf("Asterism")),
+                site.ajdgsu.musicparty.data.Track("2", "netease", "Time Machine", listOf("Bt"))
+            ),
+            added = setOf("1"),
+            error = null,
+            onQuery = {}, onPlatform = {}, onSearch = {}, onPick = {}, onOpenLink = {}, onBack = {}
+        )
     }
 
-    /** 列表要真正 layout 过才有内容，先按屏幕宽度量一遍再交给 Paparazzi。 */
-    private fun shot(layout: Int, tweak: ((View) -> Unit)? = null) {
-        val v = paparazzi.inflate<View>(layout)
-        tweak?.invoke(v)
-        val width = View.MeasureSpec.makeMeasureSpec(1080, View.MeasureSpec.EXACTLY)
-        v.measure(width, View.MeasureSpec.makeMeasureSpec(2400, View.MeasureSpec.AT_MOST))
-        v.layout(0, 0, v.measuredWidth, v.measuredHeight)
-        paparazzi.snapshot(v)
+    @Test
+    fun connect_dark() = paparazzi.snapshot {
+        MusicPartyTheme(theme = site.ajdgsu.musicparty.ui.theme.AppTheme.OCEAN, darkOverride = true) {
+            connect()()
+        }
+    }
+
+    @Test
+    fun connect_ember() = paparazzi.snapshot {
+        MusicPartyTheme(theme = site.ajdgsu.musicparty.ui.theme.AppTheme.EMBER, darkOverride = false) {
+            connect()()
+        }
+    }
+
+    @Test
+    fun connect_with_recent() = shot(
+        connect(
+            listOf(
+                "https://ajdgsu.site:50820",
+                "http://192.168.31.24:18720"
+            )
+        )
+    )
+
+    @Test
+    fun splash_loading() = shot {
+        MainScreen(
+            splash = SplashState.Loading("ajdgsu.site:50820"),
+            webVisible = false,
+            errorDetail = null,
+            onWebViewReady = {},
+            onRetry = {},
+            onChangeServer = {}
+        )
+    }
+
+    @Test
+    fun splash_failed() = shot {
+        MainScreen(
+            splash = SplashState.Failed("ajdgsu.site:50820"),
+            webVisible = false,
+            errorDetail = null,
+            onWebViewReady = {},
+            onRetry = {},
+            onChangeServer = {}
+        )
+    }
+
+    @Test
+    fun error_pane() = shot {
+        MainScreen(
+            splash = SplashState.Booting,
+            webVisible = false,
+            errorDetail = "ajdgsu.site:50820",
+            onWebViewReady = {},
+            onRetry = {},
+            onChangeServer = {}
+        )
     }
 }

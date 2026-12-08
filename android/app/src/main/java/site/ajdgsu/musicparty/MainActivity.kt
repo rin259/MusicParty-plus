@@ -1,323 +1,92 @@
 package site.ajdgsu.musicparty
 
-import android.annotation.SuppressLint
 import android.content.Intent
-import android.graphics.Bitmap
 import android.os.Bundle
-import android.view.View
-import android.webkit.ConsoleMessage
-import android.webkit.WebChromeClient
-import android.webkit.WebResourceError
-import android.webkit.WebResourceRequest
-import android.webkit.WebView
-import android.webkit.WebViewClient
-import android.widget.Toast
-import androidx.activity.OnBackPressedCallback
+import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
-import androidx.core.content.ContextCompat
-import androidx.core.view.ViewCompat
-import androidx.core.view.WindowInsetsCompat
-import androidx.core.view.updatePadding
-import androidx.swiperefreshlayout.widget.SwipeRefreshLayout
-import site.ajdgsu.musicparty.databinding.ActivityMainBinding
-import site.ajdgsu.musicparty.databinding.ViewErrorBinding
-import site.ajdgsu.musicparty.databinding.ViewWebBinding
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import site.ajdgsu.musicparty.ui.MainScreen
+import site.ajdgsu.musicparty.ui.SplashState
+import site.ajdgsu.musicparty.ui.theme.MusicPartyTheme
+import site.ajdgsu.musicparty.ui.theme.ThemePrefs
+import java.net.HttpURLConnection
+import java.net.URL
 
 /**
- * 主界面：Splash → WebView。
+ * 启动页。验一次可达就进房间列表；连不上留在原地给重试与换服。
  *
- * 关键取舍：
- *  - 退后台、锁屏不暂停 WebView（音频继续），由前景服务保活。
- *  - 播放页返回 = 网页后退；已退到头再按 = 回连接页换服务器。
- *  - 各占位（启动、错误）就地显示，加载成功即隐藏，不重载 Activity。
+ * 这里不加载网页——网页只在房间页里作为播放器存在。
  */
 class MainActivity : AppCompatActivity() {
 
-    private lateinit var root: android.widget.FrameLayout
-    private lateinit var splash: android.view.View
-    private lateinit var errorView: View
-    private lateinit var errorB: ViewErrorBinding
-    private lateinit var webHost: ViewWebBinding
-    private lateinit var webView: WebView
-    private lateinit var swipe: SwipeRefreshLayout
-
-    private lateinit var status: android.widget.TextView
-    private lateinit var progress: android.widget.ProgressBar
-    private lateinit var failedPanel: View
-    private lateinit var failedUrl: android.widget.TextView
-
-    private val serviceIntent by lazy { Intent(this, MediaPlaybackService::class.java) }
-
-    private val pickServer = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
-        val url = result.data?.getStringExtra(ConnectActivity.EXTRA_URL)
-        if (result.resultCode == RESULT_OK && url != null) {
-            connect(url, remember = true)
-        } else if (App.instance.roomUrl == null) {
-            finish()
-        } else {
-            // 取消换服：退回原来那一页
-            splash.visibility = View.GONE
-            webHost.root.visibility = View.VISIBLE
-        }
-    }
-
-    private val askNotification = registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
-        if (!granted) toast("未允许通知权限，锁屏控制可能不可用")
-    }
+    private var splash by mutableStateOf<SplashState>(SplashState.Booting)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
-        root = android.widget.FrameLayout(this)
-        setContentView(root)
 
-        splash = bindSplash()
-        buildError()
-        buildWeb()
+        val url = App.instance.roomUrl ?: ServerStore.current(this)
 
-        maybeAskNotification()
-
-        MediaSessionManager.init(this)
-        MediaSessionManager.onControl = { action -> runOnUiThread { controlWeb(action) } }
-
-        val url = App.instance.roomUrl
-        if (url != null) {
-            connect(url, remember = false)
-        } else {
-            val current = ServerStore.current(this)
-            if (current != null) {
-                // 先原地试一次，失败留在启动页给重试/换服，不甩给用户一个空连接页
-                connect(current, remember = false)
-            } else {
-                pickServer.launch(Intent(this, ConnectActivity::class.java))
+        setContent {
+            MusicPartyTheme(
+                theme = ThemePrefs.theme(this),
+                darkOverride = ThemePrefs.dark(this)
+            ) {
+                MainScreen(
+                    splash = splash,
+                    webVisible = false,
+                    errorDetail = null,
+                    onWebViewReady = {},
+                    onRetry = { url?.let { check(it) } },
+                    onChangeServer = { openConnect() }
+                )
             }
         }
+
+        if (url != null) check(url) else openConnect()
     }
 
-    // ---------- 视图 ----------
-
-    private fun bindSplash(): android.view.View {
-        val v = layoutInflater.inflate(R.layout.activity_main, root, false)
-        root.addView(v)
-        status = v.findViewById(R.id.status)
-        progress = v.findViewById(R.id.progress)
-        failedPanel = v.findViewById(R.id.failed)
-        failedUrl = v.findViewById(R.id.failed_url)
-        v.findViewById<View>(R.id.retry).setOnClickListener {
-            App.instance.roomUrl?.let { connect(it, remember = false) }
-        }
-        v.findViewById<View>(R.id.change).setOnClickListener { openConnect() }
-        return v
-    }
-
-    private fun buildError() {
-        errorB = ViewErrorBinding.inflate(layoutInflater, root, false)
-        errorView = errorB.root
-        root.addView(errorView)
-        errorB.retry.setOnClickListener {
-            errorView.visibility = View.GONE
-            webHost.root.visibility = View.VISIBLE
-            webView.reload()
-        }
-        errorB.change.setOnClickListener { openConnect() }
-        errorView.visibility = View.GONE
-    }
-
-    @SuppressLint("SetJavaScriptEnabled")
-    private fun buildWeb() {
-        webHost = ViewWebBinding.inflate(layoutInflater, root, false)
-        root.addView(webHost.root)
-        webHost.root.visibility = View.GONE
-
-        // 层级：webHost.root → swipe → webView。一个 View 只能有一个 parent，
-        // 早先同时 add 到 webHost 和 swipe，只要走过保存地址的分支就崩。
-        swipe = SwipeRefreshLayout(this).apply {
-            setColorSchemeColors(ContextCompat.getColor(context, R.color.accent))
-            setProgressBackgroundColorSchemeColor(ContextCompat.getColor(context, R.color.bg_card))
-        }
-        webHost.root.addView(swipe, android.view.ViewGroup.LayoutParams.MATCH_PARENT, android.view.ViewGroup.LayoutParams.MATCH_PARENT)
-
-        webView = WebView(this)
-        swipe.addView(webView, android.view.ViewGroup.LayoutParams.MATCH_PARENT, android.view.ViewGroup.LayoutParams.MATCH_PARENT)
-
-        webView.settings.apply {
-            javaScriptEnabled = true
-            domStorageEnabled = true
-            databaseEnabled = true
-            mediaPlaybackRequiresUserGesture = false
-            useWideViewPort = true
-            loadWithOverviewMode = true
-            userAgentString = userAgentString + " MusicPartyAndroid/${BuildConfig.VERSION_NAME}"
-        }
-        webView.setBackgroundColor(0xFF0B0F14.toInt())
-
-        webView.webViewClient = object : WebViewClient() {
-            override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
-                val target = request.url
-                val server = App.instance.roomUrl
-                if (server != null && !sameHost(target, server)) {
-                    runCatching { startActivity(Intent(Intent.ACTION_VIEW, target)) }
-                    return true
+    private fun check(url: String) {
+        App.instance.roomUrl = url
+        splash = SplashState.Loading(UrlNormalizer.display(url))
+        Thread {
+            val ok = runCatching {
+                val c = (URL(url).openConnection() as HttpURLConnection).apply {
+                    connectTimeout = 6_000
+                    readTimeout = 6_000
+                    setRequestProperty("User-Agent", "MusicPartyAndroid/${BuildConfig.VERSION_NAME}")
                 }
-                return false
-            }
-
-            override fun onPageStarted(view: WebView, url: String, favicon: Bitmap?) {
-                swipe.isRefreshing = false
-            }
-
-            override fun onPageFinished(view: WebView, url: String) {
-                swipe.isRefreshing = false
-                // 只认第一层文档结束，iframe 不算
-                if (view.url?.let { sameHost(android.net.Uri.parse(it), App.instance.roomUrl ?: "") } != false) {
-                    showWeb()
-                    ServerStore.touchRecent(this@MainActivity, url)
-                    ServerStore.setCurrent(this@MainActivity, url)
+                c.responseCode
+                c.disconnect()
+            }.isSuccess
+            runOnUiThread {
+                if (isFinishing) return@runOnUiThread
+                if (ok) {
+                    startActivity(Intent(this, HomeActivity::class.java))
+                    finish()
+                } else {
+                    splash = SplashState.Failed(UrlNormalizer.display(url))
                 }
             }
-
-            override fun onReceivedError(view: WebView, request: WebResourceRequest, err: WebResourceError) {
-                if (request.isForMainFrame) showError(err.description?.toString())
-            }
-        }
-
-        webView.webChromeClient = object : WebChromeClient() {
-            override fun onConsoleMessage(m: ConsoleMessage): Boolean {
-                android.util.Log.d("MusicPartyWeb", "${m.message()} @${m.lineNumber()}")
-                return true
-            }
-
-            override fun onProgressChanged(view: WebView, newProgress: Int) {
-                if (newProgress > 60) progress.visibility = View.INVISIBLE
-            }
-        }
-
-        webView.addJavascriptInterface(Bridge(), "AndroidBridge")
-        MusicBridge.attach(webView)
-
-        swipe.setOnRefreshListener { webView.reload() }
-        webHost.root.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> webView.requestLayout() }
-
-        onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
-            override fun handleOnBackPressed() {
-                when {
-                    webHost.root.visibility == View.VISIBLE && webView.canGoBack() -> webView.goBack()
-                    webHost.root.visibility == View.VISIBLE -> openConnect()
-                    else -> finish()
-                }
-            }
-        })
+        }.start()
     }
 
-    // ---------- 流程 ----------
+    private val pickServer = registerForActivityResult(
+        androidx.activity.result.contract.ActivityResultContracts.StartActivityForResult()
+    ) { res ->
+        val url = res.data?.getStringExtra(ConnectActivity.EXTRA_URL)
+        when {
+            res.resultCode == RESULT_OK && url != null -> check(url)
+            App.instance.roomUrl == null -> finish()
+            else -> check(ServerStore.current(this) ?: return@registerForActivityResult)
+        }
+    }
 
     private fun openConnect() {
         ServerStore.setPending(this, App.instance.roomUrl ?: ServerStore.current(this))
-        if (webHost.root.visibility == View.VISIBLE) webView.loadUrl("about:blank")
-        webHost.root.visibility = View.GONE
-        swipe.visibility = View.VISIBLE
-        splash.visibility = View.VISIBLE
-        failedPanel.visibility = View.GONE
-        errorView.visibility = View.GONE
         pickServer.launch(Intent(this, ConnectActivity::class.java))
-    }
-
-    private fun connect(url: String, remember: Boolean) {
-        if (remember) ServerStore.setCurrent(this, url)
-        App.instance.roomUrl = url
-
-        errorView.visibility = View.GONE
-        splash.visibility = View.VISIBLE
-        failedPanel.visibility = View.GONE
-        status.text = getString(R.string.splash_ready)
-        progress.visibility = View.VISIBLE
-        failedUrl.text = UrlNormalizer.display(url)
-
-        ContextCompat.startForegroundService(this, serviceIntent)
-        webView.loadUrl(url)
-
-        // 8 秒内没进页面就把「连不上」摆出来
-        root.postDelayed(splashTimeout, TIMEOUT_MS)
-    }
-
-    private val splashTimeout = Runnable {
-        if (webHost.root.visibility != View.VISIBLE) {
-            status.text = getString(R.string.splash_failed)
-            progress.visibility = View.INVISIBLE
-            failedPanel.visibility = View.VISIBLE
-        }
-    }
-
-    private fun showWeb() {
-        root.removeCallbacks(splashTimeout)
-        splash.visibility = View.GONE
-        errorView.visibility = View.GONE
-        webHost.root.visibility = View.VISIBLE
-    }
-
-    private fun showError(detail: String?) {
-        root.removeCallbacks(splashTimeout)
-        swipe.isRefreshing = false
-        if (!App.instance.isOnline()) {
-            errorB.detail.text = getString(R.string.error_offline)
-        } else {
-            errorB.detail.text = detail ?: App.instance.roomUrl?.let { UrlNormalizer.display(it) }
-        }
-        errorView.visibility = View.VISIBLE
-    }
-
-    private fun controlWeb(action: String) {
-        val js = when (action) {
-            "play", "pause" -> "window.MusicPartyControl && window.MusicPartyControl.togglePause()"
-            "next" -> "window.MusicPartyControl && window.MusicPartyControl.next()"
-            else -> ""
-        }
-        if (js.isNotEmpty() && webHost.root.visibility == View.VISIBLE) webView.evaluateJavascript(js, null)
-    }
-
-    private fun sameHost(a: android.net.Uri, server: String): Boolean {
-        val base = runCatching { android.net.Uri.parse(server) }.getOrNull() ?: return false
-        return a.host == base.host && a.port == base.port
-    }
-
-    private fun maybeAskNotification() {
-        if (android.os.Build.VERSION.SDK_INT >= 33 &&
-            ContextCompat.checkSelfPermission(this, android.Manifest.permission.POST_NOTIFICATIONS) !=
-            android.content.pm.PackageManager.PERMISSION_GRANTED
-        ) {
-            askNotification.launch(android.Manifest.permission.POST_NOTIFICATIONS)
-        }
-    }
-
-    private fun toast(msg: String) = Toast.makeText(this, msg, Toast.LENGTH_SHORT).show()
-
-    // ---------- 生命周期 ----------
-
-    // 刻意不暂停 WebView：退后台/锁屏音频与网络要继续
-    override fun onPause() = super.onPause()
-    override fun onStop() = super.onStop()
-
-    override fun onDestroy() {
-        MediaSessionManager.onControl = null
-        root.removeCallbacks(splashTimeout)
-        if (isFinishing) {
-            MusicBridge.release()
-            stopService(serviceIntent)
-        } else {
-            MusicBridge.detach(webView)
-        }
-        super.onDestroy()
-    }
-
-    /** 网页 → 原生通知栏（window.AndroidBridge.updateMedia(json)）。 */
-    inner class Bridge {
-        @android.webkit.JavascriptInterface
-        fun updateMedia(json: String) = MediaSessionManager.update(json)
-    }
-
-    companion object {
-        private const val TIMEOUT_MS = 8_000L
     }
 }
