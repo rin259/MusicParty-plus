@@ -1,21 +1,17 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- 浅色底、橙色点缀。与网页的深色终端风分开 -->
-    <color name="surface">#FFFFFF</color>
-    <color name="bg_root">#101014</color>
-    <color name="surface_dim">#F5F6F8</color>
-    <color name="surface_sunken">#EFF1F4</color>
-    <color name="outline">#E3E6EB</color>
-    <color name="outline_strong">#C9CFD8</color>
-    <color name="on_surface">#15181C</color>
-    <color name="on_surface_variant">#606874</color>
-    <color name="accent">#E8590C</color>
-    <color name="accent_dim">#FFEADF</color>
-    <color name="on_accent">#FFFFFF</color>
-    <color name="danger">#B3261E</color>
+    <color name="ic_launcher_background">#FFFBF7</color>
 
-    <color name="ic_launcher_background">#FFFFFF</color>
-
-    <!-- 系统栏 -->
-    <color name="scrim">#66000000</color>
+    <color name="bg_root">#0B0F14</color>
+    <color name="bg_card">#131A22</color>
+    <color name="bg_card_press">#1B242E</color>
+    <color name="stroke_subtle">#1F2A36</color>
+    <color name="stroke_focus">#3A4A5C</color>
+    <color name="txt_primary">#F2F5F8</color>
+    <color name="txt_secondary">#8B99A8</color>
+    <color name="txt_hint">#5B6876</color>
+    <color name="accent">#FF7A1A</color>
+    <color name="accent_pressed">#E86A10</color>
+    <color name="on_accent">#1A0E03</color>
+    <color name="danger">#FF5F56</color>
 </resources>

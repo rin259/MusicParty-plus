@@ -3,71 +3,43 @@
     <string name="app_name">Music Party</string>
 
     <!-- 启动页 -->
-    <string name="splash_ready">连接中…</string>
-    <string name="splash_failed">连不上</string>
+    <string name="splash_ready">正在进入房间…</string>
+    <string name="splash_failed">连不上服务器</string>
+    <string name="splash_hint_domain">回车重试，或</string>
+    <string name="splash_change_server">更换服务器</string>
 
     <!-- 连接页 -->
-    <string name="connect_title">连接</string>
+    <string name="connect_title">连接到房间</string>
+    <string name="connect_subtitle">输入你或朋友自架的服务地址</string>
     <string name="connect_label">服务器地址</string>
-    <string name="connect_hint">music.example.com</string>
-    <string name="connect_hint_help">可省略 https://</string>
+    <string name="connect_hint">music.example.com:50820</string>
+    <string name="connect_hint_help">可以省略 https://</string>
     <string name="connect_action">连接</string>
     <string name="connect_connecting">连接中…</string>
-    <string name="connect_recent">最近</string>
-    <string name="connect_recent_empty">连接过的地址会留在这里</string>
+    <string name="connect_recent">最近使用</string>
+    <string name="connect_recent_empty">还没有记录，登录过的服务器会出现在这里</string>
     <string name="connect_forget">删除</string>
     <string name="connect_clear_all">清空</string>
-    <string name="theme">主题</string>
-    <string name="theme_appearance">外观</string>
-    <string name="theme_follow_system">跟随系统</string>
-    <string name="theme_light">浅色</string>
-    <string name="theme_dark">深色</string>
-    <string name="action_cancel">取消</string>
-    <string name="action_apply">应用</string>
-    <string name="connect_lan">局域网</string>
-    <string name="connect_lan_scan">扫描</string>
+    <string name="connect_lan">局域网扫描</string>
+    <string name="connect_lan_scan">扫描同一网络</string>
     <string name="connect_lan_scanning">扫描中…</string>
-    <string name="connect_err_empty">请填写地址</string>
-    <string name="connect_err_invalid">地址无效</string>
-    <string name="connect_err_unreachable">连不上，检查地址和网络</string>
+    <string name="connect_lan_empty">没找到正在运行的服务</string>
+    <string name="connect_lan_hint">设备需与服务器在同一 Wi‑Fi</string>
+    <string name="connect_err_empty">请先填写地址</string>
+    <string name="connect_err_invalid">地址格式不对</string>
+    <string name="connect_err_unreachable">连不上，检查地址与网络</string>
+    <string name="connect_help">自架说明</string>
 
-    <!-- 错误 -->
-    <string name="error_title">打不开页面</string>
+    <!-- 错误页（加载失败） -->
+    <string name="error_title">打不开这个页面</string>
     <string name="error_retry">重试</string>
-    <string name="error_change_server">换服务器</string>
-    <string name="error_offline">没有网络</string>
+    <string name="error_change_server">更换服务器</string>
+    <string name="error_offline">当前没有网络</string>
 
-    <!-- 通知 -->
+    <!-- 播放通知 -->
     <string name="notif_channel_media">播放控制</string>
     <string name="notif_unknown_track">Music Party</string>
     <string name="notif_action_play">播放</string>
     <string name="notif_action_pause">暂停</string>
     <string name="notif_action_next">下一首</string>
-    <string name="room_reconnecting">重连中…</string>
-    <string name="room_idle">还没有在放的歌</string>
-    <string name="queue_title">队列</string>
-    <string name="queue_empty">队列是空的，点右下角加歌</string>
-    <string name="queue_failed">准备失败</string>
-    <string name="queued_by">%1$s 点的</string>
-    <string name="action_add_song">点歌</string>
-    <string name="action_add">点歌</string>
-    <string name="action_remove">移除</string>
-    <string name="action_next">下一首</string>
-    <string name="action_play">播放</string>
-    <string name="action_pause">暂停</string>
-    <string name="action_search">搜索</string>
-    <string name="action_back">返回</string>
-    <string name="action_reconnect">重连</string>
-    <string name="search_hint">歌名 / 歌手 / 链接</string>
-    <string name="search_empty">输入关键词开始搜索</string>
-    <string name="rooms_title">房间</string>
-    <string name="rooms_empty">还没有房间，去网页建一个</string>
-    <string name="room_unlisted">仅凭链接可见</string>
-    <string name="action_refresh">刷新</string>
-    <string name="action_retry">重试</string>
-    <string name="action_enter">进入</string>
-    <string name="action_server">服务器</string>
-    <string name="search_paste_link">用链接点歌</string>
-    <string name="room_online">%1$d 人在线</string>
-    <string name="room_main">主房间</string>
 </resources>

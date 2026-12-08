@@ -1,53 +1,158 @@
 # MusicParty 安卓客户端
 
-原生 Compose 界面 + 网页播放器。选房、搜索、点歌、队列与播放控制都在原生界面完成；音频仍由隐藏在底层的网页播放，这样锁屏控制与曲库解析不用重写。
+把自架的 MusicParty 包成 App。**App 本身不含音乐**，只是一个浏览器 + 能持续播放的播放外壳。
+
+## 做与不做
+
+| 做 | 不做 |
+|---|---|
+| 任意地址（域名 / IP / 端口），可改 | 不带播放器逻辑，全部由网页负责 |
+| 退后台、锁屏继续放（前景服务保活） | 不需要网页改版 |
+| 锁屏与通知栏控制、耳机按键 | 不出 Play 商店，直接发 APK |
+| 划掉最近任务真正停播 | |
+
+界面只有两层：启动页（有地址就直进）与网页。地址不对时留在原地给重试与换服务器。
+
+## 构建
+
+需要 JDK 17 与 Android SDK（platform 35、build-tools 35）。
+
+```bash
+cd android
+./gradlew assembleDebug          # 产物 app/build/outputs/apk/debug/
+./gradlew assembleRelease        # 需要签名配置才会出正式包
+```
+
+`local.properties` 里写 `sdk.dir=<你的 SDK 路径>`，或设 `ANDROID_HOME`。
+
+## 发布通道
+
+`Build Android APK` 按通道出包，产物挂在对应 Release 上：
+
+| 通道 | 产物 | 用途 |
+|---|---|---|
+| `debug` | `app-debug.apk` | 自己试装，Release 标签 `android-debug` |
+| `beta` | `app-release.apk` | 给人试用，Release 标签 `android-beta`，标记预发布 |
+| `latest` | `app-release.apk` | 稳定版，Release 标签 `android-v<版本>` |
+
+推 `android-v1.0.1` 这种标签会自动走 `latest`。
+
+## 签名（重要）
+
+**没有配置正式密钥时，beta 与 latest 每次构建都会临时生成一把新密钥。**
+所以这两个通道装出来的 APK 彼此不能直接覆盖升级（会提示签名不一致），换通道要先卸载。debug 通道不受影响，但它用机器相关的 debug 密钥，同样不适合分发。
+
+要长期可升级，在仓库 secrets 放这四项即可，workflow 会自动认：
+
+```
+MP_STORE_FILE_BASE64   # keystore 的 base64
+MP_STORE_PASSWORD
+MP_KEY_ALIAS
+MP_KEY_PASSWORD
+```
+
+生成方式：
+
+```bash
+keytool -genkeypair -v -keystore mp.jks -storepass <口令> -keypass <口令> \
+  -alias mp -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=MusicParty"
+base64 -w0 mp.jks     # 填进 MP_STORE_FILE_BASE64
+```
+
+## 本地签名
+
+
+`app/build.gradle.kts` 没有写死密钥。正式发布时在 `~/.gradle/gradle.properties` 放 `MP_STORE_FILE`、`MP_STORE_PASSWORD`、`MP_KEY_ALIAS`、`MP_KEY_PASSWORD`，再在 release 里接上 `signingConfig`。没有配置时用 debug 签名，一样能装。
 
 ## 结构
 
 ```
-App                      进程级状态（当前服务器、在线判断）
-MainActivity             启动页：验一次可达，通就进房间列表
-ConnectActivity          连接页：地址、最近、局域网扫描、主题
-HomeActivity             房间列表
-RoomActivity             房间页（底层挂 WebView 放音频）+ 搜索页
-data/Api                 REST：搜索、房间、密码校验
-data/RoomClient          STOMP：收状态与队列、发指令
-data/RoomRepo            房间会话，界面只跟它打交道
-ui/**                    Compose 界面，只读状态、只调 ViewModel
-ui/theme                 主题（Material You + 4 套固定配色 + 深浅）
+app/src/main/java/site/ajdgsu/musicparty/
+  App.kt                 进程级单例（当前地址、在线判断）
+  MainActivity.kt        壳：启动页 + WebView + 错误页
+  ConnectActivity.kt     连接页（校验、最近使用、局域网扫描）
+  ServerStore.kt         地址存储（当前 / 待确认 / 最近 5 条）
+  UrlNormalizer.kt       地址规整：补协议、内网自动 http、去尾斜杠
+  LanScanner.kt          NsdManager 发现 _musicparty._tcp
+  MediaPlaybackService.kt 前台服务，保活
+  MediaSessionManager.kt  媒体通知与锁屏控制
+  MusicBridge.kt         划掉任务时释放 WebView
 ```
 
-## 界面约定
+## 与网页的桥接
 
-- 只用 Material 3 原生组件与语义化令牌，界面里不写硬编码色值。
-- 只保留一个主色用于核心操作，层次靠原生表面色阶、轮廓线与分隔。
-- 单屏信息密度低，四周留白，行高宽松。
-- 加载、空状态、禁用、失败（队列里的红色行）都有对应表现。
+网页里两处配合（`music-party-web/src/composables/useAudio.js`）：
 
-## 主题
+- `window.AndroidBridge.updateMedia(json)`：把曲名、封面、进度推给原生通知。缺了它只是没有锁屏控制，播放不受影响。
+- `window.MusicPartyControl.{togglePause,next}`：通知栏按钮叫回网页。
 
-设置里可切：跟随壁纸（Material You，Android 12+）、炭火、深海、苔原、纸墨；深浅可单独覆盖系统。选择存进 SharedPreferences，启动时套到 XML 主题与 Compose 双方。
+## 局域网扫描
 
-## 构建
+列出同一网络内以 `_musicparty._tcp` 广播的主机。服务端目前不自动广播，所以扫描多半为空，手动输入 `http://192.168.x.x:端口` 即可；要让它有结果，需要在服务端另加 mDNS 发布。
 
-JDK 17 + Android SDK（platform 35、build-tools 35）。
+## 图标
+
+橙色方块，右下角斜切一刀，与网页 `public/favicon.svg` 同一个形，居中留白。自适应图标，另附 Android 13 主题图标单色版。
+
+## 渲染检查
+
+没有 KVM 的机器跑不动模拟器（arm64 映像在 x86 宿主要硬件加速）。改用 Paparazzi 在 JVM 里直接渲染：
 
 ```bash
-cd android
-./gradlew assembleDebug
-./gradlew recordPaparazziDebug    # 生成界面截图
+./gradlew recordPaparazziDebug     # 生成/更新截图到 app/src/test/snapshots/images/
+./gradlew verifyPaparazziDebug     # 与上次截图比对
 ```
 
-## 发布
+快照覆盖连接页各状态、启动页、错误页与图标。改了布局跑一次就能看见效果，不必等模拟器。
 
-`Build Android APK` 按通道出包并挂 Release（`android-debug` / `android-beta` / `android-v<版本>`）。没配正式密钥时 release 会回落 debug 签名；beta 与 latest 每次临时生成密钥，两者不能互相覆盖升级，要长期升级需在仓库 secrets 放 `MP_STORE_FILE_BASE64` 等四项。
 
-## 验证
+`app/build.gradle.kts` 没有写死密钥。正式发布时在 `~/.gradle/gradle.properties` 放 `MP_STORE_FILE`、`MP_STORE_PASSWORD`、`MP_KEY_ALIAS`、`MP_KEY_PASSWORD`，再在 release 里接上 `signingConfig`。没有配置时用 debug 签名，一样能装。
 
-没有 KVM 的机器跑不动模拟器，改用 Paparazzi 在 JVM 渲染各页（连接、房间、搜索、启动、错误），`ActivityLaunchTest` 用 Robolectric 真起 Activity 抓开场崩溃。
+## 结构
 
-## 已知取舍
+```
+app/src/main/java/site/ajdgsu/musicparty/
+  App.kt                 进程级单例（当前地址、在线判断）
+  MainActivity.kt        壳：启动页 + WebView + 错误页
+  ConnectActivity.kt     连接页（校验、最近使用、局域网扫描）
+  ServerStore.kt         地址存储（当前 / 待确认 / 最近 5 条）
+  UrlNormalizer.kt       地址规整：补协议、内网自动 http、去尾斜杠
+  LanScanner.kt          NsdManager 发现 _musicparty._tcp
+  MediaPlaybackService.kt 前台服务，保活
+  MediaSessionManager.kt  媒体通知与锁屏控制
+  MusicBridge.kt         划掉任务时释放 WebView
+```
 
-- 进度条只显示服务端给的播放位置，不随音频实时走动（避免与网页的进度各算一套）。
-- 局域网扫描依赖服务端 mDNS 广播（`_musicparty._tcp`），未广播时为空，手填 IP 即可。
-- 必须先能打开网页，原生界面才拿得到登录态：进入房间时会把安装级 token 与房间密码写进网页同款 localStorage。
+## 与网页的桥接
+
+网页里两处配合（`music-party-web/src/composables/useAudio.js`）：
+
+- `window.AndroidBridge.updateMedia(json)`：把曲名、封面、进度推给原生通知。缺了它只是没有锁屏控制，播放不受影响。
+- `window.MusicPartyControl.{togglePause,next}`：通知栏按钮叫回网页。
+
+## 局域网扫描
+
+列出同一网络内以 `_musicparty._tcp` 广播的主机。服务端目前不自动广播，所以扫描多半为空，手动输入 `http://192.168.x.x:端口` 即可；要让它有结果，需要在服务端另加 mDNS 发布。
+
+## 图标
+
+橙色方块，右下角斜切一刀，与网页 `public/favicon.svg` 同一个形，居中留白。自适应图标，另附 Android 13 主题图标单色版。
+
+## 渲染检查
+
+没有 KVM 的机器跑不动模拟器（arm64 映像在 x86 宿主要硬件加速）。改用 Paparazzi 在 JVM 里直接渲染：
+
+```bash
+./gradlew recordPaparazziDebug     # 生成/更新截图到 app/src/test/snapshots/images/
+./gradlew verifyPaparazziDebug     # 与上次截图比对
+```
+
+快照覆盖连接页各状态、启动页、错误页与图标。改了布局跑一次就能看见效果，不必等模拟器。
+
+## 回归
+
+`ActivityLaunchTest` 用 Robolectric 真的把两个 Activity 起起来。Paparazzi 只做 inflate，跑不到 `onCreate`，之前 `webView` 被加进两个父容器导致「有存过地址就开场闪退」就是这类问题，只有真正 create 才抓得到：
+
+```bash
+./gradlew testDebugUnitTest        # 18 项：快照比对 + 地址规则 + 启动
+```

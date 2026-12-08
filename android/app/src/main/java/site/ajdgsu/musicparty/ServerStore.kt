@@ -52,22 +52,6 @@ object ServerStore {
         prefs(context).edit().putString(KEY_RECENT, next.joinToString("\n")).apply()
     }
 
-
-    fun roomPassword(context: Context, roomId: String): String? =
-        prefs(context).getString("pw_$roomId", null)
-
-    fun setRoomPassword(context: Context, roomId: String, password: String) {
-        prefs(context).edit().putString("pw_$roomId", password).apply()
-    }
-
-    /** 浏览器同款 token：一个安装一个，改名后也认得出是同一人。 */
-    fun deviceId(context: Context): String = prefs(context).getString("device_id", null)
-        ?: java.util.UUID.randomUUID().toString().also {
-            prefs(context).edit().putString("device_id", it).apply()
-        }
-
-    fun userName(context: Context): String = prefs(context).getString("user_name", null) ?: "手机"
-
     fun clearRecent(context: Context) {
         prefs(context).edit().remove(KEY_RECENT).apply()
     }
