@@ -219,6 +219,22 @@ class MainActivity : AppCompatActivity() {
 
     // ---------- 流程 ----------
 
+
+    /**
+     * singleTop 下重复启动不会再走 onCreate。
+     * 通知/媒体按钮唤起时 intent 不带数据，保持现状；点开站内链接则切过去。
+     */
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        val linked = intent.dataString ?: return
+        if (linked.startsWith("http") && linked != App.instance.roomUrl) {
+            App.instance.roomUrl = linked.substringBefore("/?").trimEnd('/')
+            ServerStore.setCurrent(this, App.instance.roomUrl!!)
+            connect(App.instance.roomUrl!!, remember = true)
+        }
+    }
+
     private fun openConnect() {
         ServerStore.setPending(this, App.instance.roomUrl ?: ServerStore.current(this))
         if (webHost.root.visibility == View.VISIBLE) webView.loadUrl("about:blank")

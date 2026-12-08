@@ -281,6 +281,15 @@ export function useAudio(audioRef, playerStore, { beforePlay = () => {}, isOutpu
             }
             // 2. 检查连接状态，必要时重连
             playerStore.tryReconnect();
+            // 3. 后台没更新过 UI/通知，回前台立刻补齐一次
+            if (playerStore.nowPlaying) {
+                localProgress.value = clampToMedia(
+                    audioRef.value,
+                    (audioRef.value?.currentTime || 0) * 1000
+                );
+                lastShellNotifyAt = 0;
+                notifyAndroidShell(true);
+            }
         }
     };
     
@@ -334,19 +343,25 @@ export function useAudio(audioRef, playerStore, { beforePlay = () => {}, isOutpu
             // 1. 获取理论上的正确进度
             const targetTime = playerStore.getCurrentProgress();
 
+            // 后台时 WebView 被节流，留着整段逻辑只会跟音频抢主线程。
+            // 只保留「进度维护 + 纠偏」最必要的部分：不写 UI、不发通知、不查重复。
+            const hidden = document.visibilityState === 'hidden';
+
             // 2. 更新 UI 绑定值 (localProgress)
             // 如果音频正在播放，直接用 audio.currentTime 作为 UI 显示源，这样最平滑
             // 如果没在播（缓冲中/暂停），用 targetTime
             if (audioRef.value && !audioRef.value.paused) {
                 // 元素自身的 currentTime 也可能短暂超过时长（续播、重定向），
                 // 显示前同样夹一次，避免进度文字跑出 "03:30" 之外。
-                localProgress.value = clampToMedia(audioRef.value, audioRef.value.currentTime * 1000);
-            } else {
+                // 后台没人看，不必每 250ms 改一次 ref。
+                if (!hidden) localProgress.value = clampToMedia(audioRef.value, audioRef.value.currentTime * 1000);
+            } else if (!hidden) {
                 localProgress.value = targetTime;
             }
 
-            // 通知栏进度（节流到 15 秒，见 SHELL_NOTIFY_INTERVAL）
-            notifyAndroidShell();
+            // 通知栏进度（节流到 15 秒，见 SHELL_NOTIFY_INTERVAL）。后台才需要它，
+            // 前台界面自己看得见，反而可以更少推。
+            if (hidden || Date.now() - lastShellNotifyAt >= SHELL_NOTIFY_INTERVAL) notifyAndroidShell();
 
             // 3. 强行同步逻辑 (纠偏)
             if (audioRef.value && !isBuffering.value && !isErrorState.value) {

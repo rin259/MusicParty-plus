@@ -86,6 +86,14 @@ object MediaSessionManager {
 
     /** Updates the native session only; it never changes playback in the room. */
     fun update(json: String) {
+        // 这个桥每 15 秒被网页调用一次，后台也在跑。JSON 解析与通知重建放到工作线程，
+        // 只把最终结果交回主线程，别让主线程在后台还被这块占着。
+        artworkExecutor.execute {
+            runCatching { applyUpdate(json) }
+        }
+    }
+
+    private fun applyUpdate(json: String) {
         val values = runCatching { JSONObject(json) }.getOrNull() ?: return
         val title = values.optString("title").takeIf { it.isNotBlank() } ?: return
         val artist = values.optString("artist")
@@ -115,7 +123,10 @@ object MediaSessionManager {
                 )
                 .build())
             notification = buildNotificationLocked(title, artist, paused, null)
-            appContext?.let { NotificationManagerCompat.from(it).notify(NOTIF_ID, notification!!) }
+            val toPost = notification!!
+            mainHandler.post {
+                appContext?.let { NotificationManagerCompat.from(it).notify(NOTIF_ID, toPost) }
+            }
         }
 
         if (coverUrl.isNotBlank()) loadArtworkAsync(coverUrl, title, artist, paused, generation)
