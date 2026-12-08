@@ -15,7 +15,8 @@ import kotlinx.coroutines.launch
  */
 object UpdatePrompt {
 
-    private const val CHECK_INTERVAL_MS = 6 * 60 * 60 * 1000L // 六小时最多查一次
+    // 六小时最多自动查一次。首次安装 lastCheck=0 会立刻查，便于新用户直接拿到最新版。
+    private const val CHECK_INTERVAL_MS = 6 * 60 * 60 * 1000L
 
     fun maybeCheck(activity: androidx.appcompat.app.AppCompatActivity) {
         val due = System.currentTimeMillis() - Updater.lastCheck(activity) > CHECK_INTERVAL_MS
