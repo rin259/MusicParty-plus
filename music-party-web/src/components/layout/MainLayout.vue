@@ -200,21 +200,18 @@ const handleSearchClick = () => {
           <ChevronDown class="h-3.5 w-3.5 flex-shrink-0 text-medical-500" aria-hidden="true" />
         </button>
 
-        <!-- sm 起：站名 + 房名 + 次要动作 -->
+        <!-- sm 起：房名 + 次要动作；站名只在 lg 以上出现 -->
         <div class="hidden sm:flex min-w-0 items-center gap-2 ml-1">
-          <h1 class="font-bold text-base lg:text-xl tracking-tighter text-medical-900 whitespace-nowrap m-0 leading-tight"><span class="lg:hidden">MP</span><span class="hidden lg:inline">MUSIC PARTY</span></h1>
-          <span class="font-mono text-[10px] text-medical-500 truncate max-w-[120px] md:max-w-[96px] xl:max-w-[180px]" :title="roomStore.currentName">
-            {{ roomStore.currentName }}
-          </span>
+          <h1 class="hidden lg:block font-bold text-xl tracking-tighter text-medical-900 whitespace-nowrap m-0 leading-tight">MUSIC PARTY</h1>
           <button
               aria-haspopup="dialog"
               type="button"
               @click="switchRoom"
-              class="room-header-action inline-flex"
-              aria-label="SWITCH 换房"
+              class="flex min-w-0 max-w-[220px] items-center gap-1.5 font-mono text-[11px] text-medical-600 hover:text-accent-text transition-colors"
+              :title="`当前房间 ${roomStore.currentName}，点击切换`"
           >
-            <ArrowLeftRight class="h-3 w-3" aria-hidden="true" />
-            <span class="room-header-action-label" aria-hidden="true"><span>SWITCH</span><span>换房</span></span>
+            <span class="truncate">{{ roomStore.currentName }}</span>
+            <ArrowLeftRight class="h-3 w-3 flex-shrink-0" aria-hidden="true" />
           </button>
           <button
               type="button"

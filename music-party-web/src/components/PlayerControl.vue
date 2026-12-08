@@ -53,7 +53,7 @@
     </span>
   </div>
 
-  <div v-else class="bg-surface-1 border-t border-medical-200 flex flex-col md:flex-row md:items-center px-3 md:px-8 pt-1.5 pb-[max(0.375rem,var(--inset-bottom))] md:py-0 md:pb-0 md:min-h-24 relative z-50 shadow-lg">
+  <div v-else class="bg-surface-1 border-t border-medical-200 flex flex-col md:flex-row md:items-center px-3 md:px-8 pt-1.5 pb-1.5 md:py-0 md:min-h-24 relative z-50 shadow-lg">
     <div class="flex w-full items-center md:contents">
     <!-- 封面 -->
     <button

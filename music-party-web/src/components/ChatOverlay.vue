@@ -147,7 +147,7 @@
         </button>
 
         <!-- 4. Input Area (仅在 Chat Tab 显示) -->
-        <div v-if="activeTab === 'CHAT'" class="p-2 pb-[max(0.5rem,var(--inset-bottom))] bg-surface-1 border-t border-medical-200 flex gap-2 flex-shrink-0">
+        <div v-if="activeTab === 'CHAT'" class="p-2 bg-surface-1 border-t border-medical-200 flex gap-2 flex-shrink-0">
           <input
               v-model="inputContent"
               @keyup.enter="send"
