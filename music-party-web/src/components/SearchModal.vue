@@ -1,5 +1,5 @@
 <template>
-  <div v-if="isOpen" class="fixed inset-0 z-[80] bg-scrim/80 backdrop-blur-sm flex items-end md:items-center justify-center p-0 md:p-4">
+  <div v-if="isOpen" class="fixed inset-x-0 top-[var(--inset-top)] bottom-[var(--inset-bottom)] z-[80] bg-scrim/80 backdrop-blur-sm flex items-end md:items-center justify-center p-0 md:p-4">
     <div
         ref="dialogRef"
         role="dialog"
@@ -1020,20 +1020,22 @@ watch(() => props.isOpen, async (val) => {
 </script>
 
 <style scoped>
-/* 手机上贴底铺满、让它自己滚动；桌面按内容居中，上限八成高 */
+/*
+ * 外层遮罩已让开安全区，这里用相对父层的百分比；不能再写 dvh / vh ——
+ * 它们相对视窗，会比父层高出一截、顶到状态栏下面。
+ */
 .search-sheet {
-  height: 92dvh;
-  padding-bottom: var(--inset-bottom);
+  height: 100%;
   border-radius: 1rem 1rem 0 0;
 }
 @media (min-width: 768px) {
   .search-sheet {
-    height: 80vh;
-    max-height: 80vh;
-    padding-bottom: 0;
+    height: 80%;
+    max-height: 80%;
     border-radius: 0;
   }
 }
+
 
 .clip-tab { clip-path: polygon(0 0, 100% 0, 90% 100%, 0 100%); }
 </style>

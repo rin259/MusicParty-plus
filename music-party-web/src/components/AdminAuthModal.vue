@@ -7,7 +7,7 @@
       leave-from-class="opacity-100 scale-100"
       leave-to-class="opacity-0 scale-95"
   >
-    <div v-if="adminStore.showAuthModal" class="fixed inset-0 z-[90] flex items-center justify-center p-4 bg-scrim/65 backdrop-blur-sm">
+    <div v-if="adminStore.showAuthModal" class="fixed inset-x-0 top-[var(--inset-top)] bottom-[var(--inset-bottom)] z-[90] flex items-center justify-center p-4 bg-scrim/65 backdrop-blur-sm">
       <div ref="dialogRef" role="dialog" aria-modal="true" aria-labelledby="admin-auth-title" class="w-full max-w-sm bg-surface-1 shadow-2xl border border-medical-200 chamfer-br overflow-hidden">
         <div class="p-4 bg-medical-50 border-b border-medical-200 flex justify-between items-center">
           <h3 id="admin-auth-title" class="text-sm font-bold font-mono text-medical-900 flex items-center gap-2">

@@ -342,11 +342,11 @@ const mobileWindowStyle = computed(() => {
   const keyboardOpen = available < window.innerHeight - 80;
   const playerReserve = keyboardOpen ? 8 : 150;
   const headerReserve = 64;
-  const height = Math.min(640, Math.max(240, Math.round(available - headerReserve - playerReserve)));
+  const height = Math.min(640, Math.max(240, Math.round(available - headerReserve * 0.5 - playerReserve)));
   return {
     position: 'fixed',
     left: '50%',
-    top: `${Math.round(vv.offsetTop.value + headerReserve)}px`,
+    top: `calc(var(--inset-top) + ${Math.round(vv.offsetTop.value + headerReserve * 0.5)}px)`,
     width: 'min(92vw, 420px)',
     height: `${height}px`,
     transform: 'translateX(-50%)'

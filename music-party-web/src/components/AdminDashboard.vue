@@ -7,7 +7,7 @@
       leave-from-class="opacity-100 translate-y-0"
       leave-to-class="opacity-0 translate-y-4"
   >
-    <div v-if="adminStore.showDashboard" class="fixed inset-0 z-[95] flex items-center justify-center p-4 bg-scrim/45 backdrop-blur-md">
+    <div v-if="adminStore.showDashboard" class="fixed inset-x-0 top-[var(--inset-top)] bottom-[var(--inset-bottom)] z-[95] flex items-center justify-center p-4 bg-scrim/45 backdrop-blur-md">
       <div
           ref="dialogRef"
           role="dialog"

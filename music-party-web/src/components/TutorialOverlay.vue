@@ -1,5 +1,5 @@
 <template>
-  <div v-if="isActive" class="fixed inset-0 z-[120] pointer-events-auto">
+  <div v-if="isActive" class="fixed inset-x-0 top-[var(--inset-top)] bottom-[var(--inset-bottom)] z-[120] pointer-events-auto">
     <!-- 背景遮罩 (半透明黑) -->
     <div class="absolute inset-0 bg-scrim/60 transition-opacity duration-500"></div>
 

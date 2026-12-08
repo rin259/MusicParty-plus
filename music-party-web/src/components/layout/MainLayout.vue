@@ -345,7 +345,7 @@ const handleSearchClick = () => {
     </header>
 
     <!-- 移动端菜单：放在 header 之外，避免被 header 的 z-50 堆叠上下文压在播放条下面 -->
-    <div v-if="!showLite && mobileMenuOpen" class="xl:hidden fixed inset-0 z-[60] bg-scrim/55" @click="mobileMenuOpen = false"></div>
+    <div v-if="!showLite && mobileMenuOpen" class="xl:hidden fixed inset-x-0 top-[var(--inset-top)] bottom-[var(--inset-bottom)] z-[60] bg-scrim/55" @click="mobileMenuOpen = false"></div>
     <Transition name="drawer">
       <aside
           v-if="!showLite && mobileMenuOpen"
@@ -353,7 +353,7 @@ const handleSearchClick = () => {
           role="dialog"
           aria-modal="true"
           aria-label="菜单"
-          class="xl:hidden fixed inset-y-0 right-0 z-[70] w-[min(18rem,calc(100vw-1rem))] bg-surface-1 border-l border-medical-200 shadow-2xl p-4 pb-[max(1rem,var(--inset-bottom))] flex flex-col gap-3 overflow-y-auto mp-scroll"
+          class="xl:hidden fixed top-[var(--inset-top)] bottom-[var(--inset-bottom)] right-0 z-[70] w-[min(18rem,calc(100vw-1rem))] bg-surface-1 border-l border-medical-200 shadow-2xl p-4 flex flex-col gap-3 overflow-y-auto mp-scroll"
       >
         <div class="flex items-center justify-between border-b border-medical-200 pb-3">
           <span class="font-mono text-xs font-bold text-medical-500">MENU</span>

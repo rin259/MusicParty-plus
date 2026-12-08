@@ -1,6 +1,6 @@
 <!-- File: music-party-web/src/components/NamePromptModal.vue -->
 <template>
-  <div v-if="userStore.showNameModal" class="fixed inset-0 z-[110] bg-scrim/90 backdrop-blur-sm flex items-center justify-center p-4">
+  <div v-if="userStore.showNameModal" class="fixed inset-x-0 top-[var(--inset-top)] bottom-[var(--inset-bottom)] z-[110] bg-scrim/90 backdrop-blur-sm flex items-center justify-center p-4">
     <div ref="dialogRef" role="dialog" aria-modal="true" aria-labelledby="name-modal-title" aria-describedby="name-modal-help" class="bg-surface-1 p-6 w-[calc(100vw-2rem)] max-w-sm max-h-[calc(100dvh-2rem)] overflow-y-auto chamfer-br shadow-2xl relative mp-scroll">
       <!-- 装饰条 -->
       <div class="absolute top-0 left-0 w-full h-0.5 bg-accent"></div>

@@ -149,7 +149,7 @@
     </div>
 
     <!-- 房主编辑房间 -->
-    <div v-if="editTarget" class="fixed inset-0 z-[150] flex items-center justify-center bg-scrim/80 p-4 backdrop-blur-sm">
+    <div v-if="editTarget" class="fixed inset-x-0 top-[var(--inset-top)] bottom-[var(--inset-bottom)] z-[150] flex items-center justify-center bg-scrim/80 p-4 backdrop-blur-sm">
       <div role="dialog" aria-modal="true" aria-labelledby="room-edit-title" class="w-[calc(100vw-2rem)] max-w-sm max-h-[calc(100dvh-2rem)] overflow-y-auto border border-medical-200 bg-surface-1 p-6 shadow-2xl chamfer-br mp-scroll">
         <h2 id="room-edit-title" class="m-0 text-xl font-bold tracking-tighter text-medical-900">ROOM SETTINGS</h2>
         <p class="mb-4 mt-1 font-mono text-[10px] tracking-[0.14em] text-medical-500">{{ editTarget.id }}</p>
@@ -188,7 +188,7 @@
     </div>
 
     <!-- 房主关闭房间确认 -->
-    <div v-if="deleteTarget" class="fixed inset-0 z-[150] flex items-center justify-center bg-scrim/80 p-4 backdrop-blur-sm">
+    <div v-if="deleteTarget" class="fixed inset-x-0 top-[var(--inset-top)] bottom-[var(--inset-bottom)] z-[150] flex items-center justify-center bg-scrim/80 p-4 backdrop-blur-sm">
       <div role="dialog" aria-modal="true" aria-labelledby="room-delete-title" class="w-[calc(100vw-2rem)] max-w-sm border border-medical-200 bg-surface-1 p-6 shadow-2xl chamfer-br">
         <h2 id="room-delete-title" class="m-0 text-xl font-bold tracking-tighter text-medical-900">CLOSE ROOM</h2>
         <p class="mb-3 mt-1 font-mono text-[10px] tracking-[0.14em] text-medical-500">
@@ -210,7 +210,7 @@
     </div>
 
     <!-- 密码弹层 -->
-    <div v-if="pendingRoom" class="fixed inset-0 z-[140] flex items-center justify-center bg-scrim/80 p-4 backdrop-blur-sm">
+    <div v-if="pendingRoom" class="fixed inset-x-0 top-[var(--inset-top)] bottom-[var(--inset-bottom)] z-[140] flex items-center justify-center bg-scrim/80 p-4 backdrop-blur-sm">
       <div role="dialog" aria-modal="true" aria-labelledby="room-pass-title" class="w-[calc(100vw-2rem)] max-w-sm max-h-[calc(100dvh-2rem)] overflow-y-auto border border-medical-200 bg-surface-1 p-6 shadow-2xl chamfer-br mp-scroll">
         <h2 id="room-pass-title" class="m-0 text-xl font-bold tracking-tighter text-medical-900">ROOM LOCKED</h2>
         <p class="mb-4 mt-1 font-mono text-[10px] tracking-[0.14em] text-medical-500">
