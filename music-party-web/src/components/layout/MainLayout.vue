@@ -183,7 +183,7 @@ const handleSearchClick = () => {
         data-wallpaper-edge="top"
         :class="{ 'wallpaper-edge-hidden': edgeHidden('top') }"
         :inert="edgeHidden('top')"
-        class="min-h-14 pt-[env(safe-area-inset-top)] bg-surface-1 border-b border-medical-200 flex justify-between items-center gap-3 px-3 md:px-6 flex-shrink-0 relative z-50">
+        class="min-h-[4.25rem] pt-[calc(env(safe-area-inset-top)+0.375rem)] pb-[0.375rem] bg-surface-1 border-b border-medical-200 flex justify-between items-center gap-3 px-3 md:px-6 flex-shrink-0 relative z-50">
       <div class="room-header-identity flex min-w-0 items-center gap-2">
         <div class="w-2.5 h-2.5 md:w-3 md:h-3 bg-accent flex-shrink-0"></div>
         <div class="min-w-0 flex flex-col justify-center">
