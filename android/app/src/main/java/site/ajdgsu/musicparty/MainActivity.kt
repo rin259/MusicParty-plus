@@ -131,8 +131,8 @@ class MainActivity : AppCompatActivity() {
         root.addView(webHost.root)
         webHost.root.visibility = View.GONE
 
-        // 层级：webHost.root → webView。下拉刷新交给页面自己判断，
-        // 原生 SwipeRefreshLayout 看不到内层能不能滚，会误判成刷新并重建播放器。
+        // 层级：webHost.root → webView。不做下拉刷新——它总会跟页面内的滚动打架，
+        // 刷新交给浏览器的正常重载。
         webView = WebView(this)
         webHost.root.addView(webView, android.view.ViewGroup.LayoutParams.MATCH_PARENT, android.view.ViewGroup.LayoutParams.MATCH_PARENT)
 
@@ -165,7 +165,6 @@ class MainActivity : AppCompatActivity() {
             override fun onPageFinished(view: WebView, url: String) {
                 // 只认第一层文档结束，iframe 不算
                 pushInsets() // 页面刚载入时 insets 早于文档就绪，这里补推一次
-                injectPullRefresh()
                 ensureIdentity()
                 persistProfile()
                 if (view.url?.let { sameHost(android.net.Uri.parse(it), App.instance.roomUrl ?: "") } != false) {
@@ -351,14 +350,6 @@ class MainActivity : AppCompatActivity() {
     }
 
 
-    /** 注入页面侧的下拉刷新（原生的手势判定看不到内层滚动，已弃用）。 */
-    private fun injectPullRefresh() {
-        runCatching {
-            val js = assets.open("pull-refresh.js").bufferedReader().use { it.readText() }
-            webView.evaluateJavascript(js, null)
-        }
-    }
-
     private fun escapeJs(value: String) = value.replace("\\", "\\\\").replace("'", "\\'")
 
     private fun controlWeb(action: String) {
@@ -408,10 +399,6 @@ class MainActivity : AppCompatActivity() {
     inner class Bridge {
         @android.webkit.JavascriptInterface
         fun updateMedia(json: String) = MediaSessionManager.update(json)
-
-        /** 网页判断下拉已超阈值后叫这里刷新。 */
-        @android.webkit.JavascriptInterface
-        fun reloadPage() = runOnUiThread { webView.reload() }
 
         /** 网页 → 原生身份存档（设备 id / 昵称 / 各房密码）。 */
         @android.webkit.JavascriptInterface
