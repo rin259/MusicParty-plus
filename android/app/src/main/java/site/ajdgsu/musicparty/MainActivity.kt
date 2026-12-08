@@ -20,7 +20,6 @@ import androidx.core.content.ContextCompat
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.updatePadding
-import androidx.swiperefreshlayout.widget.SwipeRefreshLayout
 import site.ajdgsu.musicparty.databinding.ActivityMainBinding
 import site.ajdgsu.musicparty.databinding.ViewErrorBinding
 import site.ajdgsu.musicparty.databinding.ViewWebBinding
@@ -41,7 +40,6 @@ class MainActivity : AppCompatActivity() {
     private lateinit var errorB: ViewErrorBinding
     private lateinit var webHost: ViewWebBinding
     private lateinit var webView: WebView
-    private lateinit var swipe: SwipeRefreshLayout
     private var lastInsets: androidx.core.graphics.Insets? = null
 
     private lateinit var status: android.widget.TextView
@@ -133,16 +131,10 @@ class MainActivity : AppCompatActivity() {
         root.addView(webHost.root)
         webHost.root.visibility = View.GONE
 
-        // 层级：webHost.root → swipe → webView。一个 View 只能有一个 parent，
-        // 早先同时 add 到 webHost 和 swipe，只要走过保存地址的分支就崩。
-        swipe = SwipeRefreshLayout(this).apply {
-            setColorSchemeColors(ContextCompat.getColor(context, R.color.accent))
-            setProgressBackgroundColorSchemeColor(ContextCompat.getColor(context, R.color.bg_card))
-        }
-        webHost.root.addView(swipe, android.view.ViewGroup.LayoutParams.MATCH_PARENT, android.view.ViewGroup.LayoutParams.MATCH_PARENT)
-
+        // 层级：webHost.root → webView。下拉刷新交给页面自己判断，
+        // 原生 SwipeRefreshLayout 看不到内层能不能滚，会误判成刷新并重建播放器。
         webView = WebView(this)
-        swipe.addView(webView, android.view.ViewGroup.LayoutParams.MATCH_PARENT, android.view.ViewGroup.LayoutParams.MATCH_PARENT)
+        webHost.root.addView(webView, android.view.ViewGroup.LayoutParams.MATCH_PARENT, android.view.ViewGroup.LayoutParams.MATCH_PARENT)
 
         webView.settings.apply {
             javaScriptEnabled = true
@@ -167,14 +159,13 @@ class MainActivity : AppCompatActivity() {
             }
 
             override fun onPageStarted(view: WebView, url: String, favicon: Bitmap?) {
-                swipe.isRefreshing = false
                 seedIdentity()
             }
 
             override fun onPageFinished(view: WebView, url: String) {
-                swipe.isRefreshing = false
                 // 只认第一层文档结束，iframe 不算
                 pushInsets() // 页面刚载入时 insets 早于文档就绪，这里补推一次
+                injectPullRefresh()
                 ensureIdentity()
                 persistProfile()
                 if (view.url?.let { sameHost(android.net.Uri.parse(it), App.instance.roomUrl ?: "") } != false) {
@@ -213,7 +204,6 @@ class MainActivity : AppCompatActivity() {
             insets
         }
 
-        swipe.setOnRefreshListener { webView.reload() }
         webHost.root.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> webView.requestLayout() }
 
         onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
@@ -233,7 +223,6 @@ class MainActivity : AppCompatActivity() {
         ServerStore.setPending(this, App.instance.roomUrl ?: ServerStore.current(this))
         if (webHost.root.visibility == View.VISIBLE) webView.loadUrl("about:blank")
         webHost.root.visibility = View.GONE
-        swipe.visibility = View.VISIBLE
         splash.visibility = View.VISIBLE
         failedPanel.visibility = View.GONE
         errorView.visibility = View.GONE
@@ -275,7 +264,6 @@ class MainActivity : AppCompatActivity() {
 
     private fun showError(detail: String?) {
         root.removeCallbacks(splashTimeout)
-        swipe.isRefreshing = false
         if (!App.instance.isOnline()) {
             errorB.detail.text = getString(R.string.error_offline)
         } else {
@@ -346,6 +334,15 @@ class MainActivity : AppCompatActivity() {
         )
     }
 
+
+    /** 注入页面侧的下拉刷新（原生的手势判定看不到内层滚动，已弃用）。 */
+    private fun injectPullRefresh() {
+        runCatching {
+            val js = assets.open("pull-refresh.js").bufferedReader().use { it.readText() }
+            webView.evaluateJavascript(js, null)
+        }
+    }
+
     private fun escapeJs(value: String) = value.replace("\\", "\\\\").replace("'", "\\'")
 
     private fun controlWeb(action: String) {
@@ -395,6 +392,10 @@ class MainActivity : AppCompatActivity() {
     inner class Bridge {
         @android.webkit.JavascriptInterface
         fun updateMedia(json: String) = MediaSessionManager.update(json)
+
+        /** 网页判断下拉已超阈值后叫这里刷新。 */
+        @android.webkit.JavascriptInterface
+        fun reloadPage() = runOnUiThread { webView.reload() }
 
         /** 网页 → 原生身份存档（设备 id / 昵称 / 各房密码）。 */
         @android.webkit.JavascriptInterface
