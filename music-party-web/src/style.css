@@ -15,6 +15,9 @@
 :root {
   color-scheme: light;
 
+  /* 结构性圆角：方角外观会把它压到 0，standard 维持现状 */
+  --radius-sm: 0.125rem;
+
   --font-sans: "Noto Sans SC", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "微软雅黑", system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
   --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace, "PingFang SC", "Microsoft YaHei";
   --font-lyric: "Noto Sans SC", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "微软雅黑", system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
@@ -288,18 +291,23 @@ input[type="range"].mp-range:focus-visible::-moz-range-thumb {
   background: rgb(var(--accent));
 }
 
-/* ==== 試套：Cinder Wall（草稿，未進正式；用 ?theme=cinder-wall 開） ==== */
+/*
+ * 外观：Cinder Wall
+ *
+ * 近黑底、单一线橙、方角海报。色相本来就与品牌橙同族，换的是中性阶、圆角与
+ * 海报比例；只动 version 化外观，不改任何布局结构。
+ *
+ * 中性阶必须 !important：runtime 会把 token 写成 inline style，class 优先级不够。
+ * 圆角走 --radius-sm 间接层，否则要逐个改 30 处 rounded-sm。
+ */
 .appearance-cinder {
+  --radius-sm: 0;
   --accent: 245 91 35 !important;
   --accent-hover: 251 141 46 !important;
   --accent-text: 245 91 35 !important;
   --accent-fg: 26 11 3 !important;
   --accent-glow: 251 141 46 !important;
   --accent-on-strong: 249 115 22 !important;
-  --radius-panel: 16px !important;
-  --radius-field: 12px !important;
-  --radius-chip: 5px !important;
-  --radius-cover: 10px !important;
 }
 .appearance-cinder:not(.dark) {
   --medical-50: 255 255 255 !important;
@@ -334,3 +342,16 @@ input[type="range"].mp-range:focus-visible::-moz-range-thumb {
   --ink: 245 243 239 !important;
   --ink-fg: 11 12 14 !important;
 }
+
+/* 圆角收口：全站方角容器都走 --radius-sm，头像/封面另用 --radius-cover */
+.appearance-cinder .rounded-sm { border-radius: var(--radius-sm); }
+
+/* 橙色填充上的字：base 的 --accent 是品牌橙，配白字只有 2.8:1。
+ * 站内填充面基本都配 --accent-fg（深墨字，本来就是照这个设计），这里把填充面
+ * 换成亮一档 ember-hi，深墨字有 6.7:1，且仍是同一个橙相；只有少数真的写了白字
+ * 的按钮，换成压深一档（4.2:1 对白字）。交互态整体回落到品牌橙——深底上
+ * 4.4:1、亮底上 2.6:1，鼠标悬停都看得出反馈；键盘焦点仍交给 outline。 */
+.appearance-cinder .bg-accent { background-color: rgb(251 141 46) !important; }
+.appearance-cinder .bg-accent.text-white { background-color: rgb(194 65 12) !important; }
+.appearance-cinder .hover\:bg-accent:hover,
+.appearance-cinder .hover\:bg-accent-hover:hover { background-color: rgb(var(--accent)) !important; }

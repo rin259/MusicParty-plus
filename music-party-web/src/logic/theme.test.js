@@ -43,7 +43,7 @@ function fakeRuntime(initial = {}, restricted = false) {
     const win = new EventTarget(); win.matchMedia = () => media;
     win.CustomEvent = class extends Event { constructor(type, args) { super(type); this.detail = args.detail; } };
     const css = new Map(), classes = new Set();
-    const root = { dataset: {}, classList: { toggle(k, on) { if (on) classes.add(k); else classes.delete(k); } }, style: { setProperty: (k, v) => css.set(k, v) } };
+    const root = { dataset: {}, classList: { toggle(k, on) { if (on) classes.add(k); else classes.delete(k); }, add(k) { classes.add(k); }, remove(k) { classes.delete(k); }, has: k => classes.has(k) }, style: { setProperty: (k, v) => css.set(k, v) } };
     const runtime = createThemeRuntime({ win, storage, doc: { documentElement: root, querySelectorAll: () => [] } });
     return { runtime, media, win, root, css, storageMap };
 }
@@ -226,4 +226,18 @@ test('font sources validate provider whitelists, canonicalize zeoseven URLs, and
     assert.ok(theme.fonts.sans.startsWith('"KingHwaOldSong", '));
     assert.ok(theme.fonts.mono.startsWith('"mp-zsft-1001", '));
     assert.ok(theme.fonts.lyric.startsWith('"Noto Serif SC", '));
+});
+
+test('appearance defaults to standard, drives a class, and rejects unknown ids strictly', () => {
+    const f = fakeRuntime({});
+    assert.equal(f.runtime.getSnapshot().appearance.appearance, 'standard');
+    assert.equal(f.root.classList.has('appearance-cinder-wall'), false);
+    f.runtime.save({ ...f.runtime.getSnapshot().appearance, appearance: 'cinder-wall' });
+    assert.equal(f.runtime.getSnapshot().appearance.appearance, 'cinder-wall');
+    assert.equal(f.root.classList.has('appearance-cinder-wall'), true);
+    f.runtime.save({ ...f.runtime.getSnapshot().appearance, appearance: 'standard' });
+    assert.equal(f.runtime.getSnapshot().appearance.appearance, 'standard');
+    assert.equal(f.root.classList.has('appearance-cinder-wall'), false);
+    assert.throws(() => normalizeAppearance({ version: 1, mode: 'system', source: 'manual', appearance: 'nope' }, { strict: true }), /外观无效/);
+    assert.equal(normalizeAppearance({ appearance: 'nope' }).appearance, 'standard');
 });

@@ -60,7 +60,7 @@
         id="tutorial-source"
         type="button"
         @click="openSourcePage"
-        class="w-10 h-10 md:w-20 md:h-20 mt-0 shadow-lg border-2 border-surface-1 chamfer-br flex-shrink-0 relative z-10 bg-surface-strong cursor-pointer group overflow-hidden"
+        class="h-11 w-11 md:w-20 md:h-20 mt-0 shadow-lg border-2 border-surface-1 chamfer-br flex-shrink-0 relative z-10 bg-surface-strong cursor-pointer group overflow-hidden"
         title="打开歌曲源页面"
         aria-label="打开歌曲源页面"
     >

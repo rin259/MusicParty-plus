@@ -96,8 +96,14 @@ export function buildFontStack(family, kind = 'sans') {
     return `${lead}, ${fallback}`;
 }
 
+// 外观（版式与圆角）与配色正交：配色仍由用户的自定义色/壁纸决定。
+export const APPEARANCES = {
+    standard: { label: '标准' },
+    'cinder-wall': { label: 'Cinder Wall' }
+};
+export const APPEARANCE_IDS = Object.keys(APPEARANCES);
 export const DEFAULT_APPEARANCE = {
-    version: 1, mode: 'system', source: 'manual', accent: '#f97316',
+    version: 1, mode: 'system', source: 'manual', appearance: 'standard', accent: '#f97316',
     light: { background: '#f9fafb', surface: '#ffffff' },
     dark: { background: '#0e1116', surface: '#161a22' },
     fonts: { sans: '', mono: '', lyric: '' }
@@ -148,12 +154,14 @@ export function normalizeAppearance(raw = {}, { strict = false } = {}) {
     if (strict && mode !== raw.mode) throw new Error('主题模式无效');
     const source = ['manual', 'monet'].includes(raw.source) ? raw.source : 'manual';
     if (strict && source !== raw.source) throw new Error('主题取色方式无效');
+    const appearance = APPEARANCE_IDS.includes(raw.appearance) ? raw.appearance : 'standard';
+    if (strict && appearance !== (raw.appearance ?? 'standard')) throw new Error('外观无效');
     const color = (value, fallback) => {
         const parsed = normalizeHex(value);
         if (strict && !parsed) throw new Error('颜色须为 #RGB 或 #RRGGBB 格式');
         return parsed || fallback;
     };
-    const result = { version: 1, mode, source, accent: color(raw.accent, DEFAULT_APPEARANCE.accent) };
+    const result = { version: 1, mode, source, appearance, accent: color(raw.accent, DEFAULT_APPEARANCE.accent) };
     for (const name of ['light', 'dark']) {
         result[name] = {};
         for (const key of ['background', 'surface']) result[name][key] = color(raw[name]?.[key], DEFAULT_APPEARANCE[name][key]);

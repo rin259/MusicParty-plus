@@ -1,7 +1,17 @@
-import { APPEARANCE_KEY, APPEARANCE_BOOT_KEY, DEFAULT_APPEARANCE, FONT_SLOTS, buildFontStack, normalizeAppearance, buildTheme } from './theme.js';
+import { APPEARANCE_IDS, APPEARANCE_KEY, APPEARANCE_BOOT_KEY, DEFAULT_APPEARANCE, FONT_SLOTS, buildFontStack, normalizeAppearance, buildTheme } from './theme.js';
 import { loadFontSource } from './onlineFonts.js';
 
 let active = null;
+
+/**
+ * 外观 class 是白名单式的：先清掉所有 appearance-*，再挂当前这一个。
+ * 这样删掉一套外观只需删 table 里的键与它的 CSS 块，不会留残渣。
+ */
+const applyAppearanceClass = (root, appearance) => {
+    // 测试里的假 classList 未必可迭代，直接按已知外观清，再挂当前这一个。
+    for (const id of APPEARANCE_IDS) root.classList.remove(`appearance-${id}`);
+    if (appearance && appearance !== 'standard') root.classList.add(`appearance-${appearance}`);
+};
 export function createThemeRuntime({ win, doc, storage, loadSource = loadFontSource }) {
     const media = win.matchMedia?.('(prefers-color-scheme: dark)');
     const listeners = new Set();
@@ -61,6 +71,7 @@ export function createThemeRuntime({ win, doc, storage, loadSource = loadFontSou
         palette = buildTheme(current, mode, current.source === 'monet' ? monetAccent : null);
         const root = doc.documentElement;
         root.classList.toggle('dark', mode === 'dark');
+        applyAppearanceClass(root, current.appearance);
         root.dataset.theme = mode;
         root.style.colorScheme = mode;
         for (const [key, rgb] of Object.entries(palette.tokens)) root.style.setProperty(`--${key}`, rgb.join(' '));

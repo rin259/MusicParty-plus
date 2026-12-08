@@ -12,6 +12,14 @@
       <div class="min-h-0 space-y-6 overflow-y-auto overscroll-contain p-4 md:p-5">
         <p v-if="notice" role="status" class="border border-medical-200 bg-medical-50 p-3 text-xs text-medical-600">{{ notice }}</p>
         <fieldset class="min-w-0">
+          <legend class="mb-2 text-sm font-bold">外观</legend>
+          <div class="grid grid-cols-2 gap-2">
+            <button v-for="item in appearances" :key="item.id" type="button" :aria-pressed="draft.appearance === item.id" class="flex min-h-11 items-center justify-center border px-2 text-xs font-bold" :class="selected(draft.appearance === item.id)" @click="draft.appearance = item.id; preview()">{{ item.label }}</button>
+          </div>
+          <p class="mt-2 text-xs text-medical-500">外观只管版式与圆角，配色仍走下面的自定义色。</p>
+        </fieldset>
+
+        <fieldset class="min-w-0">
           <legend class="mb-2 text-sm font-bold">显示模式</legend>
           <div class="grid grid-cols-3 gap-2">
             <button v-for="item in modes" :key="item.value" type="button" :aria-pressed="draft.mode === item.value" class="flex min-h-11 items-center justify-center gap-1.5 border px-2 text-xs font-bold" :class="selected(draft.mode === item.value)" @click="draft.mode = item.value; preview()"><component :is="item.icon" class="h-4 w-4 shrink-0" />{{ item.label }}</button>
@@ -296,7 +304,7 @@ import {
     VISUALIZER_GAIN_PRESETS,
     normalizeVisualizerSettings
 } from '../logic/visualizerSettings.js';
-import { DEFAULT_APPEARANCE, FONT_SLOTS, THEME_PRESETS, isGenericFontFamily, normalizeAppearance, normalizeFontFamily, normalizeHex, parseAppearance, readableColor, hexRgb, rgbHex } from '../logic/theme.js';
+import { APPEARANCES, DEFAULT_APPEARANCE, FONT_SLOTS, THEME_PRESETS, isGenericFontFamily, normalizeAppearance, normalizeFontFamily, normalizeHex, parseAppearance, readableColor, hexRgb, rgbHex } from '../logic/theme.js';
 import { DEFAULT_PAGE_WEBFONTS, supportsLocalFontAccess, queryInstalledFontFamilies, detectLocalFont } from '../logic/localFonts.js';
 import { formatFontFileSize, listUploadedFonts, importFontFile, deleteUploadedFont } from '../logic/uploadedFonts.js';
 import { matchOnlineFont, loadFontSource, getLoadedRemoteFamilies } from '../logic/onlineFonts.js';
@@ -593,6 +601,7 @@ let fileRequest = 0;
 useFocusTrap(computed(() => appearance.isOpen), dialog);
 const draft = reactive(normalizeAppearance(appearance.snapshot.appearance));
 const presets = THEME_PRESETS;
+const appearances = Object.entries(APPEARANCES).map(([id, item]) => ({ id, label: item.label }));
 const modes = [{ value: 'system', label: '系统', icon: Monitor }, { value: 'light', label: '浅色', icon: Sun }, { value: 'dark', label: '深色', icon: Moon }];
 const surfaces = [
     { mode: 'light', key: 'background', label: '浅色背景' }, { mode: 'light', key: 'surface', label: '浅色面板' },

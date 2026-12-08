@@ -1,10 +1,20 @@
 import { createApp } from 'vue'
 import { createPinia } from 'pinia'
+import { getThemeRuntime } from './logic/themeRuntime.js'
 import './style.css'
 import App from './App.vue'
 
 const pinia = createPinia()
 const app = createApp(App)
+
+// 手机上验外观用：?theme=<id> 在 bootstrap 之后、挂载之前写进偏好（走 save，
+// 不碰自定义色与模式）。放这里而不是 bootstrap，是因为 bootstrap 在首屏前跑、
+// 存读要多一次往返，而外观类的补挂本来就要重渲染一次。
+const previewAppearance = new URLSearchParams(location.search).get('theme');
+if (previewAppearance) {
+    const runtime = getThemeRuntime();
+    runtime.save({ ...runtime.getSnapshot().appearance, appearance: previewAppearance });
+}
 
 // SPA 自己管理滚动：刷新/回退时不要浏览器擅自恢复到上一次位置，
 // 那会让 room select 打开时停在页面中段（一次明显的上下跳）。
@@ -12,7 +22,3 @@ if ('scrollRestoration' in history) history.scrollRestoration = 'manual'
 
 app.use(pinia)
 app.mount('#app')
-
-// 设计预览钩：?theme=<slug> 时套外观 class，正式主题另行接线
-const previewSlug = new URLSearchParams(location.search).get('theme');
-if (previewSlug) document.documentElement.classList.add(`appearance-${previewSlug}`);
