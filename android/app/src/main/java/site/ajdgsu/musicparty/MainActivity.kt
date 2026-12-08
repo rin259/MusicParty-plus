@@ -56,6 +56,10 @@ class MainActivity : AppCompatActivity() {
             connect(url, remember = true)
         } else if (App.instance.roomUrl == null) {
             finish()
+        } else {
+            // 取消换服：退回原来那一页
+            splash.visibility = View.GONE
+            webHost.root.visibility = View.VISIBLE
         }
     }
 
@@ -127,15 +131,15 @@ class MainActivity : AppCompatActivity() {
         root.addView(webHost.root)
         webHost.root.visibility = View.GONE
 
+        // 层级：webHost.root → swipe → webView。一个 View 只能有一个 parent，
+        // 早先同时 add 到 webHost 和 swipe，只要走过保存地址的分支就崩。
         swipe = SwipeRefreshLayout(this).apply {
             setColorSchemeColors(ContextCompat.getColor(context, R.color.accent))
             setProgressBackgroundColorSchemeColor(ContextCompat.getColor(context, R.color.bg_card))
         }
-        root.addView(swipe)
-        swipe.visibility = View.GONE
+        webHost.root.addView(swipe, android.view.ViewGroup.LayoutParams.MATCH_PARENT, android.view.ViewGroup.LayoutParams.MATCH_PARENT)
 
         webView = WebView(this)
-        webHost.root.addView(webView, android.view.ViewGroup.LayoutParams.MATCH_PARENT, android.view.ViewGroup.LayoutParams.MATCH_PARENT)
         swipe.addView(webView, android.view.ViewGroup.LayoutParams.MATCH_PARENT, android.view.ViewGroup.LayoutParams.MATCH_PARENT)
 
         webView.settings.apply {
@@ -213,7 +217,7 @@ class MainActivity : AppCompatActivity() {
         ServerStore.setPending(this, App.instance.roomUrl ?: ServerStore.current(this))
         if (webHost.root.visibility == View.VISIBLE) webView.loadUrl("about:blank")
         webHost.root.visibility = View.GONE
-        swipe.visibility = View.GONE
+        swipe.visibility = View.VISIBLE
         splash.visibility = View.VISIBLE
         failedPanel.visibility = View.GONE
         errorView.visibility = View.GONE
@@ -250,7 +254,6 @@ class MainActivity : AppCompatActivity() {
         root.removeCallbacks(splashTimeout)
         splash.visibility = View.GONE
         errorView.visibility = View.GONE
-        swipe.visibility = View.VISIBLE
         webHost.root.visibility = View.VISIBLE
     }
 

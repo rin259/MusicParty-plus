@@ -92,7 +92,7 @@ app/src/main/java/site/ajdgsu/musicparty/
 
 ## 图标
 
-白底 + 橙色方块，右下角斜切一刀，与网页 `public/favicon.svg` 同一个形。自适应图标，另附 Android 13 主题图标单色版。
+橙色方块，右下角斜切一刀，与网页 `public/favicon.svg` 同一个形，居中留白。自适应图标，另附 Android 13 主题图标单色版。
 
 ## 渲染检查
 
@@ -136,7 +136,7 @@ app/src/main/java/site/ajdgsu/musicparty/
 
 ## 图标
 
-白底 + 橙色方块，右下角斜切一刀，与网页 `public/favicon.svg` 同一个形。自适应图标，另附 Android 13 主题图标单色版。
+橙色方块，右下角斜切一刀，与网页 `public/favicon.svg` 同一个形，居中留白。自适应图标，另附 Android 13 主题图标单色版。
 
 ## 渲染检查
 
@@ -148,3 +148,11 @@ app/src/main/java/site/ajdgsu/musicparty/
 ```
 
 快照覆盖连接页各状态、启动页、错误页与图标。改了布局跑一次就能看见效果，不必等模拟器。
+
+## 回归
+
+`ActivityLaunchTest` 用 Robolectric 真的把两个 Activity 起起来。Paparazzi 只做 inflate，跑不到 `onCreate`，之前 `webView` 被加进两个父容器导致「有存过地址就开场闪退」就是这类问题，只有真正 create 才抓得到：
+
+```bash
+./gradlew testDebugUnitTest        # 18 项：快照比对 + 地址规则 + 启动
+```
