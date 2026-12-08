@@ -142,7 +142,9 @@ const publishSpectrum = () => {
   // 固定 60Hz 发布，而不是跟着 rAF 走：smoothingTimeConstant 是「每次读取」生效的，
   // 按 144Hz 读取时等效时间常数只有 60Hz 的 1/2.4，响应速度会随刷新率/掉帧来回跳变。
   const now = performance.now();
-  if (!graph?.analyser || now - lastPublish < 1000 / 60 - 0.2) return;
+  // 后台时可视化看不见，降到 15Hz，把主线程让给音频
+  const interval = document.visibilityState === 'hidden' ? 1000 / 15 : 1000 / 60 - 0.2;
+  if (!graph?.analyser || now - lastPublish < interval) return;
   lastPublish = now;
 
   graph.analyser.getByteFrequencyData(frequencyData);
@@ -226,6 +228,8 @@ const onPageVisible = () => {
   if (document.visibilityState === 'hidden') return;
   // 从后台/锁屏回来时 iOS 会挂起 AudioContext。没有手势时 resume 可能失败，
   // 但能成功的话就不用等用户再点一次（失败时由 onstatechange 亮出「点击开启声音」）。
+  // AudioContext 在后台常被挂起，挂着就是静音或抖动，回来必须显式 resume
+  if (graph?.context?.state === 'suspended') graph.context.resume().catch(() => {});
   prepareOutput();
 };
 

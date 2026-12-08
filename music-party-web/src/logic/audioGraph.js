@@ -78,7 +78,9 @@ const contextConstructor = () => {
 const defaultFactory = () => {
   const Ctor = contextConstructor();
   if (!Ctor) return null;
-  return new Ctor();
+  // 默认的 interactive 缓冲很小，切到后台被系统节流时极易 underrun，听感是卡顿。
+  // 这里只播不录，用 playback 换更大缓冲。
+  return new Ctor({ latencyHint: 'playback' });
 };
 
 /** Try immediately; a gesture-gated engine may initially return a suspended context. */
