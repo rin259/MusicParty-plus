@@ -111,7 +111,7 @@ jobs:
         run: |
           CHANNEL="${{ steps.v.outputs.channel }}"
           VERSION="${{ steps.v.outputs.name }}"
-          FILE="${{ steps.out.file }}"
+          FILE="${{ steps.out.outputs.file }}"
 
           if [ "$CHANNEL" = "latest" ]; then
             TAG="android-v${VERSION}"
