@@ -229,8 +229,8 @@
         <div v-if="passwordError" role="alert" class="mb-2 font-mono text-[10px] text-danger">> {{ passwordError }}</div>
         <div class="flex gap-2">
           <button type="button" @click="cancelPassword" class="min-h-11 flex-1 border border-medical-200 px-3 text-xs font-bold text-medical-600 hover:bg-medical-100">CANCEL</button>
-          <button type="button" @click="confirmPassword" :disabled="busy || !pendingPassword" class="min-h-11 flex-1 bg-surface-strong px-3 text-xs font-bold text-white hover:bg-accent hover:text-accent-fg disabled:opacity-50">
-            {{ busy ? 'VERIFYING...' : 'UNLOCK' }}
+          <button type="button" @click="confirmPassword" :disabled="busy || !pendingPassword || throttleLeft > 0" class="min-h-11 flex-1 bg-surface-strong px-3 text-xs font-bold text-white hover:bg-accent hover:text-accent-fg disabled:opacity-50">
+            {{ busy ? 'VERIFYING...' : throttleLeft > 0 ? `等待 ${throttleLeft}s` : 'UNLOCK' }}
           </button>
         </div>
       </div>
@@ -239,7 +239,7 @@
 </template>
 
 <script setup>
-import { computed, onMounted, ref, watch } from 'vue';
+import { computed, onMounted, onUnmounted, ref, watch } from 'vue';
 import { ArrowRight, Plus, RefreshCw, Palette, CircleHelp } from 'lucide-vue-next';
 import { useRoomStore } from '../stores/room';
 import { useWallpaperStore } from '../stores/wallpaper.js';
@@ -268,6 +268,8 @@ const busy = ref(false);
 const pendingRoom = ref(null);
 const pendingPassword = ref('');
 const passwordError = ref('');
+const throttleLeft = ref(0);
+let throttleTimer = null;
 const deleteTarget = ref(null);
 const deleting = ref(false);
 const deleteError = ref('');
@@ -396,6 +398,9 @@ async function enterRoom(id, password) {
   } catch (error) {
     if (error?.room) {
       pendingRoom.value = error.room;
+      if (error.code === 'TOO_MANY_ATTEMPTS') {
+        startThrottle(Number(error.retryAfter) || 30);
+      }
       passwordError.value = error.code === 'INVALID_PASSWORD' ? '密码错误' : '';
     } else if (!roomStore.error) {
       roomStore.error = error?.response?.data?.message || '无法进入房间';
@@ -415,12 +420,31 @@ async function selectRoom(room) {
   await enterRoom(room.id);
 }
 
+/** 被限流时倒计时，期间按钮不可按，避免继续撞。 */
+function startThrottle(seconds) {
+  clearInterval(throttleTimer);
+  throttleLeft.value = seconds;
+  passwordError.value = `尝试过多，${seconds} 秒后再试`;
+  throttleTimer = setInterval(() => {
+    throttleLeft.value -= 1;
+    if (throttleLeft.value <= 0) {
+      clearInterval(throttleTimer);
+      throttleLeft.value = 0;
+      passwordError.value = '';
+    } else {
+      passwordError.value = `尝试过多，${throttleLeft.value} 秒后再试`;
+    }
+  }, 1000);
+}
+
 function confirmPassword() {
-  if (!pendingRoom.value || !pendingPassword.value) return;
+  if (!pendingRoom.value || !pendingPassword.value || throttleLeft.value > 0) return;
   enterRoom(pendingRoom.value.id, pendingPassword.value);
 }
 
 function cancelPassword() {
+  clearInterval(throttleTimer);
+  throttleLeft.value = 0;
   pendingRoom.value = null;
   pendingPassword.value = '';
   passwordError.value = '';
@@ -450,6 +474,8 @@ async function joinByCode() {
   if (!code) return;
   await enterRoom(code);
 }
+
+onUnmounted(() => clearInterval(throttleTimer));
 
 onMounted(async () => {
   await roomStore.loadRooms();

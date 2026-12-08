@@ -103,7 +103,14 @@ export const useRoomStore = defineStore('room', () => {
                 try {
                     await roomsApi.verify(id, candidate, signal);
                 } catch (cause) {
-                    if (cause?.response?.status !== 403) throw cause;
+                    const status = cause?.response?.status;
+                    // 429 是被限流，不是密码错：密码留着，附带剩余秒数让界面倒计时
+                    if (status === 429) {
+                        signal?.throwIfAborted();
+                        const retryAfter = Number(cause?.response?.data?.retryAfter) || 0;
+                        throw Object.assign(passwordError('TOO_MANY_ATTEMPTS', room), { retryAfter });
+                    }
+                    if (status !== 403) throw cause;
                     signal?.throwIfAborted();
                     forgetPassword(id);
                     throw passwordError('INVALID_PASSWORD', room);
