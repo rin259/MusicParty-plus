@@ -121,14 +121,10 @@
       </div>
 
       <div class="relative z-10 flex min-h-full flex-col">
-      <div class="mx-auto my-auto flex w-full max-w-md flex-col gap-3 px-4 pb-6 pt-4">
-        <!-- 曲目元信息：状态在封面角标里，这里只留来源/时长/队列，避免重复 -->
-        <div v-if="!wallpaper.active" class="truncate text-center font-mono text-[9px] tracking-[0.16em] text-medical-500">
-          {{ metaLine || 'SYSTEM IDLE' }}
-        </div>
+      <div class="mx-auto my-auto flex w-full max-w-md flex-col gap-2.5 px-4 pb-5 pt-3">
 
         <!-- 封面 + 点赞 -->
-        <div class="mobile-cover mx-auto w-full max-w-[min(60vw,14rem)]">
+        <div class="mobile-cover mx-auto w-full max-w-[min(52vw,min(11rem,26vh))]">
           <button
               id="tutorial-like"
               type="button"
@@ -147,32 +143,36 @@
             <div class="absolute left-0 top-0 z-20 bg-scrim/80 px-2 py-0.5 font-mono text-[10px] font-bold text-white">
               {{ !player.nowPlaying ? 'IDLE' : player.isPaused ? 'PAUSED' : 'PLAYING' }}
             </div>
-            <div v-if="player.nowPlaying" class="absolute inset-x-0 bottom-0 z-20 flex items-center justify-between gap-2 bg-scrim/75 px-2.5 py-1.5 backdrop-blur-sm">
-              <span class="font-mono text-[9px] tracking-[0.1em] text-white/85">{{ hasLiked ? '已点赞 · 再点一次' : '点按封面点赞' }}</span>
-              <span class="flex items-center gap-1 font-mono text-[10px] font-bold" :class="hasLiked ? 'text-accent' : 'text-white'">
-                <Zap class="h-3 w-3" :class="hasLiked ? 'fill-accent text-accent' : ''" />
-                <span v-if="likeCount">{{ likeCount }}</span>
-              </span>
-            </div>
             <div v-if="isBursting" class="pointer-events-none absolute inset-0 z-30 border-2 border-accent bg-accent/20 animate-ping"></div>
           </button>
 
-          <div v-if="!wallpaper.active" class="mt-2 flex items-center justify-between gap-2 font-mono text-[10px] text-medical-500">
-            <span v-if="player.nowPlaying?.enqueuedById" class="min-w-0 truncate">
-              REQ_BY <span class="text-medical-800">{{ userStore.resolveName(player.nowPlaying.enqueuedById, player.nowPlaying.enqueuedByName) }}</span>
-            </span>
-            <span v-else class="min-w-0 truncate">WAITING FOR SIGNAL</span>
+          <!-- 点赞收到封面右下角：一处就够，不再在底部重复一行 -->
+          <div class="-mt-5 flex justify-end pr-2">
             <button
                 type="button"
                 :disabled="!player.nowPlaying"
-                class="flex min-h-11 flex-shrink-0 items-center gap-1 border border-medical-200 bg-medical-50 px-3 font-mono text-[10px] font-bold text-medical-600 active:bg-medical-100 disabled:opacity-40"
+                class="z-20 flex h-11 w-11 items-center justify-center rounded-full border border-medical-200 bg-surface-1 shadow-md transition-colors active:bg-medical-100 disabled:opacity-40"
+                :class="hasLiked ? 'text-accent-text' : 'text-medical-600'"
                 :aria-label="hasLiked ? '已点赞，再点一次再次点赞' : '为当前歌曲点赞'"
+                :aria-pressed="!!hasLiked"
                 @click="confirmLike"
             >
-              <Zap class="h-3 w-3" :class="hasLiked ? 'fill-accent text-accent' : ''" />
-              点赞
+              <Zap class="h-4 w-4" :class="hasLiked ? 'fill-accent text-accent' : ''" />
+              <span v-if="likeCount" class="ml-0.5 font-mono text-[10px] font-bold">{{ likeCount }}</span>
             </button>
           </div>
+        </div>
+
+        <!-- 元信息一行说完：来源/时长/队列 + 点歌人，不再分成两行 -->
+        <div v-if="!wallpaper.active" class="flex items-center justify-center gap-2 truncate font-mono text-[9px] tracking-[0.12em] text-medical-500">
+          <span class="truncate">{{ metaLine || 'SYSTEM IDLE' }}</span>
+          <span aria-hidden="true">·</span>
+          <span class="truncate">
+            <template v-if="player.nowPlaying?.enqueuedById">
+              BY <span class="text-medical-800">{{ userStore.resolveName(player.nowPlaying.enqueuedById, player.nowPlaying.enqueuedByName) }}</span>
+            </template>
+            <template v-else>WAITING</template>
+          </span>
         </div>
 
         <!-- 曲目 -->
@@ -190,7 +190,7 @@
           <div class="mb-1.5 flex items-center justify-between font-mono text-[9px] tracking-[0.16em] text-medical-500">
             <span>LYRICS</span><span>SYNC</span>
           </div>
-          <div class="h-[6.5rem] w-full">
+          <div class="h-[clamp(5rem,14vh,7.5rem)] w-full">
             <BedsideLyrics
                 variant="portrait"
                 :lines="parsedLyrics"

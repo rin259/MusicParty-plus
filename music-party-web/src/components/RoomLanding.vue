@@ -1,15 +1,17 @@
 <template>
   <div class="min-h-app w-full bg-medical-50 text-medical-900 lg:h-screen lg:min-h-0">
     <div class="mx-auto flex w-full max-w-6xl flex-col px-4 py-8 md:px-8 md:py-12 pt-[max(2rem,env(safe-area-inset-top))] pb-[max(2rem,env(safe-area-inset-bottom))] lg:h-full lg:min-h-0 lg:py-8">
-      <header class="flex items-end justify-between gap-4 border-b border-medical-200 pb-5">
+      <header class="flex items-start justify-between gap-3 border-b border-medical-200 pb-4">
         <div class="min-w-0">
-          <div class="mb-3 h-3 w-3 bg-accent"></div>
-          <h1 class="m-0 text-3xl font-bold tracking-tighter md:text-4xl">MUSIC PARTY</h1>
-          <p class="mt-2 font-mono text-[10px] tracking-[0.24em] text-medical-500">
-            SELECT OR CREATE A ROOM
+          <div class="mb-2 flex items-center gap-2.5">
+            <div class="h-3.5 w-3.5 bg-accent"></div>
+            <h1 class="m-0 text-2xl font-bold tracking-tighter md:text-3xl">MUSIC PARTY</h1>
+          </div>
+          <p class="m-0 font-mono text-[10px] tracking-[0.18em] text-medical-500">
+            选择或创建一个房间
           </p>
         </div>
-        <div class="flex items-end gap-3 text-right">
+        <div class="flex items-center gap-2">
           <button type="button" class="flex h-11 w-11 items-center justify-center border border-medical-200 bg-surface-1 text-medical-600 hover:border-accent hover:text-accent-text" aria-label="使用说明" title="使用说明" @click="$emit('open-about')"><CircleHelp class="h-4 w-4" /></button>
           <button type="button" class="flex h-11 w-11 items-center justify-center border border-medical-200 bg-surface-1 text-medical-600 hover:border-accent hover:text-accent-text" aria-label="自定义主题" title="自定义主题" @click="appearanceStore.open"><Palette class="h-4 w-4" /></button>
           <div class="hidden md:block">
@@ -25,17 +27,17 @@
 
       <div class="mt-6 grid min-h-0 gap-6 lg:flex-1 lg:grid-cols-[1fr_380px]">
         <!-- 房间列表 -->
-        <section class="min-w-0 max-lg:max-h-[52vh] max-lg:overflow-y-auto lg:min-h-0 lg:overflow-y-auto lg:pr-1 mp-scroll">
+        <section class="min-w-0 lg:min-h-0 lg:overflow-y-auto lg:pr-1 mp-scroll">
           <div class="mb-3 flex items-center justify-between">
-            <h2 class="m-0 font-mono text-[10px] tracking-[0.18em] text-medical-500">ROOM DIRECTORY</h2>
+            <h2 class="m-0 font-mono text-[10px] tracking-[0.18em] text-medical-500">房间</h2>
             <button
                 type="button"
                 @click="refresh"
                 :disabled="roomStore.loading"
-                class="flex min-h-11 items-center gap-1.5 border border-medical-200 bg-surface-1 px-2.5 font-mono text-[10px] text-medical-600 transition-colors hover:border-accent hover:text-accent-text disabled:opacity-50"
+                class="flex h-9 w-9 items-center justify-center border border-medical-200 bg-surface-1 text-medical-600 transition-colors hover:border-accent hover:text-accent-text disabled:opacity-50"
+                aria-label="刷新房间列表"
             >
               <RefreshCw class="h-3.5 w-3.5" :class="{ 'animate-spin': roomStore.loading }" />
-              REFRESH
             </button>
           </div>
 
@@ -47,11 +49,11 @@
           <!-- 名字 -->
           <section class="border border-medical-200 bg-surface-1 p-4">
             <div class="mb-2 flex items-baseline justify-between gap-2">
-              <h2 class="m-0 font-mono text-[10px] tracking-[0.18em] text-medical-500">PROFILE NAME</h2>
+              <h2 class="m-0 font-mono text-[10px] tracking-[0.18em] text-medical-500">名字</h2>
               <span v-if="hasName" class="font-mono text-[9px] text-accent-text">READY</span>
             </div>
             <p class="mb-2 text-[11px] leading-relaxed text-medical-600">
-              创建房间前必须有一个名字；只加入别人的房间可以先不起名。
+              只加入别人的房间可以先不起名。
             </p>
             <div class="flex gap-1.5">
               <input
@@ -74,7 +76,7 @@
 
           <!-- 创建 -->
           <section class="border border-medical-200 bg-surface-1 p-4">
-            <h2 class="m-0 mb-3 font-mono text-[10px] tracking-[0.18em] text-medical-500">CREATE ROOM</h2>
+            <h2 class="m-0 mb-3 font-mono text-[10px] tracking-[0.18em] text-medical-500">创建房间</h2>
             <input
                 v-model="createName"
                 maxlength="30"

@@ -9,6 +9,7 @@ import org.springframework.web.bind.annotation.*;
 import org.thornex.musicparty.config.AppProperties;
 import org.thornex.musicparty.event.RuntimeConfigChangedEvent;
 
+import java.time.Duration;
 import java.time.Instant;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
@@ -110,9 +111,13 @@ public class AuthController {
     public ResponseEntity<?> verifyPassword(@RequestBody Map<String, String> body, HttpServletRequest request) {
         String clientIp = getClientIp(request);
 
-        // 检查限流
+        // 检查限流。被挡期间只回 429、不再记失败，并带上剩余秒数：
+        // 原先调用方把它当普通 401，无限重试又都计入，解除时间被越推越远。
         if (authConfig.isRateLimitEnabled() && isBlocked(clientIp)) {
-            return ResponseEntity.status(429).body(Map.of("valid", false, "message", "尝试次数过多，请稍后再试"));
+            long retry = kvRetrySeconds(clientIp);
+            return ResponseEntity.status(429)
+                    .header("Retry-After", String.valueOf(retry))
+                    .body(Map.of("valid", false, "retryAfter", retry, "message", "尝试次数过多，请稍后再试"));
         }
 
         String inputPassword = body.getOrDefault("password", "");
@@ -187,6 +192,14 @@ public class AuthController {
             }
         }
         return false;
+    }
+
+    /** 距解封的秒数；无记录返回 0。 */
+    private long kvRetrySeconds(String ip) {
+        FailedAttempt a = ipAttempts.get(ip);
+        if (a == null || a.blockedUntil == null) return 0;
+        long left = Duration.between(Instant.now(), a.blockedUntil).getSeconds();
+        return Math.max(0, left);
     }
 
     private String getClientIp(HttpServletRequest request) {

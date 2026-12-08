@@ -126,6 +126,12 @@ const verify = async (pwd, isAuto = false) => {
     passed.value = true;
     emit('unlocked');
   } catch (e) {
+    // 429 是被挡了，不是密码错：别清掉用户的输入，也别当成密码错误去重试
+    if (e?.response?.status === 429 || e?.code === 429) {
+      const left = e?.response?.data?.retryAfter || e?.retryAfter || 0;
+      errorMsg.value = left > 0 ? `TOO MANY ATTEMPTS · ${left}s` : 'TOO MANY ATTEMPTS';
+      return;
+    }
     if (!isAuto) {
       errorMsg.value = "INVALID PASSWORD";
       inputPassword.value = '';

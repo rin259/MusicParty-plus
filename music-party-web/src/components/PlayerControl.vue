@@ -53,13 +53,13 @@
     </span>
   </div>
 
-  <div v-else class="min-h-20 md:h-24 bg-surface-1 border-t border-medical-200 flex items-center px-3 md:px-8 py-1.5 pb-[max(0.375rem,env(safe-area-inset-bottom))] md:py-0 md:pb-0 relative z-50 shadow-lg">
+  <div v-else class="bg-surface-1 border-t border-medical-200 flex items-center px-3 md:px-8 pt-1.5 pb-1 md:py-0 md:min-h-24 pb-[max(0.375rem,env(safe-area-inset-bottom))] md:py-0 md:pb-0 pb-0 relative z-50 shadow-lg">
     <!-- 封面 -->
     <button
         id="tutorial-source"
         type="button"
         @click="openSourcePage"
-        class="w-12 h-12 md:w-20 md:h-20 mt-0 shadow-lg border-2 border-surface-1 chamfer-br flex-shrink-0 relative z-10 bg-surface-strong cursor-pointer group overflow-hidden"
+        class="w-10 h-10 md:w-20 md:h-20 mt-0 shadow-lg border-2 border-surface-1 chamfer-br flex-shrink-0 relative z-10 bg-surface-strong cursor-pointer group overflow-hidden"
         title="打开歌曲源页面"
         aria-label="打开歌曲源页面"
     >
@@ -72,11 +72,11 @@
     </button>
 
     <!-- 中间：信息与进度 -->
-    <div class="flex-1 ml-3 mr-0 md:mr-8 flex flex-col justify-center min-w-0">
+    <div class="flex-1 ml-2.5 mr-0 md:mr-8 flex flex-col justify-center min-w-0">
       <div class="flex justify-between items-end mb-1">
         <div class="overflow-hidden w-full">
           <!-- 标题显示逻辑与样式 -->
-          <h2 ref="titleRef" class="text-base md:text-lg font-bold truncate leading-tight transition-colors duration-300"
+          <h2 ref="titleRef" class="text-sm md:text-lg font-bold truncate leading-tight transition-colors duration-300"
               :class="!player.connected ? 'text-danger animate-pulse' : 'text-medical-900'"
           >
             {{
@@ -87,7 +87,7 @@
           </h2>
 
           <!-- 副标题显示逻辑与样式 -->
-          <p class="text-xs font-sans truncate transition-colors duration-300"
+          <p class="hidden md:block text-xs font-sans truncate transition-colors duration-300"
              :class="!player.connected ? 'text-danger animate-pulse' : 'text-medical-500'"
           >
             {{
@@ -109,7 +109,7 @@
       <!-- 进度条 -->
       <div
           ref="progressTrackRef"
-          class="group/progress h-6 md:h-8 w-full relative flex items-center cursor-pointer touch-none select-none"
+          class="group/progress h-4 w-full md:h-8 relative flex items-center cursor-pointer touch-none select-none"
           role="slider"
           aria-label="播放进度"
           :aria-valuemin="0"
@@ -156,15 +156,19 @@
       </div>
       
       <!-- 移动端简易控制 -->
-      <div class="flex md:hidden items-center justify-between gap-1.5 mt-1 min-w-0">
-        <div class="min-w-0 truncate font-mono text-[10px] text-medical-500 tabular-nums whitespace-nowrap">
+      <!-- 手机：时间贴右侧，按钮单独一行居中 -->
+      <div class="md:hidden mt-0.5 flex items-center justify-between font-mono text-[10px] text-medical-500 tabular-nums">
+        <span class="truncate">
           <span v-if="player.isLoading" class="inline-flex items-center gap-1.5 text-accent-text"><SignalLight active tick />SYNCING...</span>
           <span v-else-if="player.isBuffering" class="inline-flex items-center gap-1.5 text-accent-text"><SignalLight active tick />BUFFERING...</span>
           <span v-else>{{ formatDuration(displayProgress) }} / {{ formatDuration(nowPlaying?.music.duration || 0) }}</span>
-        </div>
-        <div class="flex gap-1.5 flex-shrink-0">
+        </span>
+        <span class="shrink-0 text-medical-500">{{ player.isPaused ? 'PAUSED' : 'PLAYING' }}</span>
+      </div>
+      <div class="md:hidden flex items-center justify-between gap-2 min-w-0 pt-1">
+        <div class="flex w-full justify-center gap-2">
         <span class="relative hidden min-[360px]:inline-flex flex-shrink-0">
-          <button id="tutorial-download-mobile" @click="downloadCurrentMusic" :disabled="downloading" :aria-busy="downloading" class="flex items-center justify-center w-11 h-11 bg-medical-50 border border-medical-200 rounded-sm text-medical-500 active:bg-medical-200 disabled:cursor-wait disabled:opacity-70" :aria-label="downloading ? downloadLabel : '下载当前歌曲'">
+          <button id="tutorial-download-mobile" @click="downloadCurrentMusic" :disabled="downloading" :aria-busy="downloading" class="flex items-center justify-center h-10 w-10 bg-medical-50 border border-medical-200 rounded-sm text-medical-500 active:bg-medical-200 disabled:cursor-wait disabled:opacity-70" :aria-label="downloading ? downloadLabel : '下载当前歌曲'">
             <Download class="w-4 h-4" />
           </button>
           <SignalRail v-if="downloading" :ratio="downloadRatio" class="absolute inset-x-1 bottom-1" />
@@ -173,7 +177,7 @@
             id="tutorial-random-mobile"
             @click="player.cyclePlayMode"
             :disabled="!player.connected || player.isPlayModeLocked"
-            class="flex items-center justify-center w-11 h-11 border rounded-sm disabled:opacity-50 transition-colors bg-medical-50 border-medical-200 text-medical-500"
+            class="flex items-center justify-center h-10 w-10 border rounded-sm disabled:opacity-50 transition-colors bg-medical-50 border-medical-200 text-medical-500"
             :aria-label="modeTitle"
             :title="modeTitle"
         >
@@ -182,7 +186,7 @@
           <Repeat1 v-else-if="player.playMode === 'REPEAT_ONE'" class="w-4 h-4" />
           <Repeat v-else class="w-4 h-4" />
         </button>
-         <button id="tutorial-pause-mobile" @click="player.togglePause" :disabled="player.isPauseLocked && !player.isPaused" class="flex items-center justify-center w-11 h-11 bg-surface-strong text-white border border-surface-strong rounded-sm disabled:opacity-50" :aria-label="player.isPaused ? '播放' : '暂停'">
+         <button id="tutorial-pause-mobile" @click="player.togglePause" :disabled="player.isPauseLocked && !player.isPaused" class="flex items-center justify-center h-10 w-10 bg-surface-strong text-white border border-surface-strong rounded-sm disabled:opacity-50" :aria-label="player.isPaused ? '播放' : '暂停'">
              <Lock v-if="player.isPauseLocked && !player.isPaused" class="w-4 h-4 text-medical-500" />
              <template v-else>
                  <Play v-if="player.isPaused" class="w-4 h-4" />
@@ -192,7 +196,7 @@
          <button 
              @click="player.playNext" 
              :disabled="isSkipDisabled" 
-             class="flex items-center justify-center w-11 h-11 rounded-sm border relative transition-colors disabled:opacity-50"
+             class="flex items-center justify-center h-10 w-10 rounded-sm border relative transition-colors disabled:opacity-50"
              :class="voteActive
                ? 'bg-accent border-accent text-accent-fg'
                : 'bg-medical-50 border-medical-200 text-medical-600'"
