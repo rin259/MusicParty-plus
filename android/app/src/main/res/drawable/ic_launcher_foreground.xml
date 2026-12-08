@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 白底 + 橙色方块，右下角斜切一刀（对齐网页 favicon.svg 的 M14 14h36v26l-10 10H14z）。
+         viewBox 1024，方块 208 至 816，切角 176。切掉的部分露出背景，所以只需画橙色。 -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+        android:width="108dp"
+        android:height="108dp"
+        android:viewportWidth="1024"
+        android:viewportHeight="1024">
+
+        <path
+            android:fillColor="#FF7A1A"
+            android:pathData="M208,208h608v432l-176,176h-432z" />
+    </vector>
