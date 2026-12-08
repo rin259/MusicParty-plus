@@ -26,8 +26,12 @@ jobs:
           distribution: temurin
           cache: gradle
 
-      - name: Set up Android SDK
-        uses: android-actions/setup-android@v3
+      - name: Install SDK components
+        run: |
+          # runner 已带 SDK，setup-android action 会自己失败；直接用现成的 cmdline-tools
+          SDKMGR="$(ls -d "$ANDROID_HOME"/cmdline-tools/*/bin 2>/dev/null | head -1)/sdkmanager"
+          yes | "$SDKMGR" --licenses > /dev/null
+          "$SDKMGR" "platforms;android-35" "build-tools;35.0.0" > /dev/null
 
       - name: Resolve version
         id: ver
