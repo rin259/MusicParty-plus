@@ -42,6 +42,7 @@ class MainActivity : AppCompatActivity() {
     private lateinit var webHost: ViewWebBinding
     private lateinit var webView: WebView
     private lateinit var swipe: SwipeRefreshLayout
+    private var lastInsets: androidx.core.graphics.Insets? = null
 
     private lateinit var status: android.widget.TextView
     private lateinit var progress: android.widget.ProgressBar
@@ -171,6 +172,7 @@ class MainActivity : AppCompatActivity() {
             override fun onPageFinished(view: WebView, url: String) {
                 swipe.isRefreshing = false
                 // 只认第一层文档结束，iframe 不算
+                pushInsets() // 页面刚载入时 insets 早于文档就绪，这里补推一次
                 if (view.url?.let { sameHost(android.net.Uri.parse(it), App.instance.roomUrl ?: "") } != false) {
                     showWeb()
                     ServerStore.touchRecent(this@MainActivity, url)
@@ -199,21 +201,11 @@ class MainActivity : AppCompatActivity() {
 
         // 页面自己用 env(safe-area-inset-*) 排状态栏与手势条。WebView 里这些值恒为 0，
         // 不喂的话顶栏会直接压在状态栏下。横屏左右留白一并给。
-        webView.setOnApplyWindowInsetsListener { v, insets ->
-            val bars = WindowInsetsCompat.toWindowInsetsCompat(insets).getInsets(
+        webView.setOnApplyWindowInsetsListener { _, insets ->
+            lastInsets = WindowInsetsCompat.toWindowInsetsCompat(insets).getInsets(
                 WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout()
             )
-            val density = resources.displayMetrics.density
-            fun px(value: Int) = (value / density).toInt()
-            v.evaluateJavascript(
-                "(function(){var s=document.documentElement.style;" +
-                    "document.documentElement.setAttribute('data-host','android');" +
-                    "s.setProperty('--inset-top','${px(bars.top)}px');" +
-                    "s.setProperty('--inset-bottom','${px(bars.bottom)}px');" +
-                    "s.setProperty('--inset-left','${px(bars.left)}px');" +
-                    "s.setProperty('--inset-right','${px(bars.right)}px');})()",
-                null
-            )
+            pushInsets()
             insets
         }
 
@@ -286,6 +278,23 @@ class MainActivity : AppCompatActivity() {
             errorB.detail.text = detail ?: App.instance.roomUrl?.let { UrlNormalizer.display(it) }
         }
         errorView.visibility = View.VISIBLE
+    }
+
+    /**
+     * 把安全区喂给页面。页面用 --inset-* 让开状态栏与手势条。
+     * insets 可能在页面载入前就到达，所以载入完成后由 onPageFinished 再推一次。
+     */
+    private fun pushInsets() {
+        val bars = lastInsets ?: return
+        val density = resources.displayMetrics.density
+        fun px(value: Int) = (value / density).toInt()
+        val js = "(function(){var s=document.documentElement.style;" +
+            "document.documentElement.setAttribute('data-host','android');" +
+            "s.setProperty('--inset-top','${px(bars.top)}px');" +
+            "s.setProperty('--inset-bottom','${px(bars.bottom)}px');" +
+            "s.setProperty('--inset-left','${px(bars.left)}px');" +
+            "s.setProperty('--inset-right','${px(bars.right)}px');})()"
+        webView?.evaluateJavascript(js, null)
     }
 
     private fun controlWeb(action: String) {
