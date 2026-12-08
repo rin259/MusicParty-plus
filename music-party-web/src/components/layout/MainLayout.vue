@@ -1,7 +1,7 @@
 <!-- src/components/layout/MainLayout.vue -->
 <script setup>
 import { computed, nextTick, ref, onMounted, onUnmounted, watch } from 'vue';
-import { Search, Users, ListMusic, X, Menu, Minimize2, Maximize2, Volume2, Activity, Moon, Sun, LogOut, Share2, MessageSquare, Mail, BellRing, ArrowLeftRight, Palette, Image as ImageIcon, CircleHelp, Sparkles } from 'lucide-vue-next';
+import { ChevronDown, Search, Users, ListMusic, X, Menu, Minimize2, Maximize2, Volume2, Activity, Moon, Sun, LogOut, Share2, MessageSquare, Mail, BellRing, ArrowLeftRight, Palette, Image as ImageIcon, CircleHelp, Sparkles } from 'lucide-vue-next';
 import UserList from '../UserList.vue';
 import QueueList from '../QueueList.vue';
 import CoverImage from '../CoverImage.vue';
@@ -166,7 +166,7 @@ const handleSearchClick = () => {
 <template>
   <div
       ref="layout"
-      class="h-app w-full flex flex-col relative overflow-hidden bg-medical-50"
+      class="flex h-full min-h-0 w-full flex-col relative overflow-hidden bg-medical-50"
       :class="{ 'wallpaper-layout': wallpaper.active }"
       :style="wallpaper.active ? offsets : undefined"
       tabindex="-1"
@@ -183,15 +183,26 @@ const handleSearchClick = () => {
         data-wallpaper-edge="top"
         :class="{ 'wallpaper-edge-hidden': edgeHidden('top') }"
         :inert="edgeHidden('top')"
-        class="min-h-[4.25rem] pt-[calc(env(safe-area-inset-top)+0.375rem)] pb-[0.375rem] bg-surface-1 border-b border-medical-200 flex justify-between items-center gap-3 px-3 md:px-6 flex-shrink-0 relative z-50">
+        class="min-h-[4.25rem] pt-[0.375rem] pb-[0.375rem] bg-surface-1 border-b border-medical-200 flex justify-between items-center gap-3 px-3 md:px-6 flex-shrink-0 relative z-50">
       <div class="room-header-identity flex min-w-0 items-center gap-2">
         <div class="w-2.5 h-2.5 md:w-3 md:h-3 bg-accent flex-shrink-0"></div>
-        <div class="min-w-0 flex flex-col justify-center">
-          <!-- md 起换成窄体标：768 宽的平板上还叫「MUSIC PARTY」会和右侧动作挤到截字 -->
-          <h1 class="font-bold text-sm md:text-base lg:text-xl tracking-tighter text-medical-900 whitespace-nowrap m-0 leading-tight"><span class="lg:hidden">MP</span><span class="hidden lg:inline">MUSIC PARTY</span></h1>
-          <span class="sm:hidden truncate max-w-[7.5rem] font-mono text-[9px] leading-4 tracking-[0.08em] text-medical-500">{{ roomStore.currentName }}</span>
-        </div>
+
+        <!-- 手机：整个房名就是一个换房按钮，省掉「MP」与额外的切换键 -->
+        <button
+            cat-type="room-switch"
+            aria-haspopup="dialog"
+            type="button"
+            @click="switchRoom"
+            class="sm:hidden flex min-w-0 max-w-[10.5rem] items-center gap-1.5 min-h-11 py-1 text-left"
+            :aria-label="`当前房间 ${roomStore.currentName}，点击切换`"
+        >
+          <span class="truncate font-bold text-sm leading-tight text-medical-900">{{ roomStore.currentName }}</span>
+          <ChevronDown class="h-3.5 w-3.5 flex-shrink-0 text-medical-500" aria-hidden="true" />
+        </button>
+
+        <!-- sm 起：站名 + 房名 + 次要动作 -->
         <div class="hidden sm:flex min-w-0 items-center gap-2 ml-1">
+          <h1 class="font-bold text-base lg:text-xl tracking-tighter text-medical-900 whitespace-nowrap m-0 leading-tight"><span class="lg:hidden">MP</span><span class="hidden lg:inline">MUSIC PARTY</span></h1>
           <span class="font-mono text-[10px] text-medical-500 truncate max-w-[120px] md:max-w-[96px] xl:max-w-[180px]" :title="roomStore.currentName">
             {{ roomStore.currentName }}
           </span>
@@ -345,7 +356,7 @@ const handleSearchClick = () => {
           role="dialog"
           aria-modal="true"
           aria-label="菜单"
-          class="xl:hidden fixed inset-y-0 right-0 z-[70] w-[min(18rem,calc(100vw-1rem))] bg-surface-1 border-l border-medical-200 shadow-2xl p-4 pb-[max(1rem,env(safe-area-inset-bottom))] flex flex-col gap-3 overflow-y-auto mp-scroll"
+          class="xl:hidden fixed inset-y-0 right-0 z-[70] w-[min(18rem,calc(100vw-1rem))] bg-surface-1 border-l border-medical-200 shadow-2xl p-4 pb-[max(1rem,var(--inset-bottom))] flex flex-col gap-3 overflow-y-auto mp-scroll"
       >
         <div class="flex items-center justify-between border-b border-medical-200 pb-3">
           <span class="font-mono text-xs font-bold text-medical-500">MENU</span>
@@ -417,7 +428,7 @@ const handleSearchClick = () => {
     />
 
     <!-- 2. 主体内容区 -->
-    <div v-if="!showLite" class="flex-1 flex overflow-hidden relative">
+    <div v-if="!showLite" class="flex min-h-0 flex-1 overflow-hidden relative">
       <aside ref="leftPanel" data-wallpaper-edge="left" aria-label="在线用户" :class="{ 'wallpaper-edge-hidden': edgeHidden('left') }" :inert="edgeHidden('left')" class="w-64 bg-medical-50 border-r border-medical-200 hidden xl:block">
         <div class="h-full overflow-y-auto">
           <UserList />
@@ -453,7 +464,7 @@ const handleSearchClick = () => {
         <div class="absolute top-0 left-0 w-full h-full bg-[repeating-linear-gradient(45deg,transparent,transparent_20px,rgb(var(--medical-900)/0.03)_20px,rgb(var(--medical-900)/0.03)_21px)]"></div>
       </div>
 
-      <div class="relative z-10 mx-auto w-full max-w-lg flex flex-col items-center gap-6 md:gap-10 py-6 pb-[max(1.5rem,env(safe-area-inset-bottom))]">
+      <div class="relative z-10 mx-auto w-full max-w-lg flex flex-col items-center gap-6 md:gap-10 py-6 pb-[max(1.5rem,var(--inset-bottom))]">
         <!-- 头部状态 (文案简化) -->
         <div class="flex items-center gap-3 text-[11px] text-medical-500 tracking-[0.2em] uppercase font-sans">
           <Activity class="w-3 h-3 text-accent-text animate-pulse" />

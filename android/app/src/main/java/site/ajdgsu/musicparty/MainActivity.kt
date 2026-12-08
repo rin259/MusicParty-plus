@@ -197,6 +197,26 @@ class MainActivity : AppCompatActivity() {
         webView.addJavascriptInterface(Bridge(), "AndroidBridge")
         MusicBridge.attach(webView)
 
+        // 页面自己用 env(safe-area-inset-*) 排状态栏与手势条。WebView 里这些值恒为 0，
+        // 不喂的话顶栏会直接压在状态栏下。横屏左右留白一并给。
+        webView.setOnApplyWindowInsetsListener { v, insets ->
+            val bars = WindowInsetsCompat.toWindowInsetsCompat(insets).getInsets(
+                WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout()
+            )
+            val density = resources.displayMetrics.density
+            fun px(value: Int) = (value / density).toInt()
+            v.evaluateJavascript(
+                "(function(){var s=document.documentElement.style;" +
+                    "document.documentElement.setAttribute('data-host','android');" +
+                    "s.setProperty('--inset-top','${px(bars.top)}px');" +
+                    "s.setProperty('--inset-bottom','${px(bars.bottom)}px');" +
+                    "s.setProperty('--inset-left','${px(bars.left)}px');" +
+                    "s.setProperty('--inset-right','${px(bars.right)}px');})()",
+                null
+            )
+            insets
+        }
+
         swipe.setOnRefreshListener { webView.reload() }
         webHost.root.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> webView.requestLayout() }
 

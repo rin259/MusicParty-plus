@@ -139,7 +139,7 @@
             v-if="newBelow > 0"
             type="button"
             @click="jumpToLatest"
-            class="absolute left-1/2 -translate-x-1/2 bottom-[calc(4.5rem+env(safe-area-inset-bottom))] z-20 flex items-center gap-1.5 px-3 py-1.5 bg-surface-strong text-white text-[10px] font-mono tracking-[0.12em] shadow-lg"
+            class="absolute left-1/2 -translate-x-1/2 bottom-[calc(4.5rem+var(--inset-bottom))] z-20 flex items-center gap-1.5 px-3 py-1.5 bg-surface-strong text-white text-[10px] font-mono tracking-[0.12em] shadow-lg"
             aria-label="跳到最新消息"
         >
           <ChevronDown class="w-3.5 h-3.5" />
@@ -147,7 +147,7 @@
         </button>
 
         <!-- 4. Input Area (仅在 Chat Tab 显示) -->
-        <div v-if="activeTab === 'CHAT'" class="p-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] bg-surface-1 border-t border-medical-200 flex gap-2 flex-shrink-0">
+        <div v-if="activeTab === 'CHAT'" class="p-2 pb-[max(0.5rem,var(--inset-bottom))] bg-surface-1 border-t border-medical-200 flex gap-2 flex-shrink-0">
           <input
               v-model="inputContent"
               @keyup.enter="send"

@@ -34,7 +34,7 @@
       <!-- LAYER 2: 右侧全高沉浸歌词（Spicy Lyrics Bloom 动效 + 随左侧圆环曲率前移） -->
       <div
           ref="bedsideLyricPaneRef"
-          class="bedside-lyric-pane pointer-events-none absolute inset-y-0 z-20 right-[max(1rem,env(safe-area-inset-right))]"
+          class="bedside-lyric-pane pointer-events-none absolute inset-y-0 z-20 right-[max(1rem,var(--inset-right))]"
       >
         <BedsideLyrics
             v-if="parsedLyrics.length"
@@ -121,7 +121,7 @@
       </div>
 
       <div class="relative z-10 flex min-h-full flex-col">
-      <div class="mx-auto my-auto flex w-full max-w-md flex-col gap-2.5 px-4 pb-5 pt-3">
+      <div class="mx-auto my-auto flex w-full max-w-md flex-col gap-2.5 px-4 pb-20 pt-3 md:pb-6">
 
         <!-- 封面 + 点赞 -->
         <div class="mobile-cover mx-auto w-full max-w-[min(52vw,min(11rem,26vh))]">
@@ -326,7 +326,7 @@
     <div
         v-if="wallpaper.active || !isMobile"
         :class="isBedside
-            ? 'bedside-bottom-right-dock pointer-events-none absolute bottom-[max(0.75rem,env(safe-area-inset-bottom))] right-[max(0.75rem,env(safe-area-inset-right))] z-30 flex items-end gap-2.5'
+            ? 'bedside-bottom-right-dock pointer-events-none absolute bottom-[max(0.75rem,var(--inset-bottom))] right-[max(0.75rem,var(--inset-right))] z-30 flex items-end gap-2.5'
             : 'contents'"
     >
       <div
@@ -808,7 +808,7 @@ onUnmounted(() => {
 <style scoped>
 .bedside-stage {
   --bedside-cover: clamp(150px, min(58dvh, 30vw), 500px);
-  --bedside-left-inset: max(env(safe-area-inset-left), 6vw);
+  --bedside-left-inset: max(var(--inset-left), 6vw);
   --bedside-lyric-left: max(51%, calc(var(--bedside-left-inset) + var(--bedside-cover) + 12vw));
 }
 .bedside-left-col {

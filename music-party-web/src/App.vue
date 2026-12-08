@@ -33,8 +33,8 @@
           @click="resumeAudio"
           class="fixed left-1/2 z-[75] flex min-h-11 -translate-x-1/2 items-center gap-2 border border-accent bg-accent px-4 font-mono text-[11px] font-bold text-accent-fg shadow-2xl"
           :class="uiStore.isLiteMode
-              ? 'bottom-[max(1.5rem,env(safe-area-inset-bottom))]'
-              : 'bottom-[calc(env(safe-area-inset-bottom)+9rem)] md:bottom-28'"
+              ? 'bottom-[max(1.5rem,var(--inset-bottom))]'
+              : 'bottom-[calc(var(--inset-bottom)+7.5rem)] md:bottom-28'"
           aria-label="点击开启声音"
       >
         <VolumeX class="h-4 w-4" />

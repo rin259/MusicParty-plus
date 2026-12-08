@@ -1,11 +1,11 @@
 <template>
-  <div v-if="isOpen" class="fixed inset-0 z-[80] bg-scrim/80 backdrop-blur-sm flex items-center justify-center p-2 md:p-4">
+  <div v-if="isOpen" class="fixed inset-0 z-[80] bg-scrim/80 backdrop-blur-sm flex items-end md:items-center justify-center p-0 md:p-4">
     <div
         ref="dialogRef"
         role="dialog"
         aria-modal="true"
         aria-labelledby="search-modal-title"
-        class="w-full max-w-4xl bg-medical-50 h-[90dvh] md:h-[80vh] flex flex-col shadow-2xl relative chamfer-br max-h-full overflow-hidden"
+        class="search-sheet w-full max-w-4xl bg-medical-50 flex flex-col shadow-2xl relative md:chamfer-br overflow-hidden"
     >
 
       <!-- 关闭按钮 -->
@@ -15,26 +15,24 @@
 
       <!-- 头部 -->
       <div class="p-3 md:p-5 border-b border-medical-200 bg-surface-1 flex-shrink-0">
-        <div class="mb-2.5 flex items-baseline justify-between gap-3 pr-10">
-          <h2 id="search-modal-title" class="text-lg md:text-xl font-bold font-mono text-medical-900 flex items-center gap-2">
-            <Search class="w-5 h-5 text-accent-text" aria-hidden="true"/> 添加歌曲
+        <div class="mb-2 flex items-center justify-between gap-3 pr-12">
+          <h2 id="search-modal-title" class="min-w-0 truncate text-base md:text-xl font-bold font-mono text-medical-900 flex items-center gap-2">
+            <Search class="w-5 h-5 flex-shrink-0 text-accent-text" aria-hidden="true"/> 添加歌曲
           </h2>
-          <span class="font-mono text-[9px] tracking-[0.16em] text-medical-500 tabular-nums">
-            QUOTA {{ player.mySongCount }}/{{ player.mySongLimit || '—' }}
-            <span class="mx-1 text-medical-300">|</span>
-            QUEUE {{ player.queue.length }}
+          <span class="flex-shrink-0 font-mono text-[9px] tracking-[0.12em] text-medical-500 tabular-nums">
+            {{ player.mySongCount }}/{{ player.mySongLimit || '—' }}<span class="mx-1 text-medical-300">|</span>{{ player.queue.length }}
           </span>
         </div>
 
         <!-- 平台切换 TAB -->
-        <div class="grid grid-cols-3 md:flex gap-1 mb-2.5" role="tablist" aria-label="音乐平台">
+        <div class="grid grid-cols-3 gap-1 mb-2 md:flex" role="tablist" aria-label="音乐平台">
           <button
               v-for="p in platforms" :key="p.id"
               role="tab"
               :aria-selected="platform === p.id"
               @click="switchPlatform(p.id)"
               :disabled="!isPlatformEnabled(p.id)"
-              class="min-w-0 min-h-11 px-2 md:px-4 py-1.5 text-[11px] md:text-xs font-bold uppercase transition-all"
+              class="min-w-0 min-h-9 md:min-h-11 px-2 md:px-4 py-1.5 text-[11px] md:text-xs font-bold uppercase transition-all"
               :class="[
                 platform === p.id ? 'bg-ink text-ink-fg clip-tab' : 'bg-medical-200 text-medical-700 hover:bg-medical-300',
                 !isPlatformEnabled(p.id) ? 'opacity-40 cursor-not-allowed grayscale' : ''
@@ -1022,5 +1020,20 @@ watch(() => props.isOpen, async (val) => {
 </script>
 
 <style scoped>
+/* 手机上贴底铺满、让它自己滚动；桌面按内容居中，上限八成高 */
+.search-sheet {
+  height: 92dvh;
+  padding-bottom: var(--inset-bottom);
+  border-radius: 1rem 1rem 0 0;
+}
+@media (min-width: 768px) {
+  .search-sheet {
+    height: 80vh;
+    max-height: 80vh;
+    padding-bottom: 0;
+    border-radius: 0;
+  }
+}
+
 .clip-tab { clip-path: polygon(0 0, 100% 0, 90% 100%, 0 100%); }
 </style>

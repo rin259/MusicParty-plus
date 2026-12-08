@@ -4,7 +4,7 @@
         v-if="visible"
         role="status"
         aria-live="polite"
-        class="pointer-events-none fixed inset-x-0 top-0 z-[85] flex justify-center pt-[max(0.5rem,env(safe-area-inset-top))]"
+        class="pointer-events-none fixed inset-x-0 top-0 z-[85] flex justify-center pt-[max(0.5rem,var(--inset-top))]"
     >
       <div
           class="pointer-events-auto flex items-center gap-2 border px-3 py-1.5 font-mono text-[10px] tracking-[0.14em] shadow-lg"

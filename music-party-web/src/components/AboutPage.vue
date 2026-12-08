@@ -1,6 +1,6 @@
 <template>
   <div class="min-h-app w-full bg-medical-50 text-medical-900 lg:h-screen lg:min-h-0">
-    <div class="mx-auto flex w-full max-w-6xl flex-col px-4 py-8 md:px-8 md:py-12 pt-[max(2rem,env(safe-area-inset-top))] pb-[max(2rem,env(safe-area-inset-bottom))] lg:h-full lg:min-h-0 lg:py-8">
+    <div class="mx-auto flex w-full max-w-6xl flex-col px-4 py-8 md:px-8 md:py-12 pt-[max(2rem,var(--inset-top))] pb-[max(2rem,var(--inset-bottom))] lg:h-full lg:min-h-0 lg:py-8">
 
       <header class="flex flex-shrink-0 items-end justify-between gap-4 border-b border-medical-200 pb-5">
         <div class="min-w-0">
