@@ -23,7 +23,8 @@ class ApiProbeTest {
             println("服务未启动，跳过")
             return@runBlocking
         }
-        assertTrue("有房间就应解析出来", rooms.size >= 0)
+        println("GOT=" + rooms.map { it.name + "/" + it.mainRoom })
+        assertTrue("主房应在最前", rooms.firstOrNull()?.mainRoom == true)
         assertTrue(
             "字段缺失：${rooms.firstOrNull()}",
             rooms.all { it.id.isNotBlank() && it.name.isNotBlank() }

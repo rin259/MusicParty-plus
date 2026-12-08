@@ -94,6 +94,9 @@ fun RoomsScreen(
                             Text(room.name, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         },
                         supportingContent = when {
+                            room.mainRoom -> {
+                                { Text(stringResource(R.string.room_main)) }
+                            }
                             room.onlineCount > 0 -> {
                                 { Text(stringResource(R.string.room_online, room.onlineCount)) }
                             }

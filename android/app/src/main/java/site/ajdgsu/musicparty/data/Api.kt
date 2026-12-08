@@ -85,9 +85,19 @@ class Api(base: String, private val deviceId: String = "") {
         json.decodeFromString<RoomInfo>(body(client.newCall(req("/api/rooms/${enc(roomId)}")).execute()))
         }.getOrNull()
 
-    /** 抛异常，由调用方区分「空」与「失败」。 */
-    suspend fun rooms(): List<RoomInfo> =
-        json.decodeFromString(body(client.newCall(req("/api/rooms")).execute()))
+    /**
+     * 房间列表。主房被 /api/rooms 过滤掉了，单独取一次并排在最前。
+     * 两个请求都失败才抛；只有一个成功就照常返回。
+     */
+    suspend fun rooms(): List<RoomInfo> {
+        val listed = runCatching {
+            json.decodeFromString<List<RoomInfo>>(body(client.newCall(req("/api/rooms")).execute()))
+        }
+        val main = runCatching { roomInfo(MAIN_ROOM) }
+        if (listed.isFailure && main.isFailure) throw listed.exceptionOrNull()!!
+        return (listOfNotNull(main.getOrNull()) + listed.getOrDefault(emptyList()))
+            .distinctBy { it.id }
+    }
 
     /** 未上锁的房直接进，不先探测。 */
     suspend fun openRoom(room: RoomInfo): RoomInfo? =
@@ -112,6 +122,8 @@ class Api(base: String, private val deviceId: String = "") {
     }
 
     companion object {
+        private const val MAIN_ROOM = "main"
+
         private fun enc(s: String) = java.net.URLEncoder.encode(s, "UTF-8")
         private fun esc(s: String) = s.replace("\\", "\\\\").replace("\"", "\\\"")
     }

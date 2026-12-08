@@ -44,7 +44,8 @@ class ScreensTest {
     fun rooms() = shot {
         site.ajdgsu.musicparty.ui.home.RoomsScreen(
             rooms = listOf(
-                site.ajdgsu.musicparty.data.RoomInfo("a", "whenFM"),
+                site.ajdgsu.musicparty.data.RoomInfo("main", "主房间", mainRoom = true),
+                site.ajdgsu.musicparty.data.RoomInfo("a", "whenFM", onlineCount = 2),
                 site.ajdgsu.musicparty.data.RoomInfo("b", "琉璃的星间列车", listed = false)
             ),
             loading = false,
