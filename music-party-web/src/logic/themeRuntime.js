@@ -1,12 +1,33 @@
-import { APPEARANCE_IDS, APPEARANCE_KEY, APPEARANCE_BOOT_KEY, DEFAULT_APPEARANCE, FONT_SLOTS, buildFontStack, normalizeAppearance, buildTheme } from './theme.js';
+import { APPEARANCE_IDS, APPEARANCES, APPEARANCE_KEY, APPEARANCE_BOOT_KEY, DEFAULT_APPEARANCE, FONT_SLOTS, buildFontStack, normalizeAppearance, buildTheme } from './theme.js';
 import { loadFontSource } from './onlineFonts.js';
 
 let active = null;
 
 /**
- * 外观 class 是白名单式的：先清掉所有 appearance-*，再挂当前这一个。
- * 这样删掉一套外观只需删 table 里的键与它的 CSS 块，不会留残渣。
+ * 外观有两层：class 只能表达「版式差异」（圆角、填充修饰），凡是要动 CSS 变量的
+ * 都得走 inline important —— runtime 自己也是把 token 写进 inline 的，同层永远
+ * 输给它，只有 important 的 inline 才压得住。所以键与值都放在 theme.js 的
+ * APPEARANCES 表里，这里只负责套用与撤除。
  */
+const appearanceKeys = Object.values(APPEARANCES).flatMap(spec =>
+    [...Object.keys(spec.light || {}), ...Object.keys(spec.dark || {}), ...Object.keys(spec.accent || {})]);
+
+/** 撤除所有外观可能写过的变量。必须跑在 token 重写之前，否则连刚写的 token 一起清掉。 */
+const clearAppearanceTokens = (root) => {
+    for (const key of appearanceKeys) root.style.removeProperty(`--${key}`);
+};
+
+const applyAppearanceTokens = (root, appearance, mode) => {
+    const spec = APPEARANCES[appearance];
+    if (!spec?.light) return;
+    const pairs = { ...spec.accent, ...spec[mode === 'dark' ? 'dark' : 'light'] };
+    for (const [key, value] of Object.entries(pairs)) {
+        // accent-text 分模式，其余是单值
+        const resolved = typeof value === 'string' ? value : value[mode === 'dark' ? 'dark' : 'light'];
+        if (resolved) root.style.setProperty(`--${key}`, resolved, 'important');
+    }
+};
+
 const applyAppearanceClass = (root, appearance) => {
     // 测试里的假 classList 未必可迭代，直接按已知外观清，再挂当前这一个。
     for (const id of APPEARANCE_IDS) root.classList.remove(`appearance-${id}`);
@@ -74,7 +95,10 @@ export function createThemeRuntime({ win, doc, storage, loadSource = loadFontSou
         applyAppearanceClass(root, current.appearance);
         root.dataset.theme = mode;
         root.style.colorScheme = mode;
+        // 顺序要紧：先撤外观 → 重写 token → 再套外观，外观才盖得住刚写的 inline
+        clearAppearanceTokens(root);
         for (const [key, rgb] of Object.entries(palette.tokens)) root.style.setProperty(`--${key}`, rgb.join(' '));
+        applyAppearanceTokens(root, current.appearance, mode);
         if (palette.fonts) {
             root.style.setProperty('--font-sans', palette.fonts.sans);
             root.style.setProperty('--font-mono', palette.fonts.mono);

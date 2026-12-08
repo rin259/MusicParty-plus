@@ -99,7 +99,30 @@ export function buildFontStack(family, kind = 'sans') {
 // 外观（版式与圆角）与配色正交：配色仍由用户的自定义色/壁纸决定。
 export const APPEARANCES = {
     standard: { label: '标准' },
-    'cinder-wall': { label: 'Cinder Wall' }
+    'cinder-wall': {
+        label: 'Cinder Wall',
+        // 中性阶必须由 JS 注入的 inline important 才压得住 runtime 自己写的 inline，
+        // 所以这些值必须留在这里，不能只写进 CSS。
+        light: {
+            'medical-50': '255 255 255', 'medical-100': '242 242 244', 'medical-200': '230 230 234',
+            'medical-300': '200 201 205', 'medical-400': '142 143 148', 'medical-500': '94 95 99',
+            'medical-600': '72 73 77', 'medical-700': '52 53 57', 'medical-800': '30 31 34',
+            'medical-900': '17 18 20', 'surface-1': '255 255 255', 'surface-2': '242 242 244',
+            'surface-strong': '17 18 20'
+        },
+        dark: {
+            'medical-50': '11 12 14', 'medical-100': '23 24 27', 'medical-200': '35 36 40',
+            'medical-300': '58 59 65', 'medical-400': '118 118 114', 'medical-500': '166 166 162',
+            'medical-600': '190 190 186', 'medical-700': '214 213 209', 'medical-800': '235 234 230',
+            'medical-900': '245 243 239', 'surface-1': '23 24 27', 'surface-2': '35 36 40',
+            'surface-strong': '245 243 239', 'ink': '245 243 239', 'ink-fg': '11 12 14'
+        },
+        accent: {
+            'accent': '245 91 35', 'accent-hover': '251 141 46',
+            'accent-text': { light: '194 65 12', dark: '251 141 46' },
+            'accent-fg': '26 11 3', 'accent-glow': '251 141 46'
+        }
+    }
 };
 export const APPEARANCE_IDS = Object.keys(APPEARANCES);
 export const DEFAULT_APPEARANCE = {

@@ -43,7 +43,7 @@ function fakeRuntime(initial = {}, restricted = false) {
     const win = new EventTarget(); win.matchMedia = () => media;
     win.CustomEvent = class extends Event { constructor(type, args) { super(type); this.detail = args.detail; } };
     const css = new Map(), classes = new Set();
-    const root = { dataset: {}, classList: { toggle(k, on) { if (on) classes.add(k); else classes.delete(k); }, add(k) { classes.add(k); }, remove(k) { classes.delete(k); }, has: k => classes.has(k) }, style: { setProperty: (k, v) => css.set(k, v) } };
+    const root = { dataset: {}, classList: { toggle(k, on) { if (on) classes.add(k); else classes.delete(k); }, add(k) { classes.add(k); }, remove(k) { classes.delete(k); }, has: k => classes.has(k) }, style: { setProperty: (k, v) => css.set(k, v), getPropertyValue: k => css.get(k) ?? '', getPropertyPriority: k => (css.has(k) ? 'important' : ''), removeProperty: k => css.delete(k) } };
     const runtime = createThemeRuntime({ win, storage, doc: { documentElement: root, querySelectorAll: () => [] } });
     return { runtime, media, win, root, css, storageMap };
 }
