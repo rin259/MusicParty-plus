@@ -119,10 +119,11 @@ jobs:
             TAG="android-${CHANNEL}"
           fi
 
+          # 说明用纯文本：GH 客户端与 App 内的对话框都按原样显示，加粗反引号很吵
           if ! gh release view "$TAG" --repo "$GITHUB_REPOSITORY" > /dev/null 2>&1; then
             gh release create "$TAG" --repo "$GITHUB_REPOSITORY" \
               --title "Android $CHANNEL" \
-              --notes "自动构建，提交 \`${GITHUB_SHA::7}\`。安装说明见 README。"
+              --notes "自动构建，提交 ${GITHUB_SHA::7}。安装说明见 README。"
           fi
 
           gh release upload "$TAG" "$FILE" --repo "$GITHUB_REPOSITORY" --clobber

@@ -47,6 +47,10 @@ object Updater {
         prefs(context).edit().putString(KEY_SKIPPED, version).apply()
     }
 
+    fun unskip(context: Context) {
+        prefs(context).edit().remove(KEY_SKIPPED).apply()
+    }
+
     /** 取最新正式版；网络或解析失败返回 null。 */
     suspend fun fetchLatest(): Release? = withContext(Dispatchers.IO) {
         runCatching {

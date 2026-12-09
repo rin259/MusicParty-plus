@@ -62,7 +62,7 @@
                     android:background="?attr/selectableItemBackground"
                     android:gravity="center"
                     android:paddingHorizontal="10dp"
-                    android:text="@string/update_title"
+                    android:text="@string/update_check"
                     android:textColor="@color/txt_hint"
                     android:textSize="12.5sp" />
 

@@ -380,6 +380,15 @@ class MainActivity : AppCompatActivity() {
     // ---------- 生命周期 ----------
 
     // 刻意不暂停 WebView：退后台/锁屏音频与网络要继续
+    /**
+     * 每次回到前台都补一次检查。只在 onCreate 查的话，App 常驻后台就再也等不到；
+     * 频率由 UpdatePrompt 的节流兜住，这里不用再判断。
+     */
+    override fun onResume() {
+        super.onResume()
+        UpdatePrompt.maybeCheck(this)
+    }
+
     override fun onPause() = super.onPause()
     override fun onStop() = super.onStop()
 
