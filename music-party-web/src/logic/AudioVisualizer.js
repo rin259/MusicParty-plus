@@ -86,6 +86,35 @@ for (let i = 0; i < AZIMUTH_DIVS; i++) {
 }
 
 /**
+ * 指定频带的主频估计（峰值 bin + 抛物线插值）。
+ *
+ * 驱动相位要的是「这一下低音大概有多低」。2048 点 FFT 在 28~85 Hz 只有两三个
+ * bin，算能量质心会糊成一片（70 Hz 会被算成 43 Hz）；改取峰值再用相邻三点
+ * 抛物线插值，能拿到亚 bin 精度，也是音高检测的常规做法。
+ * 能量不足时回传 null，让调用方保持原频率。
+ */
+export const bandPitch = (spectrum, sampleRate, fftSize, fLow, fHigh, minAmp = 0.02) => {
+    if (!spectrum?.length) return null;
+    const binHz = sampleRate / fftSize;
+    const low = Math.max(1, Math.floor(fLow / binHz));
+    const high = Math.min(spectrum.length - 2, Math.ceil(fHigh / binHz));
+    if (high < low) return null;
+
+    let peak = low;
+    for (let i = low; i <= high; i++) if (spectrum[i] > spectrum[peak]) peak = i;
+    const amp = BYTE_TO_AMP[spectrum[peak]];
+    if (amp < minAmp) return null;
+
+    // 抛物线插值：三点 y = a x² + b x + c 的顶點在 x = 0.5(y-₁ - y+₁)/(y-₁ - 2y₀ + y+₁)
+    const left = spectrum[peak - 1];
+    const mid = spectrum[peak];
+    const right = spectrum[peak + 1];
+    const denom = left - 2 * mid + right;
+    const shift = denom === 0 ? 0 : Math.max(-0.5, Math.min(0.5, 0.5 * (left - right) / denom));
+    return (peak + shift) * binHz;
+};
+
+/**
  * 贝塞尔一类函数 J_m(x) 的快速级数展开（针对圆形膜本征模态 m=0,1,2,3）。
  * 真实圆膜振动方程的本征解即 J_m(k_mn * r) * cos(m * theta)。
  */
@@ -325,8 +354,12 @@ export class AudioVisualizer {
             ring.visible = shown.has(ring);
             if (!ring.visible) return;
             ring.radius = inner + step * slot--;
-            // 充分释放动态间距，并确保邻环相谐
-            ring.spaceCap = keep > 1 ? step * 0.72 : ring.baseWidth * 1.8;
+            // 线宽上限受两件事夹：邻环间距的 72%（不挤在一起），以及该环自己的 maxWidth。
+            // 只按间距算的话，间距一大线宽就跟着无限长，最后比环还厚。
+            ring.spaceCap = Math.min(
+                ring.maxWidth,
+                keep > 1 ? step * 0.72 : ring.baseWidth * 1.8
+            );
         });
     }
 
@@ -358,7 +391,10 @@ export class AudioVisualizer {
                 if (gap > 0 && gap < nearestGap) nearestGap = gap;
             }
             const safeGap = Number.isFinite(nearestGap) ? nearestGap : 40;
-            ring.spaceCap = Math.max(ring.baseWidth * 1.6, Math.min(42, safeGap * 0.42));
+            ring.spaceCap = Math.max(
+                ring.baseWidth * 1.6,
+                Math.min(ring.maxWidth, safeGap * 0.42)
+            );
         });
     }
 
@@ -373,10 +409,17 @@ export class AudioVisualizer {
         this._lastSpectrumAt = now;
         const approach = (prev, next, tau) => prev + (next - prev) * (1 - Math.exp(-dt / tau));
 
-        // 1. 稳定交流载波：FFT 最大峰会在钢琴基音/泛音之间跳变，不能直接拿来驱动
-        //    相位。这里用箱体自身的调谐频率作为稳定物理载波，低频能量只控制力幅度。
-        //    这样仍保留真实 AC 双自由度运动，但不会把钢琴的谐波切换放大成“鬼畜”。
-        this.fundFreq = this.threeWay.Fb || 36;
+        // 1. 驱动频率：跟随实测低音音高，而不是永远钉在箱体调谐频率。
+        //
+        //    直接取 FFT 峰值会在基音/泛音之间跳，所以取低频段的能量质心，
+        //    再用较慢的时间常数平滑（0.45 s）。仍夹在 28~85 Hz 的次低频内，
+        //    只在低音真的有能量时才更新，其余时候保持上一个值。
+        //    相位是累加的（subPhase += ω·h），换频率不会造成相位跳变。
+        const pitch = bandPitch(this.spectrum, this.sampleRate, this.fftSize, 28, 85);
+        if (pitch) {
+            const target = Math.min(85, Math.max(28, pitch));
+            this.fundFreq += (target - this.fundFreq) * (1 - Math.exp(-dt / 0.45));
+        }
 
         // 2. 滚动环境响度追踪（Crest-Factor AGC）
         const g = this.visualGain;
@@ -767,7 +810,9 @@ export class AudioVisualizer {
                 const disp = modalDisplacement(angle);
                 // 动态体积守恒：位移越大，线宽自然微收，保持发丝级优雅
                 const stretch = 1 / (1 + 0.35 * Math.abs(disp) / (ring.cap || 1));
-                const halfW = (ring.baseWidth + Math.min(ring.spaceCap, Math.abs(mm) * 0.9)) * (this.worldPerCss || 1) * 0.5 * stretch;
+                // 0.45 而不是 0.9：让环保持细线，只在强瞬态时才短暂鼓起来
+                const grow = Math.min(ring.spaceCap - ring.baseWidth, Math.abs(mm) * 0.45);
+                const halfW = (ring.baseWidth + Math.max(0, grow)) * (this.worldPerCss || 1) * 0.5 * stretch;
                 const r = ring.radius + disp + (isOuter ? halfW : -halfW);
                 return { x: center + dir.x * r, y: center + dir.y * r };
             };

@@ -69,8 +69,14 @@ export const deriveThreeWay = () => {
             mid: mid.Bl * I / mid.K * 1000,
             tweeter: tweeter.Bl * I / tweeter.K * 1000
         },
-        // 滿幅時之箱內氣壓（Pa）——供「帶寬隨氣壓」之響應參照
-        pRefPa: RHO_C2 * woofer.Sd * (woofer.Bl * I / (woofer.K + Kad)) / BOX.Vb
+        // 滿幅時之箱內氣壓（Pa）——供「帶寬隨氣壓」之響應參照。
+        //
+        // 氣壓由兩片振膜共同決定 p ∝ -(Sd·Xw + Sr·Xr)，只算低音盆會高估：
+        // 調諧點附近被動振膜幾乎反相全額抵消，氣壓本來就該趨近 0。
+        // 靜態耦合解 Xr = -Kab·Xw / (Kr + Kar)，代回即可。
+        pRefPa: RHO_C2 * Math.abs(
+            woofer.Sd - radiator.Sd * Kab / (radiator.K + Kar)
+        ) * (woofer.Bl * I / (woofer.K + Kad)) / BOX.Vb
     };
 };
 

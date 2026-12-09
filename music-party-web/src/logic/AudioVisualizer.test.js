@@ -224,3 +224,56 @@ test('AudioVisualizer layoutCustomRings applies progressive SVG spacing cleanly'
     vis.draw(1 / 60);
     vis.unmount();
 });
+
+test('bandPitch resolves the dominant bass bin with sub-bin precision', async () => {
+    const { bandPitch } = await import('./AudioVisualizer.js');
+    // 与实机一致：analyser.fftSize = 2048，频谱长度 1024
+    const n = 1024, sampleRate = 44100, fftSize = 2048;
+    const binHz = sampleRate / fftSize;
+    const bin = (hz) => Math.round(hz / binHz);
+    const make = (pairs) => {
+        const a = new Uint8Array(n);
+        for (const [hz, level] of pairs) a[bin(hz)] = level;
+        return a;
+    };
+    // 40Hz 有能量、60Hz 更响：质心要落在两者之间，且被更响的那个拉过去
+    const spec = make([[40, 200], [60, 255]]);
+    const c = bandPitch(spec, sampleRate, fftSize, 28, 85);
+    assert.ok(c > 40 && c < 60, `质心应落在两峰之间，实际 ${c}`);
+    // 只有 30Hz 时跟着 30Hz
+    const low = bandPitch(make([[30, 255]]), sampleRate, fftSize, 28, 85);
+    assert.ok(low < 33, `应贴近 30Hz，实际 ${low}`);
+    // 空频谱回 null
+    assert.equal(bandPitch(new Uint8Array(n), sampleRate, fftSize, 28, 85), null);
+});
+
+test('the drive frequency follows the measured bass pitch and stays in the sub range', async () => {
+    const { AudioVisualizer } = await import('./AudioVisualizer.js');
+    const vis = new AudioVisualizer();
+    const sampleRate = 44100, fftSize = 2048, binHz = sampleRate / fftSize;
+    const spectrumAt = (hz) => {
+        const a = new Uint8Array(1024);
+        a[Math.round(hz / binHz)] = 255;
+        return a;
+    };
+    const payload = (hz) => ({ data: spectrumAt(hz), sampleRate, fftSize });
+
+    // 平滑看的是两次调用之间的时间差，同毫秒连发几乎不会推进，所以推进假时钟
+    let t = 0;
+    const realNow = performance.now;
+    performance.now = () => t;
+    try {
+        assert.ok(Math.abs(vis.fundFreq - 36) < 0.5, '初始仍是箱体调谐频率');
+        for (let i = 0; i < 120; i++) { t += 16; vis.setSpectrum(payload(70)); }
+        assert.ok(vis.fundFreq > 55, `应被拉到 70Hz 附近，实际 ${vis.fundFreq.toFixed(1)}`);
+        // 超出次低频也要夹住
+        for (let i = 0; i < 120; i++) { t += 16; vis.setSpectrum(payload(200)); }
+        assert.ok(vis.fundFreq <= 85, `应夹在 85Hz 内，实际 ${vis.fundFreq.toFixed(1)}`);
+        // 低音安静时保持不动，不被别处噪声带跑
+        const held = vis.fundFreq;
+        for (let i = 0; i < 60; i++) { t += 16; vis.setSpectrum({ data: new Uint8Array(1024), sampleRate, fftSize }); }
+        assert.ok(Math.abs(vis.fundFreq - held) < 0.5, '安静时应保持上一个频率');
+    } finally {
+        performance.now = realNow;
+    }
+});
