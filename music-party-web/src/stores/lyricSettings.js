@@ -13,20 +13,24 @@ function readSettings() {
 export const useLyricSettingsStore = defineStore('lyricSettings', () => {
     const settings = ref(readSettings());
     const showTranslation = ref(settings.value.showTranslation);
+    const wordSynced = ref(settings.value.wordSynced);
 
     function preview(input) {
         const next = normalizeLyricSettings(input);
         showTranslation.value = next.showTranslation;
+        wordSynced.value = next.wordSynced;
         return next;
     }
 
     function cancel() {
         showTranslation.value = settings.value.showTranslation;
+        wordSynced.value = settings.value.wordSynced;
     }
 
     function save(input) {
         const next = normalizeLyricSettings(input);
         showTranslation.value = next.showTranslation;
+        wordSynced.value = next.wordSynced;
         try {
             localStorage.setItem(LYRIC_SETTINGS_KEY, JSON.stringify(next));
             settings.value = next;
@@ -41,10 +45,11 @@ export const useLyricSettingsStore = defineStore('lyricSettings', () => {
             if (event.key !== LYRIC_SETTINGS_KEY && event.key !== null) return;
             settings.value = readSettings();
             showTranslation.value = settings.value.showTranslation;
+            wordSynced.value = settings.value.wordSynced;
         };
         window.addEventListener('storage', onStorage);
         onScopeDispose(() => window.removeEventListener('storage', onStorage));
     }
 
-    return { settings, showTranslation, preview, cancel, save };
+    return { settings, showTranslation, wordSynced, preview, cancel, save };
 });

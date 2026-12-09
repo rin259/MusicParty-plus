@@ -190,68 +190,95 @@ try {
     await dialog.waitFor();
 
     const checkbox = dialog.getByLabel('显示歌词翻译', { exact: true });
+    const wordSyncCheckbox = dialog.getByLabel('逐字歌词', { exact: true });
     assert.equal(await checkbox.isChecked(), true, 'Translation toggle must default to checked');
+    assert.equal(await wordSyncCheckbox.isChecked(), true, 'Word-sync toggle must default to checked');
 
     const boxGeometry = await dialog.evaluate(() => {
         const lyricInput = document.querySelector('#font-input-lyric');
         const card = lyricInput?.closest('div.border.bg-medical-50');
-        const label = card?.querySelector('input[type="checkbox"]')?.closest('label');
+        const labels = [...(card?.querySelectorAll('label') || [])];
+        const wordLabel = labels.find(el => el.textContent?.includes('逐字歌词'));
+        const transLabel = labels.find(el => el.textContent?.includes('显示歌词翻译'));
         const cardRect = card?.getBoundingClientRect();
-        const labelRect = label?.getBoundingClientRect();
+        const wordRect = wordLabel?.getBoundingClientRect();
+        const transRect = transLabel?.getBoundingClientRect();
         return {
             hasCard: Boolean(card),
-            hasLabel: Boolean(label),
+            hasWordLabel: Boolean(wordLabel),
+            hasTransLabel: Boolean(transLabel),
             cardRight: cardRect?.right ?? 0,
             cardBottom: cardRect?.bottom ?? 0,
             cardCenterX: cardRect ? cardRect.left + cardRect.width / 2 : 0,
             cardCenterY: cardRect ? cardRect.top + cardRect.height / 2 : 0,
-            labelRight: labelRect?.right ?? 0,
-            labelBottom: labelRect?.bottom ?? 0,
-            labelCenterX: labelRect ? labelRect.left + labelRect.width / 2 : 0,
-            labelCenterY: labelRect ? labelRect.top + labelRect.height / 2 : 0
+            wordTop: wordRect?.top ?? 0,
+            wordRight: wordRect?.right ?? 0,
+            wordCenterY: wordRect ? wordRect.top + wordRect.height / 2 : 0,
+            transTop: transRect?.top ?? 0,
+            transLeft: transRect?.left ?? 0,
+            transRight: transRect?.right ?? 0,
+            transBottom: transRect?.bottom ?? 0,
+            transCenterX: transRect ? transRect.left + transRect.width / 2 : 0,
+            transCenterY: transRect ? transRect.top + transRect.height / 2 : 0
         };
     });
     assert.equal(boxGeometry.hasCard, true, 'Lyric font card must exist');
-    assert.equal(boxGeometry.hasLabel, true, 'Translation checkbox label must exist inside lyric font card');
-    assert.ok(boxGeometry.labelCenterX > boxGeometry.cardCenterX, 'Checkbox must sit in right half of lyric font card');
-    assert.ok(boxGeometry.labelCenterY > boxGeometry.cardCenterY, 'Checkbox must sit in bottom half of lyric font card');
-    assert.ok(boxGeometry.cardRight - boxGeometry.labelRight <= 24 && boxGeometry.cardBottom - boxGeometry.labelBottom <= 24, 'Checkbox must sit in bottom-right corner of lyric font card');
+    assert.equal(boxGeometry.hasWordLabel, true, 'Word-sync checkbox label must exist inside lyric font card');
+    assert.equal(boxGeometry.hasTransLabel, true, 'Translation checkbox label must exist inside lyric font card');
+    assert.ok(boxGeometry.wordCenterY > boxGeometry.cardCenterY, 'Word-sync checkbox must sit in bottom half of lyric font card');
+    assert.ok(boxGeometry.transCenterX > boxGeometry.cardCenterX, 'Translation checkbox must sit in right half of lyric font card');
+    assert.ok(boxGeometry.transCenterY > boxGeometry.cardCenterY, 'Translation checkbox must sit in bottom half of lyric font card');
+    assert.ok(Math.abs(boxGeometry.wordTop - boxGeometry.transTop) <= 4, 'Word-sync checkbox must share the same row as translation checkbox');
+    assert.ok(boxGeometry.wordRight <= boxGeometry.transLeft, 'Word-sync checkbox must sit to the left of translation checkbox');
+    assert.ok(boxGeometry.cardRight - boxGeometry.transRight <= 24 && boxGeometry.cardBottom - boxGeometry.transBottom <= 24, 'Translation checkbox must sit in bottom-right corner of lyric font card');
 
-    // Preview uncheck hides translations immediately
+    // Preview uncheck hides translations and disables word-sync tokens immediately
     await checkbox.uncheck();
     await page.waitForFunction(() => document.querySelectorAll('.lyric-stage-row[data-translation="true"]').length === 0);
+    await wordSyncCheckbox.uncheck();
+    await page.waitForFunction(() => document.querySelectorAll('.lyric-stage-row[data-active="true"] .word-sync-token').length === 0);
     assert.equal(await page.evaluate(() => localStorage.getItem('mp_lyric_settings')), null, 'Preview must not persist');
 
-    // Escape cancels preview and restores translations
+    // Escape cancels preview and restores both translations and word-sync tokens
     await page.keyboard.press('Escape');
     await dialog.waitFor({ state: 'hidden' });
-    await page.waitForFunction(() => document.querySelectorAll('.lyric-stage-row[data-translation="true"]').length > 0);
+    await page.waitForFunction(() =>
+        document.querySelectorAll('.lyric-stage-row[data-translation="true"]').length > 0
+        && document.querySelectorAll('.lyric-stage-row[data-active="true"] .word-sync-token').length > 1
+    );
 
-    // Uncheck + Save persists across reload
+    // Uncheck both + Save persists across reload
     await page.getByRole('button', { name: '自定义主题', exact: true }).click();
     await dialog.waitFor();
     await checkbox.uncheck();
+    await wordSyncCheckbox.uncheck();
     await dialog.getByRole('button', { name: '保存设置', exact: true }).click();
     await dialog.waitFor({ state: 'hidden' });
     assert.deepEqual(
         await page.evaluate(() => JSON.parse(localStorage.getItem('mp_lyric_settings'))),
-        { showTranslation: false }
+        { showTranslation: false, wordSynced: false }
     );
 
     await page.reload();
     await page.waitForSelector('.lyric-stage-row', { timeout: 10000 });
     await page.waitForTimeout(300);
     assert.equal(await page.locator('.lyric-stage-row[data-translation="true"]').count(), 0, 'Saved disabled translation must persist across reload');
+    assert.equal(await page.locator('.lyric-stage-row[data-active="true"] .word-sync-token').count(), 0, 'Saved disabled word-sync must persist across reload');
 
-    // Reset default restores enabled state
+    // Reset default restores enabled state for both toggles
     await page.getByRole('button', { name: '自定义主题', exact: true }).click();
     await dialog.waitFor();
     assert.equal(await checkbox.isChecked(), false);
+    assert.equal(await wordSyncCheckbox.isChecked(), false);
     await dialog.getByRole('contentinfo').getByRole('button', { name: '恢复默认', exact: true }).click();
     assert.equal(await checkbox.isChecked(), true);
+    assert.equal(await wordSyncCheckbox.isChecked(), true);
     await dialog.getByRole('button', { name: '保存设置', exact: true }).click();
     await dialog.waitFor({ state: 'hidden' });
-    await page.waitForFunction(() => document.querySelectorAll('.lyric-stage-row[data-translation="true"]').length > 0);
+    await page.waitForFunction(() =>
+        document.querySelectorAll('.lyric-stage-row[data-translation="true"]').length > 0
+        && document.querySelectorAll('.lyric-stage-row[data-active="true"] .word-sync-token').length > 1
+    );
 
     // Unused ANDROID_UA check silenced only if needed; ensure zero page errors
     assert.ok(ANDROID_UA.length > 0);

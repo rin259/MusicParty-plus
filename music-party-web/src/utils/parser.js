@@ -280,7 +280,7 @@ export function parseStructuredLyrics(payload, { toleranceMs = 150 } = {}) {
     }));
 }
 
-export function buildDisplayLyrics(entries, { showTranslation = true } = {}) {
+export function buildDisplayLyrics(entries, { showTranslation = true, wordSynced = true } = {}) {
     if (!Array.isArray(entries) || entries.length === 0) return [];
     const result = [];
     for (const entry of entries) {
@@ -290,7 +290,7 @@ export function buildDisplayLyrics(entries, { showTranslation = true } = {}) {
             text: entry.text,
             isTranslation: false
         };
-        if (Array.isArray(entry.words) && entry.words.length > 0) {
+        if (wordSynced && Array.isArray(entry.words) && entry.words.length > 0) {
             orig.words = entry.words;
             orig.duration = entry.duration;
         }

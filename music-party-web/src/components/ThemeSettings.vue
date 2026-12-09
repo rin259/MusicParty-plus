@@ -168,7 +168,16 @@
                   <p v-if="!filteredInstalledFonts.length" class="py-3 text-center text-xs text-medical-500">没有匹配的本机字体</p>
                 </div>
               </div>
-              <div v-if="slot.key === 'lyric'" class="mt-2 flex items-center justify-end">
+              <div v-if="slot.key === 'lyric'" class="mt-2 flex flex-wrap items-center justify-end gap-x-4 gap-y-1">
+                <label class="inline-flex min-h-9 cursor-pointer select-none items-center gap-2 text-xs font-medium text-medical-700">
+                  <input
+                      v-model="lyricDraft.wordSynced"
+                      type="checkbox"
+                      class="h-4 w-4 accent-[rgb(var(--accent))]"
+                      @change="previewLyricSettings"
+                  />
+                  逐字歌词
+                </label>
                 <label class="inline-flex min-h-9 cursor-pointer select-none items-center gap-2 text-xs font-medium text-medical-700">
                   <input
                       v-model="lyricDraft.showTranslation"

@@ -229,4 +229,11 @@ test('buildDisplayLyrics emits translation rows only when enabled and keeps word
         { id: '0', time: 1000, duration: 500, text: 'Line 1', words, isTranslation: false },
         { id: '1', time: 2000, text: 'Line 2', isTranslation: false }
     ]);
+
+    const withoutWordSync = buildDisplayLyrics(entries, { showTranslation: true, wordSynced: false });
+    assert.deepEqual(withoutWordSync, [
+        { id: '0', time: 1000, text: 'Line 1', isTranslation: false },
+        { id: '0-tr', time: 1000, text: '第一行', isTranslation: true },
+        { id: '1', time: 2000, text: 'Line 2', isTranslation: false }
+    ]);
 });

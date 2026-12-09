@@ -566,7 +566,10 @@ const baseLyrics = computed(() => parseStructuredLyrics({
   yrc: player.lyricYrc,
   ytlrc: player.lyricYtlrc
 }));
-const parsedLyrics = computed(() => buildDisplayLyrics(baseLyrics.value, { showTranslation: lyricSettings.showTranslation }));
+const parsedLyrics = computed(() => buildDisplayLyrics(baseLyrics.value, {
+  showTranslation: lyricSettings.showTranslation,
+  wordSynced: lyricSettings.wordSynced
+}));
 const currentLineIndex = ref(-1);
 const playbackTimeMs = ref(0);
 
