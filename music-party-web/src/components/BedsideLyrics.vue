@@ -11,7 +11,7 @@
         :ref="el => setRowEl(item.id, el)"
         class="bedside-lyric-row absolute top-0"
         :class="[
-            isPortrait ? 'inset-x-0 text-center is-portrait-row' : 'right-0',
+            isPortrait ? 'inset-x-0 text-center is-portrait-row' : 'right-0 text-left',
             item.isActive ? 'is-active text-medical-900' : 'text-medical-600'
         ]"
         :style="isPortrait ? undefined : { left: `${maxArcShift + 8}px` }"
@@ -31,10 +31,10 @@
       </div>
       <div
           v-if="item.secondary"
-          class="bedside-lyric-secondary font-normal text-medical-500"
+          class="bedside-lyric-secondary break-words"
           :class="isPortrait
-              ? 'mt-0.5 text-[10px] leading-[1.2] line-clamp-1'
-              : 'mt-1 whitespace-pre-line text-[clamp(0.78rem,min(2.5dvh,2.2vw),1.35rem)] leading-snug break-words'"
+              ? 'mt-0.5 text-center text-[10px] font-normal leading-[1.2] text-medical-500 line-clamp-1'
+              : 'mt-1 whitespace-pre-line text-left tracking-tight font-bold text-[clamp(0.75rem,min(2.3dvh,2vw),1.3rem)] leading-snug opacity-80'"
       >
         {{ item.secondary }}
       </div>
@@ -480,7 +480,8 @@ onUnmounted(() => {
   will-change: transform, opacity;
 }
 
-.bedside-lyrics-viewport:not(.is-portrait) .bedside-lyric-row.is-active .bedside-lyric-primary {
+.bedside-lyrics-viewport:not(.is-portrait) .bedside-lyric-row.is-active .bedside-lyric-primary,
+.bedside-lyrics-viewport:not(.is-portrait) .bedside-lyric-row.is-active .bedside-lyric-secondary {
   text-shadow:
     0 0 22px rgb(var(--medical-900) / 0.18),
     0 0 10px rgb(var(--accent) / 0.14);

@@ -13,32 +13,36 @@ const USER_MP3_NAME = USER_MP3_PATH
 
 const TRACK_1_LRC = [
     '[00:00.00]Every time I made a promise',
-    '[00:00.00]每当我作出承诺',
     '[00:03.20]We\'d always let it slip',
-    '[00:03.20]承诺总会从我们的指尖溜走',
     '[00:06.50]Almost like a kink',
-    '[00:06.50]几乎如同些怪癖',
     '[00:10.00]We can\'t stop validating',
-    '[00:10.00]我们总是在寻求验证',
     '[00:13.40]Chasing shadows in the neon haze',
-    '[00:13.40]在霓虹薄雾里捕风捉影',
     '[00:16.80]Waiting for the frequency to align',
-    '[00:16.80]等待频率再次重合的瞬间',
     '[00:20.20]Circles widen across the quiet room',
-    '[00:20.20]声波在寂静的房间里层层扩散',
     '[00:23.60]Holding onto every fading glow',
-    '[00:23.60]握紧每一束渐渐远去的微光',
     '[00:27.00]Every time I made a promise',
-    '[00:27.00]每当我作出承诺',
     '[00:30.40]We\'d always let it slip',
-    '[00:30.40]承诺总会从我们的指尖溜走',
     '[00:33.80]Almost like a kink',
-    '[00:33.80]几乎如同些怪癖',
     '[00:37.20]We can\'t stop validating',
-    '[00:37.20]我们总是在寻求验证',
     '[00:40.60]Drifting through the low-end pulse tonight',
+    '[00:44.00]Let the midnight radio carry us home'
+].join('\n');
+
+const TRACK_1_TLYRIC = [
+    '[by:DemoTranslator]',
+    '[00:00.00]每当我作出承诺',
+    '[00:03.20]承诺总会从我们的指尖溜走',
+    '[00:06.50]',
+    '[00:10.00]我们总是在寻求验证',
+    '[00:13.40]在霓虹薄雾里捕风捉影',
+    '[00:16.80]等待频率再次重合的瞬间',
+    '[00:20.20]声波在寂静的房间里层层扩散',
+    '[00:23.60]握紧每一束渐渐远去的微光',
+    '[00:27.00]每当我作出承诺',
+    '[00:30.40]承诺总会从我们的指尖溜走',
+    '[00:33.80]几乎如同些怪癖',
+    '[00:37.20]我们总是在寻求验证',
     '[00:40.60]今夜随低频脉动缓缓漂浮',
-    '[00:44.00]Let the midnight radio carry us home',
     '[00:44.00]让深夜电台载我们归去'
 ].join('\n');
 
@@ -66,7 +70,8 @@ const DEMO_TRACKS = [
         },
         enqueuedById: 'demo-when',
         enqueuedByName: 'when',
-        lyric: TRACK_1_LRC
+        lyric: TRACK_1_LRC,
+        tlyric: TRACK_1_TLYRIC
     },
     {
         music: {
@@ -459,9 +464,10 @@ export function createMockRoomPlugin() {
                 if (path.startsWith('/api/music/lyric/')) {
                     const songId = path.split('/').pop();
                     const found = DEMO_TRACKS.find(t => t.music.id === songId);
-                    res.setHeader('Content-Type', 'text/plain; charset=utf-8');
-                    res.end(found?.lyric ?? TRACK_1_LRC);
-                    return;
+                    return sendJson(res, {
+                        lrc: found?.lyric ?? TRACK_1_LRC,
+                        tlyric: found?.tlyric ?? ''
+                    });
                 }
                 if (path === '/api/sources/health') {
                     return sendJson(res, { netease: true, bilibili: true, soundcloud: true, ytmusic: true });

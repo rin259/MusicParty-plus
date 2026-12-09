@@ -402,8 +402,9 @@ import { usePlayerStore } from '../stores/player';
 import { useUserStore } from '../stores/user';
 import { useWallpaperStore } from '../stores/wallpaper.js';
 import { useEventListener } from '@vueuse/core';
-import { parseLyrics } from '../utils/parser';
+import { parseLyricsWithTranslation, buildDisplayLyrics } from '../utils/parser';
 import { findActiveLyricIndex } from '../logic/lyricBloom.js';
+import { useLyricSettingsStore } from '../stores/lyricSettings';
 import { AudioVisualizer } from '../logic/AudioVisualizer';
 import { SpectralWordmark } from '../logic/SpectralWordmark.js';
 import { globalGate } from '../logic/Glitch.js';
@@ -430,6 +431,7 @@ const userStore = useUserStore();
 const player = usePlayerStore();
 const wallpaper = useWallpaperStore();
 const uiStore = useUiStore();
+const lyricSettings = useLyricSettingsStore();
 const { width, height, isBedside, isPortraitWallpaper, showFullscreenButton, enterFullscreen } = useBedsideMode();
 const canvasRef = ref(null);
 const wordRef = ref(null);
@@ -549,7 +551,8 @@ const triggerBurst = () => {
 };
 
 // === 歌词逻辑 ===
-const parsedLyrics = ref([]);
+const baseLyrics = computed(() => parseLyricsWithTranslation(player.lyricText, player.lyricTranslation));
+const parsedLyrics = computed(() => buildDisplayLyrics(baseLyrics.value, { showTranslation: lyricSettings.showTranslation }));
 const currentLineIndex = ref(-1);
 
 
@@ -563,11 +566,10 @@ const syncActiveLyricLine = () => {
   }
 };
 
-watch(() => player.lyricText, (newVal) => {
-  parsedLyrics.value = parseLyrics(newVal);
+watch(parsedLyrics, () => {
   currentLineIndex.value = -1;
   syncActiveLyricLine();
-});
+}, { immediate: true });
 
 // === 系统日志逻辑 (Realtime) ===
 let updateInterval;
@@ -787,12 +789,6 @@ onMounted(() => {
     fidelity.setState({ connected: player.connected, buffering: !!player.isBuffering }).update();
     telemetry.tick();
   }, 100);
-
-  // 初始化歌词
-  if (player.lyricText) {
-    parsedLyrics.value = parseLyrics(player.lyricText);
-    syncActiveLyricLine();
-  }
 });
 
 onUnmounted(() => {

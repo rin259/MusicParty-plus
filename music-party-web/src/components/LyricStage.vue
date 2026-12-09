@@ -25,11 +25,13 @@
         :key="item.id"
         :ref="el => setRowEl(item.id, el)"
         class="lyric-stage-row absolute inset-x-0 bottom-0 flex items-start justify-center md:justify-start"
-        :class="item.isActive ? 'text-medical-900 font-bold' : 'text-medical-500'"
+        :class="item.isActive ? (item.isTranslation ? 'text-medical-800 font-medium' : 'text-medical-900 font-bold') : 'text-medical-500'"
+        :data-active="item.isActive ? 'true' : 'false'"
+        :data-translation="item.isTranslation ? 'true' : 'false'"
     >
       <span
           class="mr-2 hidden shrink-0 font-mono text-[10px] leading-tight text-accent-text md:inline"
-          :class="{ 'animate-pulse': item.isActive }"
+          :class="{ 'animate-pulse': item.isActive, 'opacity-50': item.isTranslation }"
       >&gt;</span>
       <span class="min-w-0 break-words">{{ item.text }}</span>
     </div>
@@ -96,8 +98,15 @@ const activeSlice = computed(() => {
     const list = props.lines;
     if (!list.length) return [];
     const idx = props.activeIndex;
-    if (idx < 0) return list.slice(0, Math.min(3, list.length));
-    const start = Math.max(0, idx - props.maxHistory);
+    if (idx < 0) {
+        let end = Math.min(3, list.length);
+        if (end < list.length && list[end]?.isTranslation) end++;
+        return list.slice(0, end);
+    }
+    let start = Math.max(0, idx - props.maxHistory);
+    if (start < idx && list[start]?.isTranslation) {
+        start++;
+    }
     return list.slice(start, idx + 1);
 });
 

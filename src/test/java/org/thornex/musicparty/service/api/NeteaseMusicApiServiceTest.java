@@ -42,6 +42,8 @@ class NeteaseMusicApiServiceTest {
 
     private final AtomicInteger playlistRequests = new AtomicInteger();
     private final AtomicInteger trackRequests = new AtomicInteger();
+    private volatile int lyricStatus = 200;
+    private volatile String lyricBody = "{\"code\":200,\"lrc\":{\"lyric\":\"\"},\"tlyric\":{\"lyric\":\"\"}}";
 
     @BeforeEach
     void startStub() throws IOException {
@@ -55,6 +57,7 @@ class NeteaseMusicApiServiceTest {
             trackRequests.incrementAndGet();
             respond(exchange, 200, "{\"code\":200,\"songs\":[{\"id\":\"101\",\"name\":\"Song 101\",\"ar\":[{\"name\":\"Singer\"}],\"dt\":200000,\"al\":{\"picUrl\":\"\"}}]}");
         });
+        server.createContext("/lyric", exchange -> respond(exchange, lyricStatus, lyricBody));
         server.start();
     }
 
@@ -275,5 +278,47 @@ class NeteaseMusicApiServiceTest {
         for (int i = 0; i < 5; i++) provider.block();
 
         assertThat(levelsSeen).containsExactly("exhigh", "higher", "standard", "standard", "standard");
+    }
+
+    @Test
+    void extractsLrcAndTranslationWhileIgnoringRomalrc() {
+        lyricStatus = 200;
+        lyricBody = """
+                {
+                  "code": 200,
+                  "lrc": { "version": 4, "lyric": "[00:00.851]夢ならばどれほどよかったでしょう" },
+                  "tlyric": { "version": 42, "lyric": "[00:00.851]如果这一切都是梦境该有多好" },
+                  "romalrc": { "version": 25, "lyric": "[00:00.851]yu me na ra ba" }
+                }
+                """;
+
+        var res = service().getLyricWithTranslation("536622304").block();
+
+        assertThat(res).isNotNull();
+        assertThat(res.lrc()).isEqualTo("[00:00.851]夢ならばどれほどよかったでしょう");
+        assertThat(res.tlyric()).isEqualTo("[00:00.851]如果这一切都是梦境该有多好");
+        assertThat(service().getLyric("536622304").block()).isEqualTo("[00:00.851]夢ならばどれほどよかったでしょう");
+    }
+
+    @Test
+    void returnsEmptyTranslationWhenTlyricIsMissing() {
+        lyricStatus = 200;
+        lyricBody = "{\"code\":200,\"pureMusic\":true,\"lrc\":{\"version\":1,\"lyric\":\"[00:05.00]纯音乐，请欣赏\"}}";
+
+        var res = service().getLyricWithTranslation("2749240712").block();
+
+        assertThat(res).isNotNull();
+        assertThat(res.lrc()).isEqualTo("[00:05.00]纯音乐，请欣赏");
+        assertThat(res.tlyric()).isEmpty();
+    }
+
+    @Test
+    void returnsEmptyLyricResponseOnUpstreamError() {
+        lyricStatus = 500;
+        lyricBody = "{\"code\":500,\"msg\":\"error\"}";
+
+        var res = service().getLyricWithTranslation("536622304").block();
+
+        assertThat(res).isEqualTo(org.thornex.musicparty.dto.LyricResponse.EMPTY);
     }
 }

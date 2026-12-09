@@ -10,6 +10,7 @@ import org.thornex.musicparty.dto.Music;
 import org.thornex.musicparty.dto.Playlist;
 import org.thornex.musicparty.dto.UserSearchResult;
 import org.thornex.musicparty.dto.AlbumSearchResult;
+import org.thornex.musicparty.dto.LyricResponse;
 import org.thornex.musicparty.dto.ResolvedLink;
 import org.thornex.musicparty.dto.SourceHealth;
 import org.thornex.musicparty.exception.ApiRequestException;
@@ -190,8 +191,8 @@ public class ApiController {
     }
 
     @GetMapping("/music/lyric/{platform}/{musicId}")
-    public Mono<String> getLyric(@PathVariable String platform, @PathVariable String musicId) {
-        return getService(platform).getLyric(musicId);
+    public Mono<LyricResponse> getLyric(@PathVariable String platform, @PathVariable String musicId) {
+        return getService(platform).getLyricWithTranslation(musicId);
     }
 
     @GetMapping("/search/albums/{platform}/{keyword}")

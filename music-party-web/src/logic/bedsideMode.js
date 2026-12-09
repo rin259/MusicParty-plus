@@ -114,8 +114,13 @@ export function groupBilingualLyrics(lines) {
     let i = 0;
     while (i < lines.length) {
         const first = lines[i];
+        const hasExplicitFlag = typeof first.isTranslation === 'boolean';
         let j = i + 1;
-        while (j < lines.length && lines[j].time === first.time) {
+        while (
+            j < lines.length
+            && lines[j].time === first.time
+            && (!hasExplicitFlag || lines[j].isTranslation === true)
+        ) {
             j++;
         }
         const secondary = j > i + 1
