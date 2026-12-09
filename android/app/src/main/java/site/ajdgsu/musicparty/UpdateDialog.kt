@@ -71,7 +71,7 @@ object UpdateDialog {
     ) {
         val body = LayoutInflater.from(activity).inflate(R.layout.dialog_update, null)
         body.findViewById<android.widget.TextView>(R.id.version).text =
-            "${BuildConfig.VERSION_NAME} → ${release.version}"
+            activity.getString(R.string.update_version_transition, BuildConfig.VERSION_NAME, release.version)
         val notesView = body.findViewById<android.widget.TextView>(R.id.notes)
         val notes = release.notes.trim()
         // 发文时没收过内文就不硬塞空行，直接显示「本次更新」
@@ -90,10 +90,8 @@ object UpdateDialog {
     }
 
     private fun start(activity: androidx.appcompat.app.AppCompatActivity, release: Updater.Release) {
-        // Android 8+ 必须由用户允许该来源安装
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O &&
-            !activity.packageManager.canRequestPackageInstalls()
-        ) {
+        // 用户还没允许「安装未知应用」（minSdk 已是 26，不必再判版本）
+        if (!activity.packageManager.canRequestPackageInstalls()) {
             // toast 一闪而过，用户回来还是不知道要干什么；改成说清楚再加个直达按钮
             AlertDialog.Builder(activity)
                 .setTitle(R.string.update_perm_title)

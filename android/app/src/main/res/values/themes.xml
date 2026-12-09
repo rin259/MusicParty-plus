@@ -12,15 +12,4 @@
         <item name="colorOnSurface">@color/txt_primary</item>
         <!-- Android 15 默认强制 edge-to-edge，这里自行处理 insets -->
     </style>
-
-    <style name="Theme.MusicParty.Fullscreen" parent="Theme.MusicParty">
-        <item name="android:windowFullscreen">true</item>
-    </style>
-
-    <style name="SectionLabel" parent="">
-        <item name="android:textSize">12sp</item>
-        <item name="android:textColor">@color/txt_secondary</item>
-        <item name="android:letterSpacing">0.08</item>
-        <item name="android:textAllCaps">true</item>
-    </style>
 </resources>

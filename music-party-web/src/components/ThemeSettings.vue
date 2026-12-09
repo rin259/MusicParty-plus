@@ -4,7 +4,7 @@
       <header class="flex shrink-0 items-center justify-between gap-3 border-b border-medical-200 px-4 py-3 md:px-5">
         <div class="min-w-0">
           <h2 id="theme-settings-title" class="m-0 text-lg font-bold">外观与主题</h2>
-          <p class="mt-1 text-xs text-medical-500">即时预览全站效果，保存后应用到本浏览器。</p>
+          <p class="mt-1 text-xs text-medical-500">改了马上能看到；保存后只对这台设备生效。</p>
         </div>
         <button type="button" autofocus class="flex h-11 w-11 shrink-0 items-center justify-center text-medical-600 hover:bg-medical-100" aria-label="关闭主题设置" @click="appearance.cancel"><X class="h-5 w-5" /></button>
       </header>
@@ -16,7 +16,7 @@
           <div class="grid grid-cols-2 gap-2">
             <button v-for="item in appearances" :key="item.id" type="button" :aria-pressed="draft.appearance === item.id" class="flex min-h-11 items-center justify-center border px-2 text-xs font-bold" :class="selected(draft.appearance === item.id)" @click="draft.appearance = item.id; preview()">{{ item.label }}</button>
           </div>
-          <p class="mt-2 text-xs text-medical-500">外观只管版式与圆角，配色仍走下面的自定义色。</p>
+          <p class="mt-2 text-xs text-medical-500">外观只换版式和圆角，颜色照下面自定义。</p>
         </fieldset>
 
         <fieldset class="min-w-0">
@@ -709,7 +709,7 @@ watch(() => appearance.externalRevision, () => {
     cancelFontMatches();
     Object.assign(draft, normalizeAppearance(appearance.snapshot.appearance));
     for (const slotKey of FONT_SLOTS) describeSourceStatus(slotKey);
-    if (appearance.isOpen) notice.value = '另一个标签页更新了主题，已载入最新设置。';
+    if (appearance.isOpen) notice.value = '另一个标签页改过主题，这里已经跟上了。';
 });
 onBeforeUnmount(() => { fileRequest++; cancelFontMatches(); dialog.value?.close(); });
 </script>

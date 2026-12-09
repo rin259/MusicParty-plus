@@ -63,7 +63,7 @@ class MainActivity : AppCompatActivity() {
     }
 
     private val askNotification = registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
-        if (!granted) toast("未允许通知权限，锁屏控制可能不可用")
+        if (!granted) toast(getString(R.string.notif_denied))
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {

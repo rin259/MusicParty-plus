@@ -260,16 +260,16 @@ class ConnectActivity : AppCompatActivity() {
     private fun showHelp() {
         val body = layoutInflater.inflate(R.layout.dialog_help, null) as android.widget.LinearLayout
         body.findViewById<android.widget.TextView>(R.id.body).text = listOf(
-            "这个 App 只是一个浏览器，本身不带音乐，地址要填你自己的服务端。",
-            "· 自己架：在电脑或 NAS 上跑 MusicParty，App 与电脑用同一台机器的地址（局域网用 http://192.168.x.x:端口）。",
-            "· 被邀请：直接问邀请你的人要地址。",
-            "· 只想试：默认域名 https://ajdgsu.site:50820，清空输入框后点连接即可。"
+            "歌曲不在这里，在服务器上。所以要先填地址。",
+            "自己架：把 MusicParty 装在电脑或 NAS 上，地址就填那台机器（局域网一般是 http://192.168.x.x:端口）。",
+            "朋友邀请：问他要地址。",
+            "只想试试：清空输入框，直接点连接，会用默认的公共服务器。"
         ).joinToString("\n\n")
 
         com.google.android.material.dialog.MaterialAlertDialogBuilder(this)
-            .setTitle(R.string.connect_help)
+            .setTitle(R.string.connect_help_title)
             .setView(body)
-            .setPositiveButton("知道了", null)
+            .setPositiveButton(R.string.update_ok, null)
             .show()
     }
 

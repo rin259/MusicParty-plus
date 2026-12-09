@@ -6,12 +6,15 @@ import android.app.NotificationManager
 import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageManager
+import android.Manifest
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import androidx.core.app.NotificationCompat
+import androidx.core.content.ContextCompat
 import androidx.core.app.NotificationManagerCompat
 import android.support.v4.media.MediaMetadataCompat
 import android.support.v4.media.session.MediaSessionCompat
@@ -58,12 +61,11 @@ object MediaSessionManager {
             if (session != null) return
             if (artworkExecutor.isShutdown) artworkExecutor = Executors.newSingleThreadExecutor()
 
-            if (Build.VERSION.SDK_INT >= 26) {
-                val nm = appContext!!.getSystemService(NotificationManager::class.java)
-                nm.createNotificationChannel(
-                    NotificationChannel(CHANNEL_ID, appContext!!.getString(R.string.notif_channel_media), NotificationManager.IMPORTANCE_LOW)
-                )
-            }
+            // 渠道建一次就够，重复建是幂等的；minSdk 已是 26，不必再判版本
+            val nm = appContext!!.getSystemService(NotificationManager::class.java)
+            nm.createNotificationChannel(
+                NotificationChannel(CHANNEL_ID, appContext!!.getString(R.string.notif_channel_media), NotificationManager.IMPORTANCE_LOW)
+            )
 
             val context = appContext ?: return
             session = MediaSessionCompat(context, "MusicPartySession").apply {
@@ -125,7 +127,7 @@ object MediaSessionManager {
             notification = buildNotificationLocked(title, artist, paused, null)
             val toPost = notification!!
             mainHandler.post {
-                appContext?.let { NotificationManagerCompat.from(it).notify(NOTIF_ID, toPost) }
+                appContext?.let { ctx -> postNotification(ctx, toPost) }
             }
         }
 
@@ -172,7 +174,7 @@ object MediaSessionManager {
                             .putBitmap(MediaMetadataCompat.METADATA_KEY_ALBUM_ART, bitmap)
                             .build())
                         notification = buildNotificationLocked(title, artist, paused, bitmap)
-                        appContext?.let { NotificationManagerCompat.from(it).notify(NOTIF_ID, notification!!) }
+                        appContext?.let { ctx -> postNotification(ctx, notification!!) }
                     }
                 }
             } catch (_: Exception) {
@@ -224,4 +226,15 @@ object MediaSessionManager {
 
     private fun mediaAction(context: Context, icon: Int, title: String, action: Long): NotificationCompat.Action =
         NotificationCompat.Action(icon, title, MediaButtonReceiver.buildMediaButtonPendingIntent(context, action))
+    /**
+     * 发通知。用户可能拒过通知权限，此时 notify 会抛 SecurityException；
+     * 锁屏控制没了，但音乐照放，不该因此崩。
+     */
+    private fun postNotification(context: Context, notification: Notification) {
+        val granted = Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU ||
+            ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) ==
+            PackageManager.PERMISSION_GRANTED
+        if (!granted) return
+        runCatching { NotificationManagerCompat.from(context).notify(NOTIF_ID, notification) }
+    }
 }

@@ -5,36 +5,35 @@
     <!-- 启动页 -->
     <string name="splash_ready">正在进入房间…</string>
     <string name="splash_failed">连不上服务器</string>
-    <string name="splash_hint_domain">回车重试，或</string>
-    <string name="splash_change_server">更换服务器</string>
 
     <!-- 连接页 -->
-    <string name="connect_title">连接到房间</string>
-    <string name="connect_subtitle">输入你或朋友自架的服务地址</string>
+    <string name="connect_title">连接服务器</string>
+    <string name="connect_subtitle">填自己的，或朋友给的</string>
     <string name="connect_label">服务器地址</string>
     <string name="connect_hint">music.example.com:50820</string>
-    <string name="connect_hint_help">可以省略 https://</string>
+    <string name="connect_hint_help">https:// 可以不写</string>
+    <string name="connect_scheme">https://</string>
     <string name="connect_action">连接</string>
     <string name="connect_connecting">连接中…</string>
     <string name="connect_recent">最近使用</string>
-    <string name="connect_recent_empty">还没有记录，登录过的服务器会出现在这里</string>
+    <string name="connect_recent_empty">连过的服务器会留在这里</string>
     <string name="connect_forget">删除</string>
     <string name="connect_clear_all">清空</string>
     <string name="connect_lan">局域网扫描</string>
     <string name="connect_lan_scan">扫描同一网络</string>
     <string name="connect_lan_scanning">扫描中…</string>
-    <string name="connect_lan_empty">没找到正在运行的服务</string>
-    <string name="connect_lan_hint">设备需与服务器在同一 Wi‑Fi</string>
-    <string name="connect_err_empty">请先填写地址</string>
-    <string name="connect_err_invalid">地址格式不对</string>
-    <string name="connect_err_unreachable">连不上，检查地址与网络</string>
-    <string name="connect_help">自架说明</string>
+    <string name="connect_lan_empty">这个网络里没找到服务</string>
+    <string name="connect_lan_hint">手机要和服务器连同一个 Wi‑Fi</string>
+    <string name="connect_err_empty">还没填地址</string>
+    <string name="connect_err_invalid">这个地址看着不对</string>
+    <string name="connect_err_unreachable">连不上，看看地址对不对、网络通不通</string>
+    <string name="connect_help_title">要填哪个地址</string>
 
     <!-- 错误页（加载失败） -->
-    <string name="error_title">打不开这个页面</string>
+    <string name="error_title">连不上</string>
     <string name="error_retry">重试</string>
     <string name="error_change_server">更换服务器</string>
-    <string name="error_offline">当前没有网络</string>
+    <string name="error_offline">现在没网</string>
 
     <!-- 播放通知 -->
     <string name="notif_channel_media">播放控制</string>
@@ -42,26 +41,27 @@
     <string name="notif_action_play">播放</string>
     <string name="notif_action_pause">暂停</string>
     <string name="notif_action_next">下一首</string>
+    <string name="notif_denied">没给通知权限，锁屏上就控制不了</string>
+    <!-- 更新 -->
     <string name="update_check">检查更新</string>
-    <string name="update_found_title">发现新版本</string>
-    <string name="update_latest_title">已是最新版本</string>
-    <string name="update_latest_body">当前 %1$s 就是正式版，没有可装的更新。</string>
-    <string name="update_check_failed_title">检查更新失败</string>
-    <string name="update_check_failed_body">可能是网络不通，也可能暂时没有正式版。稍后再试。</string>
-    <string name="update_skipped_title">这一版你跳过了</string>
+    <string name="update_found_title">有新版本</string>
+    <string name="update_version_transition">%1$s → %2$s</string>
+    <string name="update_latest_title">已经是最新版</string>
+    <string name="update_latest_body">你装的就是 %1$s，不用更新。</string>
+    <string name="update_check_failed_title">没能检查更新</string>
+    <string name="update_check_failed_body">网络不通，或者服务器那边出问题。等一下再试。</string>
+    <string name="update_skipped_title">你之前跳过了这版</string>
     <string name="update_install_now">现在装</string>
-    <string name="update_notes_empty">（发布时没写更新说明）</string>
+    <string name="update_now">下载</string>
+    <string name="update_later">以后再说</string>
+    <string name="update_skip">跳过这版</string>
     <string name="update_ok">好</string>
-    <string name="update_perm_title">还差一步权限</string>
-    <string name="update_perm_body">Android 要求先允许 MusicParty 安装应用，否则装不上。打开开关后回到这里再点一次下载。</string>
-    <string name="update_go_settings">去打开</string>
-    <string name="update_download_failed_title">下载没开始</string>
-    <string name="update_download_failed_body">没能交给系统下载。检查网络后再试一次。</string>
+    <string name="update_notes_empty">这次没写更新说明</string>
+    <string name="update_downloading">正在下载，好了会提示你安装</string>
+    <string name="update_perm_title">要打开一个开关</string>
+    <string name="update_perm_body">Android 规定，装别的来源的应用要先允许。去打开开关，回来再点下载。</string>
+    <string name="update_go_settings">去设置</string>
+    <string name="update_download_failed_title">没下成</string>
+    <string name="update_download_failed_body">下载起不来，多半是网络。再试一次。</string>
     <string name="update_retry">重试</string>
-    <string name="update_now">下载更新</string>
-    <string name="update_later">稍后</string>
-    <string name="update_skip">跳过此版</string>
-    <string name="update_downloading">已交给系统下载，完成后会提示安装</string>
-    <string name="update_failed">检查更新失败</string>
-    <string name="update_no_perm">需要允许「安装未知应用」才能更新</string>
 </resources>

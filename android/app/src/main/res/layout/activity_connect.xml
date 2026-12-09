@@ -71,7 +71,7 @@
                     android:layout_width="42dp"
                     android:layout_height="42dp"
                     android:background="?attr/selectableItemBackgroundBorderless"
-                    android:contentDescription="@string/connect_help"
+                    android:contentDescription="@string/connect_help_title"
                     android:padding="11dp"
                     android:src="@drawable/ic_help" />
             </LinearLayout>
@@ -116,8 +116,9 @@
                     android:clickable="true"
                     android:focusable="true"
                     android:gravity="center_vertical"
+                    android:paddingStart="0dp"
                     android:paddingEnd="8dp"
-                    android:text="https://"
+                    android:text="@string/connect_scheme"
                     android:textColor="@color/accent"
                     android:textSize="16sp"
                     android:textStyle="bold" />
@@ -130,6 +131,7 @@
                     android:background="@null"
                     android:fontFamily="sans-serif-medium"
                     android:hint="@string/connect_hint"
+                    android:autofillHints="url"
                     android:imeOptions="actionGo"
                     android:inputType="textUri"
                     android:maxLines="1"
