@@ -13,7 +13,7 @@ import kotlinx.coroutines.launch
 /**
  * 更新检查的界面部分。检查本身在 [Updater]，这里只负责询问与启动下载。
  */
-object UpdatePrompt {
+object UpdateDialog {
 
     // 十分钟最多自动查一次。原来六小时 + 只在启动时查 = 开一整天都可能一次都没有，
     // 加上「跳过此版」也只在跳过的那一版里生效，看起来就像永远不检查。
