@@ -337,27 +337,40 @@ export const usePlayerStore = defineStore('player', () => {
         if (requireAuth()) socketService.send(WS_DEST.CHAT_SEND, { content });
     };
 
-    // 歌词监听
+    // 歌词监听。
+    //
+    // 取值必须是纯量（这里是拼起来的 key），不能返回数组：数组每次都是新参考，
+    // 而点个赞就会广播一次完整状态、把 nowPlaying 整个换掉，watch 便判定「变了」，
+    // 歌词被清空重抓——画面上就是闪一下 NO LYRIC。
     let lyricReqSeq = 0;
-    watch(() => [nowPlaying.value?.music?.platform, nowPlaying.value?.music?.id], async ([platform, newId]) => {
-        const reqSeq = ++lyricReqSeq;
-        lyricText.value = '';
-        lyricTranslation.value = '';
-        lyricYrc.value = '';
-        lyricYtlrc.value = '';
-        if (!newId) return;
-        try {
-            const data = await musicApi.getLyric(platform, newId);
-            if (reqSeq !== lyricReqSeq) return;
-            const normalized = normalizeLyricPayload(data);
-            lyricText.value = normalized.lrc;
-            lyricTranslation.value = normalized.tlyric;
-            lyricYrc.value = normalized.yrc;
-            lyricYtlrc.value = normalized.ytlrc;
-        } catch (e) {
-            console.error("Lyrics Error", e);
+    watch(
+        () => {
+            const music = nowPlaying.value?.music;
+            return music ? `${music.platform}\u0000${music.id}` : null;
+        },
+        async (key) => {
+            const reqSeq = ++lyricReqSeq;
+            lyricText.value = '';
+            lyricTranslation.value = '';
+            lyricYrc.value = '';
+            lyricYtlrc.value = '';
+            if (!key) return;
+            const sep = key.indexOf('\u0000');
+            const platform = key.slice(0, sep);
+            const newId = key.slice(sep + 1);
+            try {
+                const data = await musicApi.getLyric(platform, newId);
+                if (reqSeq !== lyricReqSeq) return;
+                const normalized = normalizeLyricPayload(data);
+                lyricText.value = normalized.lrc;
+                lyricTranslation.value = normalized.tlyric;
+                lyricYrc.value = normalized.yrc;
+                lyricYtlrc.value = normalized.ytlrc;
+            } catch (e) {
+                console.error("Lyrics Error", e);
+            }
         }
-    });
+    );
 
     // 队列快照确认：即使回执丢失，只要歌真的进了队列，行状态也应落到 queued。
     watch(() => queue.value, (list) => {

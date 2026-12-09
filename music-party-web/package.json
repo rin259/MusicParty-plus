@@ -9,6 +9,7 @@
     "test": "node --test src/**/*.test.js",
     "test:appearance": "node tests/appearance.mjs",
     "test:layout": "node tests/search-modal-layout.mjs",
+    "test:lyrics": "node tests/lyric-like-stability.mjs",
     "preview": "vite preview"
   },
   "dependencies": {
