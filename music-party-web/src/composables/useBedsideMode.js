@@ -1,6 +1,7 @@
 import { computed, onMounted, onUnmounted, ref } from 'vue';
 import { useWindowSize } from '@vueuse/core';
 import { useWallpaperStore } from '../stores/wallpaper.js';
+import { isAndroidImmersiveHost } from '../logic/androidShell.js';
 import {
     isBedsideActive,
     isBedsideViewport,
@@ -26,6 +27,7 @@ function readFullscreenSupported() {
 
 function readStandalone() {
     if (typeof window === 'undefined') return false;
+    if (isAndroidImmersiveHost()) return true;
     const mqStandalone = window.matchMedia?.('(display-mode: standalone)')?.matches;
     const mqFullscreen = window.matchMedia?.('(display-mode: fullscreen)')?.matches;
     const iosStandalone = typeof navigator !== 'undefined' && navigator.standalone === true;

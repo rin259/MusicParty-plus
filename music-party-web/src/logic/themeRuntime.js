@@ -1,5 +1,6 @@
 import { APPEARANCE_IDS, APPEARANCES, APPEARANCE_KEY, APPEARANCE_BOOT_KEY, DEFAULT_APPEARANCE, FONT_SLOTS, buildFontStack, normalizeAppearance, buildTheme } from './theme.js';
 import { loadFontSource } from './onlineFonts.js';
+import { syncAndroidSystemBars } from './androidShell.js';
 
 let active = null;
 
@@ -110,6 +111,7 @@ export function createThemeRuntime({ win, doc, storage, loadSource = loadFontSou
         }
         for (const meta of doc.querySelectorAll('meta[name="theme-color"]')) meta.setAttribute('content', palette.background);
         root.dataset.accent = palette.accent.join(' ');
+        syncAndroidSystemBars(win, doc);
         const snapshot = getSnapshot();
         for (const fn of listeners) fn(snapshot, reason);
         win.dispatchEvent(new win.CustomEvent('music-party:theme-change', { detail: palette }));

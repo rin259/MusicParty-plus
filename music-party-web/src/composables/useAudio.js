@@ -329,6 +329,7 @@ export function useAudio(audioRef, playerStore, { beforePlay = () => {}, isOutpu
         // 通知栏按钮经 evaluateJavascript 调进来
         if (typeof window !== 'undefined') {
             window.MusicPartyControl = {
+                ...(window.MusicPartyControl || {}),
                 togglePause: () => playerStore.togglePause(),
                 next: () => playerStore.playNext()
             };
