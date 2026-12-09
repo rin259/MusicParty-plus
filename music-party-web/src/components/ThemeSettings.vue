@@ -168,6 +168,26 @@
                   <p v-if="!filteredInstalledFonts.length" class="py-3 text-center text-xs text-medical-500">没有匹配的本机字体</p>
                 </div>
               </div>
+              <div v-if="slot.key === 'lyric'" class="mt-2 flex flex-wrap items-center justify-end gap-x-4 gap-y-1">
+                <label class="inline-flex min-h-9 cursor-pointer select-none items-center gap-2 text-xs font-medium text-medical-700">
+                  <input
+                      v-model="lyricDraft.wordSynced"
+                      type="checkbox"
+                      class="h-4 w-4 accent-[rgb(var(--accent))]"
+                      @change="previewLyricSettings"
+                  />
+                  逐字歌词
+                </label>
+                <label class="inline-flex min-h-9 cursor-pointer select-none items-center gap-2 text-xs font-medium text-medical-700">
+                  <input
+                      v-model="lyricDraft.showTranslation"
+                      type="checkbox"
+                      class="h-4 w-4 accent-[rgb(var(--accent))]"
+                      @change="previewLyricSettings"
+                  />
+                  显示歌词翻译
+                </label>
+              </div>
             </div>
           </div>
         </section>
@@ -297,6 +317,7 @@ import { Check, X, Sun, Moon, Monitor } from 'lucide-vue-next';
 import { useAppearanceStore } from '../stores/appearance.js';
 import { useWallpaperStore } from '../stores/wallpaper.js';
 import { useVisualizerStore } from '../stores/visualizer.js';
+import { useLyricSettingsStore } from '../stores/lyricSettings.js';
 import { normalizeWallpaperSettings, WALLPAPER_EDGES, WALLPAPER_EDGE_LABELS, WALLPAPER_MAX_DISTANCE } from '../logic/wallpaper.js';
 import {
     MIN_VISUALIZER_GAIN,
@@ -304,6 +325,7 @@ import {
     VISUALIZER_GAIN_PRESETS,
     normalizeVisualizerSettings
 } from '../logic/visualizerSettings.js';
+import { normalizeLyricSettings } from '../logic/lyricSettings.js';
 import { APPEARANCES, DEFAULT_APPEARANCE, FONT_SLOTS, THEME_PRESETS, isGenericFontFamily, normalizeAppearance, normalizeFontFamily, normalizeHex, parseAppearance, readableColor, hexRgb, rgbHex } from '../logic/theme.js';
 import { DEFAULT_PAGE_WEBFONTS, supportsLocalFontAccess, queryInstalledFontFamilies, detectLocalFont } from '../logic/localFonts.js';
 import { formatFontFileSize, listUploadedFonts, importFontFile, deleteUploadedFont } from '../logic/uploadedFonts.js';
@@ -314,8 +336,10 @@ import { useFocusTrap } from '../composables/useFocusTrap.js';
 const appearance = useAppearanceStore();
 const wallpaper = useWallpaperStore();
 const visualizerStore = useVisualizerStore();
+const lyricSettingsStore = useLyricSettingsStore();
 const wallpaperDraft = reactive(normalizeWallpaperSettings(wallpaper.settings));
 const visualizerDraft = reactive(normalizeVisualizerSettings(visualizerStore.settings));
+const lyricDraft = reactive(normalizeLyricSettings(lyricSettingsStore.settings));
 const visualizerPresets = VISUALIZER_GAIN_PRESETS;
 const localFontsSupported = supportsLocalFontAccess();
 const installedFonts = ref([]);
@@ -596,6 +620,9 @@ function syncWallpaperEdges(metric) {
 function previewVisualizer() {
     Object.assign(visualizerDraft, visualizerStore.preview(visualizerDraft));
 }
+function previewLyricSettings() {
+    Object.assign(lyricDraft, lyricSettingsStore.preview(lyricDraft));
+}
 const dialog = ref(null), error = ref(''), notice = ref(''), jsonDraft = ref('');
 let fileRequest = 0;
 useFocusTrap(computed(() => appearance.isOpen), dialog);
@@ -618,8 +645,10 @@ const reset = () => {
     Object.assign(draft, normalizeAppearance(DEFAULT_APPEARANCE));
     Object.assign(wallpaperDraft, normalizeWallpaperSettings());
     Object.assign(visualizerDraft, normalizeVisualizerSettings());
+    Object.assign(lyricDraft, normalizeLyricSettings());
     for (const slotKey of FONT_SLOTS) describeSourceStatus(slotKey);
     visualizerStore.preview(visualizerDraft);
+    lyricSettingsStore.preview(lyricDraft);
     notice.value = '已恢复默认值，点击保存后生效。';
     preview();
 };
@@ -633,6 +662,11 @@ const save = () => {
     const nextVis = normalizeVisualizerSettings(visualizerDraft);
     if (JSON.stringify(nextVis) !== JSON.stringify(visualizerStore.settings) && !visualizerStore.save(nextVis)) {
         error.value = '无法保存可视化增益设置，请检查浏览器存储权限后重试。';
+        return;
+    }
+    const nextLyric = normalizeLyricSettings(lyricDraft);
+    if (JSON.stringify(nextLyric) !== JSON.stringify(lyricSettingsStore.settings) && !lyricSettingsStore.save(nextLyric)) {
+        error.value = '无法保存歌词设置，请检查浏览器存储权限后重试。';
         return;
     }
     appearance.save();
@@ -694,6 +728,7 @@ watch(() => appearance.isOpen, async open => {
         Object.assign(draft, normalizeAppearance(appearance.snapshot.appearance));
         Object.assign(wallpaperDraft, normalizeWallpaperSettings(wallpaper.settings));
         Object.assign(visualizerDraft, normalizeVisualizerSettings(visualizerStore.settings));
+        Object.assign(lyricDraft, normalizeLyricSettings(lyricSettingsStore.settings));
         error.value = notice.value = jsonDraft.value = uploadFontNotice.value = '';
         for (const slotKey of FONT_SLOTS) describeSourceStatus(slotKey);
         refreshUploadedFonts();
@@ -701,6 +736,7 @@ watch(() => appearance.isOpen, async open => {
         if (appearance.isOpen && !dialog.value.open) dialog.value.showModal();
     } else {
         visualizerStore.cancel();
+        lyricSettingsStore.cancel();
         dialog.value?.close();
     }
 }, { flush: 'post' });

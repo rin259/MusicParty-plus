@@ -9,6 +9,7 @@ import { createSocketSubscriptions, createSocketCallbacks } from '../services/so
 import { musicApi } from '../api/music';
 import { WS_DEST } from '../constants/api';
 import { STORAGE_KEYS } from '../constants/keys';
+import { normalizeLyricPayload } from '../utils/parser';
 
 export const usePlayerStore = defineStore('player', () => {
     // === 1. State ===
@@ -25,6 +26,9 @@ export const usePlayerStore = defineStore('player', () => {
     const isSkipLocked = ref(false);
     const isPlayModeLocked = ref(false);
     const lyricText = ref('');
+    const lyricTranslation = ref('');
+    const lyricYrc = ref('');
+    const lyricYtlrc = ref('');
     const connected = ref(false);
     const isLoading = ref(false);
     const streamListenerCount = ref(0);
@@ -328,13 +332,22 @@ export const usePlayerStore = defineStore('player', () => {
     };
 
     // 歌词监听
-    watch(() => nowPlaying.value?.music?.id, async (newId) => {
+    let lyricReqSeq = 0;
+    watch(() => [nowPlaying.value?.music?.platform, nowPlaying.value?.music?.id], async ([platform, newId]) => {
+        const reqSeq = ++lyricReqSeq;
         lyricText.value = '';
+        lyricTranslation.value = '';
+        lyricYrc.value = '';
+        lyricYtlrc.value = '';
         if (!newId) return;
         try {
-            const platform = nowPlaying.value.music.platform;
             const data = await musicApi.getLyric(platform, newId);
-            lyricText.value = data || '';
+            if (reqSeq !== lyricReqSeq) return;
+            const normalized = normalizeLyricPayload(data);
+            lyricText.value = normalized.lrc;
+            lyricTranslation.value = normalized.tlyric;
+            lyricYrc.value = normalized.yrc;
+            lyricYtlrc.value = normalized.ytlrc;
         } catch (e) {
             console.error("Lyrics Error", e);
         }
@@ -353,7 +366,7 @@ export const usePlayerStore = defineStore('player', () => {
 
     return {
 nowPlaying, queue, isPaused, playMode, isShuffle, isRepeatOne, isListLoop, isFairShuffle, allowOfflineShuffle, config,
-        isPauseLocked, isSkipLocked, isPlayModeLocked, connected, isLoading, lyricText,
+        isPauseLocked, isSkipLocked, isPlayModeLocked, connected, isLoading, lyricText, lyricTranslation, lyricYrc, lyricYtlrc,
         localProgress, isBuffering, isErrorState, audioBlocked, streamListenerCount, streamActive,
         isVoteSkipEnabled, voteSkipThreshold, voteSkipWaitTime, currentVotes, eligibleUsers, hasVoted,
         playHistory,

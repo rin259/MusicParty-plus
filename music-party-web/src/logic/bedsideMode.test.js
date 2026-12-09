@@ -165,6 +165,42 @@ test('groupBilingualLyrics merges same-timestamp pairs and maps active indices',
     assert.equal(findActiveGroupIndex(groups, 4), 2);
 });
 
+test('groupBilingualLyrics keeps same-timestamp originals separate when isTranslation flag is present', () => {
+    const lines = [
+        { id: '0', time: 1000, text: '人声录音：甲', isTranslation: false },
+        { id: '1', time: 1000, text: '人声录音：乙', isTranslation: false },
+        { id: '2', time: 2000, text: 'Hello world', isTranslation: false },
+        { id: '2-tr', time: 2000, text: '你好世界', isTranslation: true },
+        { id: '3', time: 3000, text: 'Doo-doo-doo', isTranslation: false }
+    ];
+    const groups = groupBilingualLyrics(lines);
+    assert.equal(groups.length, 4);
+    assert.deepEqual(groups[0], {
+        id: '0', time: 1000, primary: '人声录音：甲', secondary: '', startIndex: 0, endIndex: 0
+    });
+    assert.deepEqual(groups[1], {
+        id: '1', time: 1000, primary: '人声录音：乙', secondary: '', startIndex: 1, endIndex: 1
+    });
+    assert.deepEqual(groups[2], {
+        id: '2', time: 2000, primary: 'Hello world', secondary: '你好世界', startIndex: 2, endIndex: 3
+    });
+    assert.deepEqual(groups[3], {
+        id: '3', time: 3000, primary: 'Doo-doo-doo', secondary: '', startIndex: 4, endIndex: 4
+    });
+});
+
+test('groupBilingualLyrics preserves word-synced words and duration on primary group', () => {
+    const words = [{ time: 2000, duration: 400, text: 'Hello ' }, { time: 2400, duration: 600, text: 'world' }];
+    const groups = groupBilingualLyrics([
+        { id: '0', time: 2000, duration: 1000, text: 'Hello world', words, isTranslation: false },
+        { id: '0-tr', time: 2000, text: '你好世界', isTranslation: true }
+    ]);
+    assert.equal(groups.length, 1);
+    assert.deepEqual(groups[0].words, words);
+    assert.equal(groups[0].duration, 1000);
+    assert.equal(groups[0].secondary, '你好世界');
+});
+
 test('computeBedsideLyricVisuals sharpens active line and monotonically blurs distant lines', () => {
     const v0 = computeBedsideLyricVisuals(0);
     const v1 = computeBedsideLyricVisuals(1);

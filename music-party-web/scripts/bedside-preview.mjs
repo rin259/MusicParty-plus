@@ -13,34 +13,68 @@ const USER_MP3_NAME = USER_MP3_PATH
 
 const TRACK_1_LRC = [
     '[00:00.00]Every time I made a promise',
-    '[00:00.00]每当我作出承诺',
     '[00:03.20]We\'d always let it slip',
-    '[00:03.20]承诺总会从我们的指尖溜走',
     '[00:06.50]Almost like a kink',
-    '[00:06.50]几乎如同些怪癖',
     '[00:10.00]We can\'t stop validating',
-    '[00:10.00]我们总是在寻求验证',
     '[00:13.40]Chasing shadows in the neon haze',
-    '[00:13.40]在霓虹薄雾里捕风捉影',
     '[00:16.80]Waiting for the frequency to align',
-    '[00:16.80]等待频率再次重合的瞬间',
     '[00:20.20]Circles widen across the quiet room',
-    '[00:20.20]声波在寂静的房间里层层扩散',
     '[00:23.60]Holding onto every fading glow',
-    '[00:23.60]握紧每一束渐渐远去的微光',
     '[00:27.00]Every time I made a promise',
-    '[00:27.00]每当我作出承诺',
     '[00:30.40]We\'d always let it slip',
-    '[00:30.40]承诺总会从我们的指尖溜走',
     '[00:33.80]Almost like a kink',
-    '[00:33.80]几乎如同些怪癖',
     '[00:37.20]We can\'t stop validating',
-    '[00:37.20]我们总是在寻求验证',
     '[00:40.60]Drifting through the low-end pulse tonight',
+    '[00:44.00]Let the midnight radio carry us home'
+].join('\n');
+
+const TRACK_1_TLYRIC = [
+    '[by:DemoTranslator]',
+    '[00:00.00]每当我作出承诺',
+    '[00:03.20]承诺总会从我们的指尖溜走',
+    '[00:06.50]',
+    '[00:10.00]我们总是在寻求验证',
+    '[00:13.40]在霓虹薄雾里捕风捉影',
+    '[00:16.80]等待频率再次重合的瞬间',
+    '[00:20.20]声波在寂静的房间里层层扩散',
+    '[00:23.60]握紧每一束渐渐远去的微光',
+    '[00:27.00]每当我作出承诺',
+    '[00:30.40]承诺总会从我们的指尖溜走',
+    '[00:33.80]几乎如同些怪癖',
+    '[00:37.20]我们总是在寻求验证',
     '[00:40.60]今夜随低频脉动缓缓漂浮',
-    '[00:44.00]Let the midnight radio carry us home',
     '[00:44.00]让深夜电台载我们归去'
 ].join('\n');
+
+function buildDemoYrc(lrcStr) {
+    const lines = lrcStr.split('\n');
+    const out = [];
+    for (let i = 0; i < lines.length; i++) {
+        const m = lines[i].match(/^\[(\d+):(\d+)\.(\d+)\](.*)$/);
+        if (!m) continue;
+        const start = Number(m[1]) * 60000 + Number(m[2]) * 1000 + Number(m[3].padEnd(3, '0'));
+        let nextStart = start + 3200;
+        if (i + 1 < lines.length) {
+            const nm = lines[i + 1].match(/^\[(\d+):(\d+)\.(\d+)\]/);
+            if (nm) nextStart = Number(nm[1]) * 60000 + Number(nm[2]) * 1000 + Number(nm[3].padEnd(3, '0'));
+        }
+        const totalDur = Math.max(800, nextStart - start - 200);
+        const tokens = m[4].match(/\S+\s*/g) || [m[4]];
+        const step = Math.floor(totalDur / tokens.length);
+        let cursor = start;
+        const body = tokens.map((tok, idx) => {
+            const dur = idx === tokens.length - 1 ? Math.max(120, start + totalDur - cursor) : Math.max(120, step);
+            const seg = `(${cursor},${dur},0)${tok}`;
+            cursor += dur;
+            return seg;
+        }).join('');
+        out.push(`[${start},${totalDur}]${body}`);
+    }
+    return out.join('\n');
+}
+
+const TRACK_1_YRC = buildDemoYrc(TRACK_1_LRC);
+const TRACK_1_YTLRC = TRACK_1_TLYRIC;
 
 const TRACK_2_LRC = [
     '[00:00.00]夜风吹过安静的观测站窗口',
@@ -66,7 +100,10 @@ const DEMO_TRACKS = [
         },
         enqueuedById: 'demo-when',
         enqueuedByName: 'when',
-        lyric: TRACK_1_LRC
+        lyric: TRACK_1_LRC,
+        tlyric: TRACK_1_TLYRIC,
+        yrc: TRACK_1_YRC,
+        ytlrc: TRACK_1_YTLRC
     },
     {
         music: {
@@ -459,9 +496,12 @@ export function createMockRoomPlugin() {
                 if (path.startsWith('/api/music/lyric/')) {
                     const songId = path.split('/').pop();
                     const found = DEMO_TRACKS.find(t => t.music.id === songId);
-                    res.setHeader('Content-Type', 'text/plain; charset=utf-8');
-                    res.end(found?.lyric ?? TRACK_1_LRC);
-                    return;
+                    return sendJson(res, {
+                        lrc: found?.lyric ?? TRACK_1_LRC,
+                        tlyric: found?.tlyric ?? '',
+                        yrc: found?.yrc ?? '',
+                        ytlrc: found?.ytlrc ?? ''
+                    });
                 }
                 if (path === '/api/sources/health') {
                     return sendJson(res, { netease: true, bilibili: true, soundcloud: true, ytmusic: true });

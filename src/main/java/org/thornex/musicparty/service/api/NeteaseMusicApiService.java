@@ -10,6 +10,7 @@ import org.springframework.web.reactive.function.client.WebClientRequestExceptio
 import org.springframework.web.reactive.function.client.WebClientResponseException;
 import org.thornex.musicparty.config.AppProperties;
 import org.thornex.musicparty.dto.AlbumSearchResult;
+import org.thornex.musicparty.dto.LyricResponse;
 import org.thornex.musicparty.dto.Music;
 import org.thornex.musicparty.dto.PlayableMusic;
 import org.thornex.musicparty.dto.Playlist;
@@ -626,18 +627,30 @@ public class NeteaseMusicApiService implements IMusicApiService {
 
     @Override
     public Mono<String> getLyric(String musicId) {
+        return getLyricWithTranslation(musicId).map(LyricResponse::lrc);
+    }
+
+    @Override
+    public Mono<LyricResponse> getLyricWithTranslation(String musicId) {
         ensureConfigured();
+        return fetchLyricEndpoint(baseUrl + "/lyric/new?id={id}&cookie={cookie}", musicId, getCookie())
+                .filter(res -> StringUtils.hasText(res.lrc()) || StringUtils.hasText(res.yrc()))
+                .switchIfEmpty(Mono.defer(() -> fetchLyricEndpoint(baseUrl + "/lyric?id={id}", musicId)))
+                .onErrorReturn(LyricResponse.EMPTY);
+    }
+
+    private Mono<LyricResponse> fetchLyricEndpoint(String uriTemplate, Object... uriVars) {
         return webClient.get()
-                .uri(baseUrl + "/lyric?id={id}", musicId)
+                .uri(uriTemplate, uriVars)
                 .retrieve()
                 .bodyToMono(JsonNode.class)
-                .map(json -> {
-                    if (json.has("lrc") && json.get("lrc").has("lyric")) {
-                        return json.get("lrc").get("lyric").asText();
-                    }
-                    return "";
-                })
-                .onErrorReturn("");
+                .map(json -> new LyricResponse(
+                        json.path("lrc").path("lyric").asText(""),
+                        json.path("tlyric").path("lyric").asText(""),
+                        json.path("yrc").path("lyric").asText(""),
+                        json.path("ytlrc").path("lyric").asText("")
+                ))
+                .onErrorReturn(LyricResponse.EMPTY);
     }
 
     @Override
