@@ -27,14 +27,22 @@
                 ]
               : 'text-[clamp(1rem,min(3.6dvh,3.1vw),2.15rem)] font-bold leading-snug'"
       >
-        {{ item.primary }}
+        <WordSyncedText
+            v-if="item.isActive && item.words?.length"
+            :words="item.words"
+            :active="item.isActive"
+            :is-paused="isPaused"
+            :get-progress="getProgress"
+            :progress-ms="progressMs"
+        />
+        <template v-else>{{ item.primary }}</template>
       </div>
       <div
           v-if="item.secondary"
-          class="bedside-lyric-secondary break-words"
+          class="bedside-lyric-secondary font-normal text-medical-500 break-words"
           :class="isPortrait
-              ? 'mt-0.5 text-center text-[10px] font-normal leading-[1.2] text-medical-500 line-clamp-1'
-              : 'mt-1 whitespace-pre-line text-left tracking-tight font-bold text-[clamp(0.75rem,min(2.3dvh,2vw),1.3rem)] leading-snug opacity-80'"
+              ? 'mt-0.5 text-center text-[10px] leading-[1.2] line-clamp-1'
+              : 'mt-1 whitespace-pre-line text-left tracking-tight text-[clamp(0.75rem,min(2.3dvh,2vw),1.3rem)] leading-snug'"
       >
         {{ item.secondary }}
       </div>
@@ -44,6 +52,7 @@
 
 <script setup>
 import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue';
+import WordSyncedText from './WordSyncedText.vue';
 import {
     BLOOM_CONFIG,
     computeCascadeDelay,
@@ -69,7 +78,10 @@ const props = defineProps({
         type: String,
         default: 'bedside',
         validator: value => value === 'bedside' || value === 'portrait'
-    }
+    },
+    getProgress: { type: Function, default: null },
+    progressMs: { type: Number, default: 0 },
+    isPaused: { type: Boolean, default: false }
 });
 
 const BLOOM_FREQUENCY = 1.95;
@@ -480,8 +492,8 @@ onUnmounted(() => {
   will-change: transform, opacity;
 }
 
-.bedside-lyrics-viewport:not(.is-portrait) .bedside-lyric-row.is-active .bedside-lyric-primary,
-.bedside-lyrics-viewport:not(.is-portrait) .bedside-lyric-row.is-active .bedside-lyric-secondary {
+.bedside-lyrics-viewport:not(.is-portrait) .bedside-lyric-row.is-active .bedside-lyric-primary:not(:has(.word-sync-line)),
+.bedside-lyrics-viewport:not(.is-portrait) .bedside-lyric-row.is-active .bedside-lyric-primary :deep(.word-sync-token[data-word-state="lit"]) {
   text-shadow:
     0 0 22px rgb(var(--medical-900) / 0.18),
     0 0 10px rgb(var(--accent) / 0.14);

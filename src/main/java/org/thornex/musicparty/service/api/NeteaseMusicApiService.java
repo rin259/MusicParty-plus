@@ -633,13 +633,22 @@ public class NeteaseMusicApiService implements IMusicApiService {
     @Override
     public Mono<LyricResponse> getLyricWithTranslation(String musicId) {
         ensureConfigured();
+        return fetchLyricEndpoint(baseUrl + "/lyric/new?id={id}&cookie={cookie}", musicId, getCookie())
+                .filter(res -> StringUtils.hasText(res.lrc()) || StringUtils.hasText(res.yrc()))
+                .switchIfEmpty(Mono.defer(() -> fetchLyricEndpoint(baseUrl + "/lyric?id={id}", musicId)))
+                .onErrorReturn(LyricResponse.EMPTY);
+    }
+
+    private Mono<LyricResponse> fetchLyricEndpoint(String uriTemplate, Object... uriVars) {
         return webClient.get()
-                .uri(baseUrl + "/lyric?id={id}", musicId)
+                .uri(uriTemplate, uriVars)
                 .retrieve()
                 .bodyToMono(JsonNode.class)
                 .map(json -> new LyricResponse(
                         json.path("lrc").path("lyric").asText(""),
-                        json.path("tlyric").path("lyric").asText("")
+                        json.path("tlyric").path("lyric").asText(""),
+                        json.path("yrc").path("lyric").asText(""),
+                        json.path("ytlrc").path("lyric").asText("")
                 ))
                 .onErrorReturn(LyricResponse.EMPTY);
     }

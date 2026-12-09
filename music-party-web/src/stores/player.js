@@ -27,6 +27,8 @@ export const usePlayerStore = defineStore('player', () => {
     const isPlayModeLocked = ref(false);
     const lyricText = ref('');
     const lyricTranslation = ref('');
+    const lyricYrc = ref('');
+    const lyricYtlrc = ref('');
     const connected = ref(false);
     const isLoading = ref(false);
     const streamListenerCount = ref(0);
@@ -335,6 +337,8 @@ export const usePlayerStore = defineStore('player', () => {
         const reqSeq = ++lyricReqSeq;
         lyricText.value = '';
         lyricTranslation.value = '';
+        lyricYrc.value = '';
+        lyricYtlrc.value = '';
         if (!newId) return;
         try {
             const data = await musicApi.getLyric(platform, newId);
@@ -342,6 +346,8 @@ export const usePlayerStore = defineStore('player', () => {
             const normalized = normalizeLyricPayload(data);
             lyricText.value = normalized.lrc;
             lyricTranslation.value = normalized.tlyric;
+            lyricYrc.value = normalized.yrc;
+            lyricYtlrc.value = normalized.ytlrc;
         } catch (e) {
             console.error("Lyrics Error", e);
         }
@@ -360,7 +366,7 @@ export const usePlayerStore = defineStore('player', () => {
 
     return {
 nowPlaying, queue, isPaused, playMode, isShuffle, isRepeatOne, isListLoop, isFairShuffle, allowOfflineShuffle, config,
-        isPauseLocked, isSkipLocked, isPlayModeLocked, connected, isLoading, lyricText, lyricTranslation,
+        isPauseLocked, isSkipLocked, isPlayModeLocked, connected, isLoading, lyricText, lyricTranslation, lyricYrc, lyricYtlrc,
         localProgress, isBuffering, isErrorState, audioBlocked, streamListenerCount, streamActive,
         isVoteSkipEnabled, voteSkipThreshold, voteSkipWaitTime, currentVotes, eligibleUsers, hasVoted,
         playHistory,

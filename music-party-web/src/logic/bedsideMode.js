@@ -126,14 +126,19 @@ export function groupBilingualLyrics(lines) {
         const secondary = j > i + 1
             ? lines.slice(i + 1, j).map(item => item.text).filter(Boolean).join('\n')
             : '';
-        groups.push({
+        const group = {
             id: first.id ?? i,
             time: first.time,
             primary: first.text,
             secondary,
             startIndex: i,
             endIndex: j - 1
-        });
+        };
+        if (Array.isArray(first.words) && first.words.length > 0) {
+            group.words = first.words;
+            group.duration = first.duration;
+        }
+        groups.push(group);
         i = j;
     }
     return groups;

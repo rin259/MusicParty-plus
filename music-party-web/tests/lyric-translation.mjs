@@ -58,7 +58,10 @@ try {
         const rows = [...document.querySelectorAll('.lyric-stage-row')].map(el => ({
             text: el.textContent?.replace(/^>/, '').trim(),
             active: el.dataset.active === 'true',
-            translation: el.dataset.translation === 'true'
+            translation: el.dataset.translation === 'true',
+            color: getComputedStyle(el).color,
+            wordTokens: el.querySelectorAll('.word-sync-token').length,
+            wordStates: [...el.querySelectorAll('.word-sync-token')].map(w => w.dataset.wordState)
         }));
         const activeRows = rows.filter(r => r.active);
         const untranslatedIdx = rows.findIndex(r => r.text === 'Almost like a kink');
@@ -69,10 +72,21 @@ try {
     assert.equal(normalChecks.activeRows.length, 2, `Expected primary + translation active simultaneously, got ${JSON.stringify(normalChecks.activeRows)}`);
     assert.equal(normalChecks.activeRows[0].translation, false);
     assert.equal(normalChecks.activeRows[1].translation, true);
+    assert.ok(normalChecks.activeRows[0].wordTokens > 1, 'Normal mode active primary row must render word-sync tokens');
+    assert.equal(normalChecks.activeRows[1].wordTokens, 0, 'Translation row must never render word-sync tokens');
+    // Wait briefly so at least one word finishes sweeping and becomes lit in normal mode
+    await page.waitForFunction(() => {
+        return document.querySelectorAll('.lyric-stage-row[data-active="true"] .word-sync-token[data-word-state="lit"]').length > 0;
+    }, { timeout: 5000 });
     assert.ok(normalChecks.untranslatedIdx >= 0, 'Untranslated line "Almost like a kink" must appear');
     assert.equal(normalChecks.nextAfterUntranslated?.translation, false, 'Empty tlyric line must not render a translation row');
+    assert.notEqual(
+        normalChecks.activeRows[1].color,
+        'rgb(248, 250, 252)',
+        `Translation row in normal mode must remain muted color, got ${normalChecks.activeRows[1].color}`
+    );
 
-    // 2. Bedside Immersive Mode: left-aligned below primary, smaller font, inherits primary style
+    // 2. Bedside Immersive Mode: left-aligned below primary, muted color, word-synced primary
     await page.getByRole('button', { name: '进入壁纸模式' }).click();
     await page.waitForSelector('.bedside-stage');
     await page.waitForSelector('.bedside-lyric-row.is-active .bedside-lyric-secondary', { timeout: 10000 });
@@ -87,6 +101,7 @@ try {
         const secRect = sec?.getBoundingClientRect();
         const priStyle = pri ? getComputedStyle(pri) : null;
         const secStyle = sec ? getComputedStyle(sec) : null;
+        const wordTokens = [...(pri?.querySelectorAll('.word-sync-token') || [])];
 
         const untranslatedRow = rows.find(r => r.querySelector('.bedside-lyric-primary')?.textContent?.trim() === 'Almost like a kink');
         return {
@@ -98,10 +113,10 @@ try {
             secFontSize: parseFloat(secStyle?.fontSize || '0'),
             priColor: priStyle?.color,
             secColor: secStyle?.color,
-            priFontFamily: priStyle?.fontFamily,
-            secFontFamily: secStyle?.fontFamily,
-            priFontWeight: priStyle?.fontWeight,
-            secFontWeight: secStyle?.fontWeight,
+            secWordTokens: sec?.querySelectorAll('.word-sync-token').length ?? 0,
+            wordStates: wordTokens.map(w => w.dataset.wordState),
+            firstWordBgImage: wordTokens[0] ? getComputedStyle(wordTokens[0]).backgroundImage : null,
+            firstWordTransition: wordTokens[0] ? getComputedStyle(wordTokens[0]).transitionProperty : null,
             untranslatedFound: Boolean(untranslatedRow),
             untranslatedHasSec: Boolean(untranslatedRow?.querySelector('.bedside-lyric-secondary'))
         };
@@ -110,13 +125,16 @@ try {
     assert.ok(Math.abs(bedsideChecks.secLeft - bedsideChecks.priLeft) <= 1.5, `Bedside translation must left-align with primary (${bedsideChecks.secLeft} vs ${bedsideChecks.priLeft})`);
     assert.ok(bedsideChecks.secTop >= bedsideChecks.priBottom - 2, 'Bedside translation must sit below primary');
     assert.ok(bedsideChecks.secFontSize > 0 && bedsideChecks.secFontSize < bedsideChecks.priFontSize, `Bedside translation (${bedsideChecks.secFontSize}px) must be smaller than primary (${bedsideChecks.priFontSize}px)`);
-    assert.equal(bedsideChecks.secColor, bedsideChecks.priColor, 'Bedside translation must inherit primary color');
-    assert.equal(bedsideChecks.secFontFamily, bedsideChecks.priFontFamily, 'Bedside translation must inherit primary fontFamily');
-    assert.equal(bedsideChecks.secFontWeight, bedsideChecks.priFontWeight, 'Bedside translation must inherit primary fontWeight');
+    assert.notEqual(bedsideChecks.secColor, bedsideChecks.priColor, `Bedside translation must use muted color instead of highlighted primary (${bedsideChecks.secColor})`);
+    assert.equal(bedsideChecks.secWordTokens, 0, 'Bedside translation must not render word-sync tokens');
+    assert.ok(bedsideChecks.wordStates.length > 1, 'Bedside active primary row must render word-sync tokens');
+    assert.ok(bedsideChecks.wordStates.includes('lit'), `Bedside word-sync must light up words, got ${JSON.stringify(bedsideChecks.wordStates)}`);
+    assert.equal(bedsideChecks.firstWordBgImage, 'none', `Word-sync token should use color fade instead of gradient sweep, got ${bedsideChecks.firstWordBgImage}`);
+    assert.ok(String(bedsideChecks.firstWordTransition).includes('color'), `Word-sync token should transition color smoothly, got ${bedsideChecks.firstWordTransition}`);
     assert.equal(bedsideChecks.untranslatedFound, true, 'Untranslated line must appear in Bedside slice');
     assert.equal(bedsideChecks.untranslatedHasSec, false, 'Untranslated line must not render .bedside-lyric-secondary');
 
-    // 3. Portrait Mode: centered below primary, smaller font
+    // 3. Portrait Mode: centered muted translation below primary, word-synced primary
     await page.setViewportSize({ width: 440, height: 956 });
     await page.waitForSelector('.bedside-lyrics-viewport.is-portrait');
     await page.waitForFunction(() => {
@@ -131,19 +149,27 @@ try {
         const sec = active?.querySelector('.bedside-lyric-secondary');
         const priRect = pri?.getBoundingClientRect();
         const secRect = sec?.getBoundingClientRect();
+        const wordTokens = [...(pri?.querySelectorAll('.word-sync-token') || [])];
         return {
             priCenterX: priRect ? priRect.left + priRect.width / 2 : 0,
             secCenterX: secRect ? secRect.left + secRect.width / 2 : 0,
             priBottom: priRect?.bottom ?? 0,
             secTop: secRect?.top ?? 0,
             priFontSize: parseFloat(getComputedStyle(pri).fontSize),
-            secFontSize: parseFloat(getComputedStyle(sec).fontSize)
+            secFontSize: parseFloat(getComputedStyle(sec).fontSize),
+            priColor: getComputedStyle(pri).color,
+            secColor: getComputedStyle(sec).color,
+            secWordTokens: sec?.querySelectorAll('.word-sync-token').length ?? 0,
+            wordStates: wordTokens.map(w => w.dataset.wordState)
         };
     });
 
     assert.ok(Math.abs(portraitChecks.secCenterX - portraitChecks.priCenterX) <= 2, `Portrait translation must be centered (${portraitChecks.secCenterX} vs ${portraitChecks.priCenterX})`);
     assert.ok(portraitChecks.secTop >= portraitChecks.priBottom - 2, 'Portrait translation must sit below primary');
     assert.ok(portraitChecks.secFontSize > 0 && portraitChecks.secFontSize < portraitChecks.priFontSize, 'Portrait translation must be smaller than primary');
+    assert.notEqual(portraitChecks.secColor, portraitChecks.priColor, 'Portrait translation must remain muted');
+    assert.equal(portraitChecks.secWordTokens, 0, 'Portrait translation must not render word-sync tokens');
+    assert.ok(portraitChecks.wordStates.length > 1, 'Portrait active primary row must render word-sync tokens');
 
     // 4. Settings checkbox in bottom-right of Lyric font box: preview, cancel, save+reload, reset
     await page.setViewportSize({ width: 1440, height: 900 });

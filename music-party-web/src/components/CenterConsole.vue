@@ -43,6 +43,9 @@
             :track-key="player.nowPlaying?.music?.id || ''"
             :arc-radius="bedsideArcRadius"
             :max-arc-shift="bedsideMaxArcShift"
+            :get-progress="player.getCurrentProgress"
+            :progress-ms="playbackTimeMs"
+            :is-paused="player.isPaused"
         />
         <div v-else class="flex h-full items-center pl-10 pr-4 font-mono">
           <div v-if="player.nowPlaying" class="w-full max-w-sm">
@@ -196,6 +199,9 @@
                 :lines="parsedLyrics"
                 :active-index="currentLineIndex"
                 :track-key="player.nowPlaying?.music?.id || ''"
+                :get-progress="player.getCurrentProgress"
+                :progress-ms="playbackTimeMs"
+                :is-paused="player.isPaused"
             />
           </div>
         </div>
@@ -281,6 +287,9 @@
                 :active-index="currentLineIndex"
                 :track-key="player.nowPlaying?.music?.id || ''"
                 :max-history="20"
+                :get-progress="player.getCurrentProgress"
+                :progress-ms="playbackTimeMs"
+                :is-paused="player.isPaused"
                 viewport-class="max-h-[34rem]"
             />
           </div>
@@ -402,7 +411,7 @@ import { usePlayerStore } from '../stores/player';
 import { useUserStore } from '../stores/user';
 import { useWallpaperStore } from '../stores/wallpaper.js';
 import { useEventListener } from '@vueuse/core';
-import { parseLyricsWithTranslation, buildDisplayLyrics } from '../utils/parser';
+import { parseStructuredLyrics, buildDisplayLyrics } from '../utils/parser';
 import { findActiveLyricIndex } from '../logic/lyricBloom.js';
 import { useLyricSettingsStore } from '../stores/lyricSettings';
 import { AudioVisualizer } from '../logic/AudioVisualizer';
@@ -551,17 +560,25 @@ const triggerBurst = () => {
 };
 
 // === 歌词逻辑 ===
-const baseLyrics = computed(() => parseLyricsWithTranslation(player.lyricText, player.lyricTranslation));
+const baseLyrics = computed(() => parseStructuredLyrics({
+  lrc: player.lyricText,
+  tlyric: player.lyricTranslation,
+  yrc: player.lyricYrc,
+  ytlrc: player.lyricYtlrc
+}));
 const parsedLyrics = computed(() => buildDisplayLyrics(baseLyrics.value, { showTranslation: lyricSettings.showTranslation }));
 const currentLineIndex = ref(-1);
+const playbackTimeMs = ref(0);
 
 
 const syncActiveLyricLine = () => {
   if (player.nowPlaying && parsedLyrics.value.length > 0) {
     const currentTime = player.getCurrentProgress();
+    playbackTimeMs.value = currentTime;
     const activeIdx = findActiveLyricIndex(parsedLyrics.value, currentTime);
     if (activeIdx !== currentLineIndex.value) currentLineIndex.value = activeIdx;
   } else {
+    playbackTimeMs.value = 0;
     currentLineIndex.value = -1;
   }
 };
@@ -788,7 +805,7 @@ onMounted(() => {
     telemetry.setState({ connected: player.connected, queue: player.queue.length });
     fidelity.setState({ connected: player.connected, buffering: !!player.isBuffering }).update();
     telemetry.tick();
-  }, 100);
+  }, 50);
 });
 
 onUnmounted(() => {

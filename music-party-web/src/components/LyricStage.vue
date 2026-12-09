@@ -25,21 +25,32 @@
         :key="item.id"
         :ref="el => setRowEl(item.id, el)"
         class="lyric-stage-row absolute inset-x-0 bottom-0 flex items-start justify-center md:justify-start"
-        :class="item.isActive ? (item.isTranslation ? 'text-medical-800 font-medium' : 'text-medical-900 font-bold') : 'text-medical-500'"
+        :class="item.isTranslation ? 'text-medical-500 font-normal' : (item.isActive ? 'text-medical-900 font-bold' : 'text-medical-500')"
         :data-active="item.isActive ? 'true' : 'false'"
         :data-translation="item.isTranslation ? 'true' : 'false'"
     >
       <span
           class="mr-2 hidden shrink-0 font-mono text-[10px] leading-tight text-accent-text md:inline"
-          :class="{ 'animate-pulse': item.isActive, 'opacity-50': item.isTranslation }"
+          :class="item.isTranslation ? 'opacity-40' : { 'animate-pulse': item.isActive }"
       >&gt;</span>
-      <span class="min-w-0 break-words">{{ item.text }}</span>
+      <span class="min-w-0 break-words">
+        <WordSyncedText
+            v-if="item.isActive && !item.isTranslation && item.words?.length"
+            :words="item.words"
+            :active="item.isActive"
+            :is-paused="isPaused"
+            :get-progress="getProgress"
+            :progress-ms="progressMs"
+        />
+        <template v-else>{{ item.text }}</template>
+      </span>
     </div>
   </div>
 </template>
 
 <script setup>
 import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue';
+import WordSyncedText from './WordSyncedText.vue';
 import {
     BLOOM_CONFIG,
     classifyStackTransitionBounds,
@@ -60,7 +71,10 @@ const props = defineProps({
     compact: { type: Boolean, default: false },
     maxHistory: { type: Number, default: 30 },
     maxHeight: { type: Number, default: null },
-    viewportClass: { type: String, default: 'max-h-56' }
+    viewportClass: { type: String, default: 'max-h-56' },
+    getProgress: { type: Function, default: null },
+    progressMs: { type: Number, default: 0 },
+    isPaused: { type: Boolean, default: false }
 });
 
 const ROW_GAP_PX = 4;

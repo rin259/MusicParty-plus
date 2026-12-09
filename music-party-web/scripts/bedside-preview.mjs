@@ -46,6 +46,36 @@ const TRACK_1_TLYRIC = [
     '[00:44.00]让深夜电台载我们归去'
 ].join('\n');
 
+function buildDemoYrc(lrcStr) {
+    const lines = lrcStr.split('\n');
+    const out = [];
+    for (let i = 0; i < lines.length; i++) {
+        const m = lines[i].match(/^\[(\d+):(\d+)\.(\d+)\](.*)$/);
+        if (!m) continue;
+        const start = Number(m[1]) * 60000 + Number(m[2]) * 1000 + Number(m[3].padEnd(3, '0'));
+        let nextStart = start + 3200;
+        if (i + 1 < lines.length) {
+            const nm = lines[i + 1].match(/^\[(\d+):(\d+)\.(\d+)\]/);
+            if (nm) nextStart = Number(nm[1]) * 60000 + Number(nm[2]) * 1000 + Number(nm[3].padEnd(3, '0'));
+        }
+        const totalDur = Math.max(800, nextStart - start - 200);
+        const tokens = m[4].match(/\S+\s*/g) || [m[4]];
+        const step = Math.floor(totalDur / tokens.length);
+        let cursor = start;
+        const body = tokens.map((tok, idx) => {
+            const dur = idx === tokens.length - 1 ? Math.max(120, start + totalDur - cursor) : Math.max(120, step);
+            const seg = `(${cursor},${dur},0)${tok}`;
+            cursor += dur;
+            return seg;
+        }).join('');
+        out.push(`[${start},${totalDur}]${body}`);
+    }
+    return out.join('\n');
+}
+
+const TRACK_1_YRC = buildDemoYrc(TRACK_1_LRC);
+const TRACK_1_YTLRC = TRACK_1_TLYRIC;
+
 const TRACK_2_LRC = [
     '[00:00.00]夜风吹过安静的观测站窗口',
     '[00:03.50]远方电台传来微弱的脉冲信号',
@@ -71,7 +101,9 @@ const DEMO_TRACKS = [
         enqueuedById: 'demo-when',
         enqueuedByName: 'when',
         lyric: TRACK_1_LRC,
-        tlyric: TRACK_1_TLYRIC
+        tlyric: TRACK_1_TLYRIC,
+        yrc: TRACK_1_YRC,
+        ytlrc: TRACK_1_YTLRC
     },
     {
         music: {
@@ -466,7 +498,9 @@ export function createMockRoomPlugin() {
                     const found = DEMO_TRACKS.find(t => t.music.id === songId);
                     return sendJson(res, {
                         lrc: found?.lyric ?? TRACK_1_LRC,
-                        tlyric: found?.tlyric ?? ''
+                        tlyric: found?.tlyric ?? '',
+                        yrc: found?.yrc ?? '',
+                        ytlrc: found?.ytlrc ?? ''
                     });
                 }
                 if (path === '/api/sources/health') {

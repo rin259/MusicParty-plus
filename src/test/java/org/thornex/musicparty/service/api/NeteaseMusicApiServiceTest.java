@@ -44,6 +44,8 @@ class NeteaseMusicApiServiceTest {
     private final AtomicInteger trackRequests = new AtomicInteger();
     private volatile int lyricStatus = 200;
     private volatile String lyricBody = "{\"code\":200,\"lrc\":{\"lyric\":\"\"},\"tlyric\":{\"lyric\":\"\"}}";
+    private volatile int lyricNewStatus = 200;
+    private volatile String lyricNewBody = "{\"code\":200,\"lrc\":{\"lyric\":\"\"},\"tlyric\":{\"lyric\":\"\"}}";
 
     @BeforeEach
     void startStub() throws IOException {
@@ -57,6 +59,7 @@ class NeteaseMusicApiServiceTest {
             trackRequests.incrementAndGet();
             respond(exchange, 200, "{\"code\":200,\"songs\":[{\"id\":\"101\",\"name\":\"Song 101\",\"ar\":[{\"name\":\"Singer\"}],\"dt\":200000,\"al\":{\"picUrl\":\"\"}}]}");
         });
+        server.createContext("/lyric/new", exchange -> respond(exchange, lyricNewStatus, lyricNewBody));
         server.createContext("/lyric", exchange -> respond(exchange, lyricStatus, lyricBody));
         server.start();
     }
@@ -281,14 +284,60 @@ class NeteaseMusicApiServiceTest {
     }
 
     @Test
-    void extractsLrcAndTranslationWhileIgnoringRomalrc() {
+    void extractsLrcYrcAndTranslationsWhileIgnoringRomalrc() {
+        lyricNewStatus = 200;
+        lyricNewBody = """
+                {
+                  "code": 200,
+                  "lrc": { "version": 4, "lyric": "[00:11.310]I do" },
+                  "tlyric": { "version": 42, "lyric": "[00:11.310]我曾说" },
+                  "yrc": { "version": 1, "lyric": "[11460,390](11460,210,0)I (11670,180,0)do" },
+                  "ytlrc": { "version": 1, "lyric": "[00:11.460]我曾说" },
+                  "romalrc": { "version": 25, "lyric": "[00:00.851]yu me na ra ba" },
+                  "yromalrc": { "version": 1, "lyric": "[00:00.851]yu me" }
+                }
+                """;
+
+        var res = service().getLyricWithTranslation("1859245776").block();
+
+        assertThat(res).isNotNull();
+        assertThat(res.lrc()).isEqualTo("[00:11.310]I do");
+        assertThat(res.tlyric()).isEqualTo("[00:11.310]我曾说");
+        assertThat(res.yrc()).isEqualTo("[11460,390](11460,210,0)I (11670,180,0)do");
+        assertThat(res.ytlrc()).isEqualTo("[00:11.460]我曾说");
+        assertThat(service().getLyric("1859245776").block()).isEqualTo("[00:11.310]I do");
+    }
+
+    @Test
+    void returnsEmptyYtlrcWhenOnlyYrcAndTlyricExist() {
+        lyricNewStatus = 200;
+        lyricNewBody = """
+                {
+                  "code": 200,
+                  "lrc": { "lyric": "[00:12.737]I heard" },
+                  "tlyric": { "lyric": "[00:12.737]听说" },
+                  "yrc": { "lyric": "[14000,3000](14000,1350,0)I (15350,1650,0)heard" }
+                }
+                """;
+
+        var res = service().getLyricWithTranslation("16435049").block();
+
+        assertThat(res).isNotNull();
+        assertThat(res.yrc()).contains("(14000,1350,0)I ");
+        assertThat(res.ytlrc()).isEmpty();
+        assertThat(res.tlyric()).isEqualTo("[00:12.737]听说");
+    }
+
+    @Test
+    void fallsBackToLegacyLyricWhenLyricNewFails() {
+        lyricNewStatus = 500;
+        lyricNewBody = "{\"code\":500,\"msg\":\"error\"}";
         lyricStatus = 200;
         lyricBody = """
                 {
                   "code": 200,
                   "lrc": { "version": 4, "lyric": "[00:00.851]夢ならばどれほどよかったでしょう" },
-                  "tlyric": { "version": 42, "lyric": "[00:00.851]如果这一切都是梦境该有多好" },
-                  "romalrc": { "version": 25, "lyric": "[00:00.851]yu me na ra ba" }
+                  "tlyric": { "version": 42, "lyric": "[00:00.851]如果这一切都是梦境该有多好" }
                 }
                 """;
 
@@ -297,23 +346,27 @@ class NeteaseMusicApiServiceTest {
         assertThat(res).isNotNull();
         assertThat(res.lrc()).isEqualTo("[00:00.851]夢ならばどれほどよかったでしょう");
         assertThat(res.tlyric()).isEqualTo("[00:00.851]如果这一切都是梦境该有多好");
-        assertThat(service().getLyric("536622304").block()).isEqualTo("[00:00.851]夢ならばどれほどよかったでしょう");
+        assertThat(res.yrc()).isEmpty();
+        assertThat(res.ytlrc()).isEmpty();
     }
 
     @Test
     void returnsEmptyTranslationWhenTlyricIsMissing() {
-        lyricStatus = 200;
-        lyricBody = "{\"code\":200,\"pureMusic\":true,\"lrc\":{\"version\":1,\"lyric\":\"[00:05.00]纯音乐，请欣赏\"}}";
+        lyricNewStatus = 200;
+        lyricNewBody = "{\"code\":200,\"pureMusic\":true,\"lrc\":{\"version\":1,\"lyric\":\"[00:05.00]纯音乐，请欣赏\"}}";
 
         var res = service().getLyricWithTranslation("2749240712").block();
 
         assertThat(res).isNotNull();
         assertThat(res.lrc()).isEqualTo("[00:05.00]纯音乐，请欣赏");
         assertThat(res.tlyric()).isEmpty();
+        assertThat(res.yrc()).isEmpty();
     }
 
     @Test
     void returnsEmptyLyricResponseOnUpstreamError() {
+        lyricNewStatus = 500;
+        lyricNewBody = "{\"code\":500,\"msg\":\"error\"}";
         lyricStatus = 500;
         lyricBody = "{\"code\":500,\"msg\":\"error\"}";
 

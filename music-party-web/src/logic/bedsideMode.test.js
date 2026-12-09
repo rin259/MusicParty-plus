@@ -189,6 +189,18 @@ test('groupBilingualLyrics keeps same-timestamp originals separate when isTransl
     });
 });
 
+test('groupBilingualLyrics preserves word-synced words and duration on primary group', () => {
+    const words = [{ time: 2000, duration: 400, text: 'Hello ' }, { time: 2400, duration: 600, text: 'world' }];
+    const groups = groupBilingualLyrics([
+        { id: '0', time: 2000, duration: 1000, text: 'Hello world', words, isTranslation: false },
+        { id: '0-tr', time: 2000, text: '你好世界', isTranslation: true }
+    ]);
+    assert.equal(groups.length, 1);
+    assert.deepEqual(groups[0].words, words);
+    assert.equal(groups[0].duration, 1000);
+    assert.equal(groups[0].secondary, '你好世界');
+});
+
 test('computeBedsideLyricVisuals sharpens active line and monotonically blurs distant lines', () => {
     const v0 = computeBedsideLyricVisuals(0);
     const v1 = computeBedsideLyricVisuals(1);
