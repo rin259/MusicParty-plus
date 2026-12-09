@@ -85,7 +85,16 @@ public class MusicPlayerService {
      * pressing vote-skip within the same second had the second press silently dropped,
      * so the tally always looked one short of what the room actually did.
      */
-    private final Map<String, Long> lastControlAt = new ConcurrentHashMap<>();
+    /**
+     * 每条控制通道各记一个上次放行时间。
+     *
+     * <p>键里带动作：以前只按用户记一个时间戳，暂停、下一首、切模式会互相挤占，
+     * 点完暂停马上想切歌就被挡。玩家把三个键当三个按钮用，后端也该当三条通道。</p>
+     */
+    private final Map<ControlLane, Long> lastControlAt = new ConcurrentHashMap<>();
+
+    /** 受冷却限制的控制通道。 */
+    private record ControlLane(String userId, String action) { }
     private final Map<String, Long> lastSeekTimestamps = new ConcurrentHashMap<>();
     private static final long CONTROL_COOLDOWN_MS = 1000;
     private static final long IDLE_RESET_TIMEOUT_MS = Duration.ofHours(2).toMillis();
@@ -398,7 +407,7 @@ public class MusicPlayerService {
     }
 
     public void toggleFairShuffle(String sessionId) {
-        if (isRateLimited(sessionId)) return;
+        if (isRateLimited(sessionId, "fair-shuffle")) return;
         boolean current;
         boolean newState;
         do {
@@ -413,7 +422,7 @@ public class MusicPlayerService {
     }
 
     public void toggleAllowOfflineShuffle(String sessionId) {
-        if (isRateLimited(sessionId)) return;
+        if (isRateLimited(sessionId, "offline-shuffle")) return;
         boolean current;
         boolean newState;
         do {
@@ -846,7 +855,7 @@ public class MusicPlayerService {
     }
 
     public void skipToNext(String sessionId) {
-        if (isRateLimited(sessionId)) return;
+        if (isRateLimited(sessionId, "next")) return;
         
         // 管理员通过控制面板切歌 (SYSTEM) 或未开启投票模式，直接切歌
         if ("SYSTEM".equals(sessionId) || !isVoteSkipEnabled.get()) {
@@ -1019,7 +1028,7 @@ public class MusicPlayerService {
             }
             return;
         }
-        if (isRateLimited(sessionId)) return;
+        if (isRateLimited(sessionId, "pause")) return;
 
         // 锁定检查：如果是系统操作，放行。如果是用户操作，检查锁。
         // 规则：如果不控制播放权限（允许从暂停->播放），则只有当当前是播放状态(即试图暂停)且锁定时才拦截。
@@ -1073,7 +1082,7 @@ public class MusicPlayerService {
     }
 
     public void cyclePlayMode(String sessionId) {
-        if (isRateLimited(sessionId)) return;
+        if (isRateLimited(sessionId, "mode")) return;
         if (isPlayModeLocked.get() && !"SYSTEM".equals(sessionId)) return;
 
         PlayMode current;
@@ -1515,13 +1524,30 @@ public class MusicPlayerService {
         totalPausedTimeMillis.set(0);
     }*/
 
-    private boolean isRateLimited(String userId) {
-        long now = System.currentTimeMillis();
+    /**
+     * 冷却判定。被挡住时<b>不</b>推进时间戳——否则连点会把基准一路往前推，
+     * 永远等不到那一秒，看起来就是「一直点就永远冷却不好」。
+     *
+     * @return 是否应拦下这次指令
+     */
+    private boolean isRateLimited(String userId, String action) {
+        return !consumeControlQuota(userId, action);
+    }
+
+    /**
+     * 与 {@link #isRateLimited} 相反的说法，便于测试直接问「这次放不放行」。
+     *
+     * @return true 表示这次可以执行
+     */
+    boolean consumeControlQuota(String userId, String action) {
         // Admin/system commands must not be swallowed by the per-user throttle:
         // the endpoint still reports success, so a dropped command looks like a
         // dead switch in the dashboard.
-        if ("SYSTEM".equals(userId)) return false;
-        Long previous = lastControlAt.put(userId, now);
+        if ("SYSTEM".equals(userId)) return true;
+
+        long now = System.currentTimeMillis();
+        ControlLane lane = new ControlLane(userId, action);
+        Long previous = lastControlAt.get(lane);
         if (previous != null && now - previous < CONTROL_COOLDOWN_MS) {
             // Silent rejection is indistinguishable from a dead button, so tell the
             // presser how long to wait. The room never sees this.
@@ -1529,13 +1555,15 @@ public class MusicPlayerService {
             eventPublisher.publishEvent(new org.thornex.musicparty.event.UserNoticeEvent(
                     userId, roomId, "RATE_LIMITED",
                     String.format("操作太快，请 %.1f 秒后重试", Math.max(0.1, waitMs / 1000.0))));
-            return true;
+            return false;
         }
+
+        lastControlAt.put(lane, now);
         // Keep the map from growing with one entry per token that ever pressed a button.
         if (lastControlAt.size() > 512) {
             lastControlAt.entrySet().removeIf(entry -> now - entry.getValue() > 60_000L);
         }
-        return false;
+        return true;
     }
 
     public AppProperties getAppProperties() {

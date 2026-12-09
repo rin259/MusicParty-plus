@@ -82,9 +82,14 @@ export const usePlayerStore = defineStore('player', () => {
 
     const userStore = useUserStore();
     const roomStore = useRoomStore();
-    // 指令节流：连续点击要排隊補送，不能像以前那样直接丢（一直点就永远冷却不好）。
+    // 指令节流：连点要排队补送，不能像以前那样直接丢（一直点就永远冷却不好）。
+    //
+    // 间隔贴着后端的 CONTROL_COOLDOWN_MS(1000) 走，并留 50ms 余裕：这样每一下
+    // 送出去都落在后端的放行窗口内，不会被「操作太快」吃掉。前端比后端密，
+    // 就只是白送封包再被拒。
+    // 排队上限 12：数字键盘式的狂点也收得住，不会把中间的全挤掉。
     // 三个动作各一条通道，互不挤占。
-    const commandGate = createCommandGate({ intervalMs: 500, maxQueue: 5 });
+    const commandGate = createCommandGate({ intervalMs: 1050, maxQueue: 12 });
 
     // === 2. Logic ===
     const getCurrentProgress = () => {
