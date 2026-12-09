@@ -2,102 +2,90 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createCommandGate } from './commandGate.js';
 
-/** 手動時鐘：讓節流完全可預期，不必等真實時間。 */
-function fakeClock() {
-    let t = 0;
-    const timers = [];
-    return {
-        now: () => t,
-        schedule: (fn, ms) => {
-            const handle = { fn, at: t + ms, dead: false };
-            timers.push(handle);
-            return handle;
-        },
-        cancel: (handle) => { if (handle) handle.dead = true; },
-        advance: (ms) => {
-            t += ms;
-            for (const timer of timers) {
-                if (!timer.dead && timer.at <= t) {
-                    timer.dead = true;
-                    timer.fn();
-                }
-            }
-        }
-    };
-}
+const clock = () => { let t = 0; return { now: () => t, tick: (ms) => { t += ms; } }; };
 
-test('第一次立刻送，間隔內的點擊不會被丟掉', () => {
-    const clock = fakeClock();
-    const gate = createCommandGate({ intervalMs: 500, ...clock });
-    const sent = [];
-    const tap = () => gate.push('pause', () => sent.push('pause'));
-
-    assert.equal(gate.push('pause', () => sent.push('pause')), true);
-    assert.equal(sent.length, 1);
-
-    // 連點三下，遠短於 500ms
-    tap(); tap(); tap();
-    assert.equal(sent.length, 1, '冷卻期內先不送');
-    assert.equal(gate.pending('pause'), 3, '但要全部排隊，不能丟');
-
-    // 一直點也追不上：時間只推進 100ms，點擊間隔 50ms
-    for (let i = 0; i < 20; i++) {
-        clock.advance(50);
-        tap();
-        for (const timer of []) timer;
-        clock.advance(0);
+test('第一次立刻通过，冷却期内的点击被抛弃', () => {
+    const c = clock();
+    const gate = createCommandGate({ intervalMs: 1000, now: c.now });
+    assert.equal(gate.tryPass('pause'), true);
+    c.tick(30);
+    for (let i = 0; i < 5; i++) {
+        assert.equal(gate.tryPass('pause'), false, '冷却期内一律挡下');
+        c.tick(30);
     }
-    assert.ok(gate.pending('pause') > 0, '持續點擊仍不會讓額度回來');
-
-    // 停手後仍會持續補送，直到佇列清空（上限 5 會擠掉較舊的，故不保證送滿全部）
-    const beforeStop = sent.length;
-    for (let i = 0; i < 12; i++) clock.advance(500);
-    assert.equal(gate.pending('pause'), 0);
-    assert.ok(sent.length > beforeStop, '停手後必須還有指令被補送出去');
 });
 
-test('不同 key 各自計時，不會互相擠掉', () => {
-    const clock = fakeClock();
-    const gate = createCommandGate({ intervalMs: 500, ...clock });
-    const sent = [];
-    gate.push('pause', () => sent.push('pause'));
-    gate.push('next', () => sent.push('next'));
-    gate.push('mode', () => sent.push('mode'));
-    assert.deepEqual(sent, ['pause', 'next', 'mode']);
+test('被抛弃的点击不重置冷却——连点也不会把基准往前推', () => {
+    const c = clock();
+    const gate = createCommandGate({ intervalMs: 1000, now: c.now });
+    gate.tryPass('pause'); // 基准落在 t=0
+
+    // 一直点，每 30ms 一下，持续 1.2 秒。若被抛弃的点击会刷新基准，
+    // 那 1000ms 后仍然通不过去。
+    let passed = 0;
+    for (let i = 0; i < 40; i++) {
+        c.tick(30);
+        if (gate.tryPass('pause')) passed++;
+    }
+    // 1.2 秒内、基准固定时，只有 t≈1000ms 那次能过。
+    assert.equal(passed, 1, `被抛弃的点击不该延长冷却，实际通过 ${passed} 次`);
 });
 
-test('佇列滿了留新點擊', () => {
-    const clock = fakeClock();
-    const gate = createCommandGate({ intervalMs: 500, maxQueue: 2, ...clock });
-    const sent = [];
-    gate.push('pause', () => sent.push(0));
-    for (const n of [1, 2, 3, 4]) gate.push('pause', () => sent.push(n));
-    assert.equal(gate.pending('pause'), 2);
-    clock.advance(600);
-    clock.advance(600);
-    assert.deepEqual(sent, [0, 3, 4]);
+test('冷却过后再按立刻通过', () => {
+    const c = clock();
+    const gate = createCommandGate({ intervalMs: 1000, now: c.now });
+    gate.tryPass('pause');
+    c.tick(999);
+    assert.equal(gate.tryPass('pause'), false);
+    c.tick(1);
+    assert.equal(gate.tryPass('pause'), true);
 });
 
-test('reset 清掉佇列與計時，下一個回到立刻送', () => {
-    const clock = fakeClock();
-    const gate = createCommandGate({ intervalMs: 500, ...clock });
+test('不排队：挡下的就是挡下，不会延后送出', () => {
+    const c = clock();
+    const gate = createCommandGate({ intervalMs: 1000, now: c.now });
     const sent = [];
-    gate.push('pause', () => sent.push('a'));
-    gate.push('pause', () => sent.push('b'));
+    const press = () => { if (gate.tryPass('next')) sent.push(c.now()); };
+
+    press();                      // t=0 通过
+    for (let i = 0; i < 10; i++) { c.tick(50); press(); } // t=500 前全被抛弃
+    assert.deepEqual(sent, [0], '被抛弃的不该留下任何待送记录');
+
+    c.tick(600);                  // t=1100
+    press();
+    assert.deepEqual(sent, [0, 1100]);
+});
+
+test('不同动作各一条通道，互不挤占', () => {
+    const c = clock();
+    const gate = createCommandGate({ intervalMs: 1000, now: c.now });
+    assert.equal(gate.tryPass('pause'), true);
+    assert.equal(gate.tryPass('next'), true);
+    assert.equal(gate.tryPass('mode'), true);
+    assert.equal(gate.tryPass('pause'), false);
+});
+
+test('remaining 给得出还要等多久', () => {
+    const c = clock();
+    const gate = createCommandGate({ intervalMs: 1000, now: c.now });
+    assert.equal(gate.remaining('pause'), 0);
+    gate.tryPass('pause');
+    c.tick(400);
+    assert.equal(gate.remaining('pause'), 600);
+    c.tick(600);
+    assert.equal(gate.remaining('pause'), 0);
+});
+
+test('reset 让下一个立刻通过', () => {
+    const c = clock();
+    const gate = createCommandGate({ intervalMs: 1000, now: c.now });
+    gate.tryPass('pause');
     gate.reset('pause');
-    assert.equal(gate.pending('pause'), 0);
-    const timer = { fired: false };
-    clock.advance(1000);
-    assert.equal(sent.length, 1, '被 reset 的排隊指令不該再送');
-    assert.equal(gate.push('pause', () => sent.push('c')), true);
-    assert.ok(timer);
+    assert.equal(gate.tryPass('pause'), true);
 });
 
-test('intervalMs 為 0 時每一下都立刻送', () => {
-    const clock = fakeClock();
-    const gate = createCommandGate({ intervalMs: 0, ...clock });
-    const sent = [];
-    for (let i = 0; i < 3; i++) assert.equal(gate.push('k', () => sent.push(i)), true);
-    assert.equal(sent.length, 3);
-    assert.equal(gate.pending('k'), 0);
+test('intervalMs 0 时每一下都通过', () => {
+    const c = clock();
+    const gate = createCommandGate({ intervalMs: 0, now: c.now });
+    for (let i = 0; i < 3; i++) assert.equal(gate.tryPass('k'), true);
 });

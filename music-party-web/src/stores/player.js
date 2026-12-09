@@ -82,14 +82,11 @@ export const usePlayerStore = defineStore('player', () => {
 
     const userStore = useUserStore();
     const roomStore = useRoomStore();
-    // 指令节流：连点要排队补送，不能像以前那样直接丢（一直点就永远冷却不好）。
-    //
-    // 间隔贴着后端的 CONTROL_COOLDOWN_MS(1000) 走，并留 50ms 余裕：这样每一下
-    // 送出去都落在后端的放行窗口内，不会被「操作太快」吃掉。前端比后端密，
-    // 就只是白送封包再被拒。
-    // 排队上限 12：数字键盘式的狂点也收得住，不会把中间的全挤掉。
+    // 指令节流：冷却期内的点击直接抛弃，不排队、不补送；被抛弃的也不刷新基准。
+    // 间隔贴着后端的 CONTROL_COOLDOWN_MS(1000) 走并留 50ms 余裕，每一下送出去
+    // 都落在后端的放行窗口内，不会先白送再被「操作太快」拒掉。
     // 三个动作各一条通道，互不挤占。
-    const commandGate = createCommandGate({ intervalMs: 1050, maxQueue: 12 });
+    const commandGate = createCommandGate({ intervalMs: 1050 });
 
     // === 2. Logic ===
     const getCurrentProgress = () => {
@@ -111,13 +108,13 @@ export const usePlayerStore = defineStore('player', () => {
         return true;
     };
 
-    /** 送一条玩家指令：节流期内排队，不丢。 */
+    /** 送一条玩家指令。冷却期内直接丢弃，返回 false。 */
     const sendControl = (key, dest) => {
         if (!requireAuth()) return false;
-        return commandGate.push(key, () => {
-            lastControlTime.value = Date.now();
-            socketService.send(dest);
-        });
+        if (!commandGate.tryPass(key)) return false;
+        lastControlTime.value = Date.now();
+        socketService.send(dest);
+        return true;
     };
 
     // === 3. Actions ===
