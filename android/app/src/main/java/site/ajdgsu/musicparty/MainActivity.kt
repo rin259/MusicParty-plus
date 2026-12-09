@@ -41,6 +41,7 @@ class MainActivity : AppCompatActivity() {
     private lateinit var webHost: ViewWebBinding
     private lateinit var webView: WebView
     private var lastInsets: androidx.core.graphics.Insets? = null
+    private var clearHistoryOnNextFinish = false
 
     private lateinit var status: android.widget.TextView
     private lateinit var progress: android.widget.ProgressBar
@@ -53,12 +54,9 @@ class MainActivity : AppCompatActivity() {
         val url = result.data?.getStringExtra(ConnectActivity.EXTRA_URL)
         if (result.resultCode == RESULT_OK && url != null) {
             connect(url, remember = true)
-        } else if (App.instance.roomUrl == null) {
-            finish()
         } else {
-            // 取消换服：退回原来那一页
-            splash.visibility = View.GONE
-            webHost.root.visibility = View.VISIBLE
+            // 连接页不允许返回旧页面（此时 WebView 已卸载），非确认返回一律直接退出，避免露出黑/白屏
+            finish()
         }
     }
 
@@ -159,15 +157,21 @@ class MainActivity : AppCompatActivity() {
             }
 
             override fun onPageStarted(view: WebView, url: String, favicon: Bitmap?) {
+                if (url == "about:blank") return
                 seedIdentity()
             }
 
             override fun onPageFinished(view: WebView, url: String) {
+                if (url == "about:blank") return
                 // 只认第一层文档结束，iframe 不算
                 pushInsets() // 页面刚载入时 insets 早于文档就绪，这里补推一次
                 ensureIdentity()
                 persistProfile()
                 if (view.url?.let { sameHost(android.net.Uri.parse(it), App.instance.roomUrl ?: "") } != false) {
+                    if (clearHistoryOnNextFinish) {
+                        clearHistoryOnNextFinish = false
+                        view.clearHistory()
+                    }
                     showWeb()
                     ServerStore.touchRecent(this@MainActivity, url)
                     ServerStore.setCurrent(this@MainActivity, url)
@@ -235,8 +239,10 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun openConnect() {
+        root.removeCallbacks(splashTimeout)
         ServerStore.setPending(this, App.instance.roomUrl ?: ServerStore.current(this))
-        if (webHost.root.visibility == View.VISIBLE) webView.loadUrl("about:blank")
+        webView.stopLoading()
+        webView.loadUrl("about:blank")
         webHost.root.visibility = View.GONE
         splash.visibility = View.VISIBLE
         failedPanel.visibility = View.GONE
@@ -245,6 +251,7 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun connect(url: String, remember: Boolean) {
+        root.removeCallbacks(splashTimeout)
         if (remember) ServerStore.setCurrent(this, url)
         App.instance.roomUrl = url
 
@@ -256,6 +263,7 @@ class MainActivity : AppCompatActivity() {
         failedUrl.text = UrlNormalizer.display(url)
 
         ContextCompat.startForegroundService(this, serviceIntent)
+        clearHistoryOnNextFinish = true
         webView.loadUrl(url)
 
         // 8 秒内没进页面就把「连不上」摆出来

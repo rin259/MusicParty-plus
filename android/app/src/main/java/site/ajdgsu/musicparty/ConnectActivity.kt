@@ -2,11 +2,13 @@ package site.ajdgsu.musicparty
 
 import android.content.Intent
 import android.os.Bundle
+import android.os.SystemClock
 import android.text.Editable
 import android.text.TextWatcher
 import android.view.View
 import android.view.inputmethod.EditorInfo
 import android.widget.Toast
+import androidx.activity.OnBackPressedCallback
 import androidx.activity.enableEdgeToEdge
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.view.ViewCompat
@@ -33,6 +35,8 @@ class ConnectActivity : AppCompatActivity() {
     private val busy = AtomicBoolean(false)
     private var scheme = "https://"
     private var scanRunning = false
+    private var lastBackPressedAt: Long? = null
+    private var exitToast: Toast? = null
 
     private val recentAdapter = ServerAdapter(
         onPick = { load(it) },
@@ -69,6 +73,7 @@ class ConnectActivity : AppCompatActivity() {
         bindPrefix()
         bindInput()
         bindActions()
+        bindBackPress()
 
         // 上次失败的地址预填，光标停在末尾
         (ServerStore.pending(this) ?: ServerStore.current(this))?.let { prefill(it) }
@@ -161,6 +166,7 @@ class ConnectActivity : AppCompatActivity() {
         io.execute {
             val reachable = probe(url)
             runOnUiThread {
+                if (isFinishing || isDestroyed) return@runOnUiThread
                 busy.set(false)
                 setBusy(false)
                 if (reachable) {
@@ -277,7 +283,44 @@ class ConnectActivity : AppCompatActivity() {
 
     private val ActivityConnectBinding.currentText: String get() = input.text.toString()
 
+    private fun bindBackPress() {
+        onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
+            override fun handleOnBackPressed() {
+                val now = SystemClock.elapsedRealtime()
+                val prev = lastBackPressedAt
+                if (prev != null && now - prev in 0..EXIT_CONFIRM_WINDOW_MS) {
+                    exitApp()
+                } else {
+                    lastBackPressedAt = now
+                    exitToast?.cancel()
+                    exitToast = Toast.makeText(
+                        this@ConnectActivity,
+                        R.string.connect_back_exit_hint,
+                        Toast.LENGTH_SHORT
+                    ).also { it.show() }
+                }
+            }
+        })
+    }
+
+    private fun exitApp() {
+        exitToast?.cancel()
+        exitToast = null
+        scanner.stop()
+        MusicBridge.release()
+        stopService(Intent(this, MediaPlaybackService::class.java))
+        App.instance.roomUrl = null
+        finishAffinity()
+    }
+
+    override fun onPause() {
+        lastBackPressedAt = null
+        super.onPause()
+    }
+
     override fun onDestroy() {
+        exitToast?.cancel()
+        exitToast = null
         scanner.stop()
         io.shutdownNow()
         super.onDestroy()
@@ -285,5 +328,6 @@ class ConnectActivity : AppCompatActivity() {
 
     companion object {
         const val EXTRA_URL = "extra_url"
+        private const val EXIT_CONFIRM_WINDOW_MS = 2_000L
     }
 }

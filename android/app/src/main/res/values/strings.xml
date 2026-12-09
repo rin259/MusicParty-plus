@@ -28,6 +28,7 @@
     <string name="connect_err_invalid">这个地址看着不对</string>
     <string name="connect_err_unreachable">连不上，看看地址对不对、网络通不通</string>
     <string name="connect_help_title">要填哪个地址</string>
+    <string name="connect_back_exit_hint">再次返回退出App</string>
 
     <!-- 错误页（加载失败） -->
     <string name="error_title">连不上</string>
