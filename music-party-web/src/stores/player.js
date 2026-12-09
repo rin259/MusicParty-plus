@@ -10,6 +10,7 @@ import { musicApi } from '../api/music';
 import { WS_DEST } from '../constants/api';
 import { STORAGE_KEYS } from '../constants/keys';
 import { normalizeLyricPayload } from '../utils/parser';
+import { createCommandGate } from '../logic/commandGate';
 
 export const usePlayerStore = defineStore('player', () => {
     // === 1. State ===
@@ -81,7 +82,9 @@ export const usePlayerStore = defineStore('player', () => {
 
     const userStore = useUserStore();
     const roomStore = useRoomStore();
-    const LOCAL_COOLDOWN = 500; // 稍微调低一点冷却时间提升手感
+    // 指令节流：连续点击要排隊補送，不能像以前那样直接丢（一直点就永远冷却不好）。
+    // 三个动作各一条通道，互不挤占。
+    const commandGate = createCommandGate({ intervalMs: 500, maxQueue: 5 });
 
     // === 2. Logic ===
     const getCurrentProgress = () => {
@@ -103,14 +106,13 @@ export const usePlayerStore = defineStore('player', () => {
         return true;
     };
 
-    const checkCooldown = () => {
-        const now = Date.now();
-        if (now - lastControlTime.value < LOCAL_COOLDOWN) {
-            // 这里可以不再弹 Toast 报错，而是静默失败，避免刷屏
-            return false;
-        }
-        lastControlTime.value = now;
-        return true;
+    /** 送一条玩家指令：节流期内排队，不丢。 */
+    const sendControl = (key, dest) => {
+        if (!requireAuth()) return false;
+        return commandGate.push(key, () => {
+            lastControlTime.value = Date.now();
+            socketService.send(dest);
+        });
     };
 
     // === 3. Actions ===
@@ -188,6 +190,8 @@ export const usePlayerStore = defineStore('player', () => {
 
     /** 切房前清空房间内状态，避免上一个房间的队列/聊天残留。 */
     const resetRoomState = () => {
+        // 换房/断线时排队的指令已无意义，一起清掉
+        commandGate.reset();
         nowPlaying.value = null;
         queue.value = [];
         isPaused.value = false;
@@ -217,9 +221,9 @@ export const usePlayerStore = defineStore('player', () => {
     };
 
     // --- 指令发送 ---
-    const playNext = () => requireAuth() && checkCooldown() && socketService.send(WS_DEST.PLAYER_NEXT);
-    const togglePause = () => requireAuth() && checkCooldown() && socketService.send(WS_DEST.PLAYER_PAUSE);
-    const cyclePlayMode = () => requireAuth() && checkCooldown() && socketService.send(WS_DEST.PLAYER_SHUFFLE);
+    const playNext = () => sendControl('next', WS_DEST.PLAYER_NEXT);
+    const togglePause = () => sendControl('pause', WS_DEST.PLAYER_PAUSE);
+    const cyclePlayMode = () => sendControl('mode', WS_DEST.PLAYER_SHUFFLE);
 
     function newRequestId() {
         if (typeof crypto !== 'undefined' && crypto.randomUUID) return crypto.randomUUID();
