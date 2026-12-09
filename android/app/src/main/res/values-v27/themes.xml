@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- API 27 才有 windowLightNavigationBar；只在 v27+ 补，低版本不必重开整包主题 -->
+    <style name="Theme.MusicParty" parent="Theme.Material3.Dark.NoActionBar">
+        <item name="android:windowLightNavigationBar">false</item>
+    </style>
+</resources>
