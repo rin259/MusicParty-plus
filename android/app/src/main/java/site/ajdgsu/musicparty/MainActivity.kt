@@ -2,7 +2,9 @@ package site.ajdgsu.musicparty
 
 import android.annotation.SuppressLint
 import android.content.Intent
-import android.graphics.Bitmap
+import android.content.res.Configuration
+import android.graphics.Color
+import android.os.Build
 import android.os.Bundle
 import android.view.View
 import android.webkit.ConsoleMessage
@@ -13,13 +15,16 @@ import android.webkit.WebView
 import android.webkit.WebViewClient
 import android.widget.Toast
 import androidx.activity.OnBackPressedCallback
+import androidx.activity.SystemBarStyle
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.content.ContextCompat
 import androidx.core.view.ViewCompat
+import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
-import androidx.core.view.updatePadding
+import androidx.core.view.WindowInsetsControllerCompat
+import android.graphics.Bitmap
 import site.ajdgsu.musicparty.databinding.ActivityMainBinding
 import site.ajdgsu.musicparty.databinding.ViewErrorBinding
 import site.ajdgsu.musicparty.databinding.ViewWebBinding
@@ -40,7 +45,12 @@ class MainActivity : AppCompatActivity() {
     private lateinit var errorB: ViewErrorBinding
     private lateinit var webHost: ViewWebBinding
     private lateinit var webView: WebView
-    private var lastInsets: androidx.core.graphics.Insets? = null
+    private var lastNormalInsets: androidx.core.graphics.Insets? = null
+    private var lastCutoutInsets: androidx.core.graphics.Insets? = null
+    private var webLightStatusBars = false
+    private var webLightNavBars = false
+    private var webBackgroundColor = SystemBarAppearance.DEFAULT_DARK_BG
+    private var immersiveMode = false
 
     private lateinit var status: android.widget.TextView
     private lateinit var progress: android.widget.ProgressBar
@@ -67,14 +77,37 @@ class MainActivity : AppCompatActivity() {
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
-        enableEdgeToEdge()
+        enableEdgeToEdge(
+            statusBarStyle = SystemBarStyle.dark(Color.TRANSPARENT),
+            navigationBarStyle = SystemBarStyle.dark(Color.TRANSPARENT)
+        )
         super.onCreate(savedInstanceState)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            window.isStatusBarContrastEnforced = false
+            window.isNavigationBarContrastEnforced = false
+        }
         root = android.widget.FrameLayout(this)
         setContentView(root)
+
+        // 页面自己用 --inset-* 排状态栏与手势条。沉浸模式下系统栏隐藏，仅保留挖孔安全区。
+        ViewCompat.setOnApplyWindowInsetsListener(root) { _, insets ->
+            val barsAndCutout = insets.getInsets(
+                WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout()
+            )
+            if (!immersiveMode || lastNormalInsets == null) {
+                lastNormalInsets = barsAndCutout
+            }
+            lastCutoutInsets = insets.getInsets(WindowInsetsCompat.Type.displayCutout())
+            if (::webView.isInitialized) {
+                pushInsets()
+            }
+            insets
+        }
 
         splash = bindSplash()
         buildError()
         buildWeb()
+        applySystemBars()
 
         maybeAskNotification()
         UpdateDialog.maybeCheck(this)
@@ -119,6 +152,7 @@ class MainActivity : AppCompatActivity() {
         errorB.retry.setOnClickListener {
             errorView.visibility = View.GONE
             webHost.root.visibility = View.VISIBLE
+            applySystemBars()
             webView.reload()
         }
         errorB.change.setOnClickListener { openConnect() }
@@ -145,7 +179,7 @@ class MainActivity : AppCompatActivity() {
             loadWithOverviewMode = true
             userAgentString = userAgentString + " MusicPartyAndroid/${BuildConfig.VERSION_NAME}"
         }
-        webView.setBackgroundColor(0xFF0B0F14.toInt())
+        webView.setBackgroundColor(SystemBarAppearance.DEFAULT_DARK_BG)
 
         webView.webViewClient = object : WebViewClient() {
             override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
@@ -165,6 +199,7 @@ class MainActivity : AppCompatActivity() {
             override fun onPageFinished(view: WebView, url: String) {
                 // 只认第一层文档结束，iframe 不算
                 pushInsets() // 页面刚载入时 insets 早于文档就绪，这里补推一次
+                if (url != "about:blank") syncWebShellUi()
                 ensureIdentity()
                 persistProfile()
                 if (view.url?.let { sameHost(android.net.Uri.parse(it), App.instance.roomUrl ?: "") } != false) {
@@ -193,23 +228,14 @@ class MainActivity : AppCompatActivity() {
         webView.addJavascriptInterface(Bridge(), "AndroidBridge")
         MusicBridge.attach(webView)
 
-        // 页面自己用 env(safe-area-inset-*) 排状态栏与手势条。WebView 里这些值恒为 0，
-        // 不喂的话顶栏会直接压在状态栏下。横屏左右留白一并给。
-        webView.setOnApplyWindowInsetsListener { _, insets ->
-            lastInsets = WindowInsetsCompat.toWindowInsetsCompat(insets).getInsets(
-                WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout()
-            )
-            pushInsets()
-            insets
-        }
-
         webHost.root.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> webView.requestLayout() }
 
         onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
             override fun handleOnBackPressed() {
                 when {
-                    webHost.root.visibility == View.VISIBLE && webView.canGoBack() -> webView.goBack()
-                    webHost.root.visibility == View.VISIBLE -> openConnect()
+                    isShowingWeb() && immersiveMode -> exitImmersiveFromBack()
+                    isShowingWeb() && webView.canGoBack() -> webView.goBack()
+                    isShowingWeb() -> openConnect()
                     else -> finish()
                 }
             }
@@ -235,16 +261,25 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun openConnect() {
+        immersiveMode = false
         ServerStore.setPending(this, App.instance.roomUrl ?: ServerStore.current(this))
         if (webHost.root.visibility == View.VISIBLE) webView.loadUrl("about:blank")
         webHost.root.visibility = View.GONE
         splash.visibility = View.VISIBLE
         failedPanel.visibility = View.GONE
         errorView.visibility = View.GONE
+        applySystemBars()
         pickServer.launch(Intent(this, ConnectActivity::class.java))
     }
 
     private fun connect(url: String, remember: Boolean) {
+        immersiveMode = false
+        webLightStatusBars = false
+        webLightNavBars = false
+        webBackgroundColor = SystemBarAppearance.DEFAULT_DARK_BG
+        if (::webView.isInitialized) {
+            webView.setBackgroundColor(SystemBarAppearance.DEFAULT_DARK_BG)
+        }
         if (remember) ServerStore.setCurrent(this, url)
         App.instance.roomUrl = url
 
@@ -254,6 +289,7 @@ class MainActivity : AppCompatActivity() {
         status.text = getString(R.string.splash_ready)
         progress.visibility = View.VISIBLE
         failedUrl.text = UrlNormalizer.display(url)
+        applySystemBars()
 
         ContextCompat.startForegroundService(this, serviceIntent)
         webView.loadUrl(url)
@@ -275,6 +311,7 @@ class MainActivity : AppCompatActivity() {
         splash.visibility = View.GONE
         errorView.visibility = View.GONE
         webHost.root.visibility = View.VISIBLE
+        applySystemBars()
     }
 
     private fun showError(detail: String?) {
@@ -285,23 +322,170 @@ class MainActivity : AppCompatActivity() {
             errorB.detail.text = detail ?: App.instance.roomUrl?.let { UrlNormalizer.display(it) }
         }
         errorView.visibility = View.VISIBLE
+        applySystemBars()
+    }
+
+    private fun isShowingWeb(): Boolean =
+        ::webHost.isInitialized &&
+            webHost.root.visibility == View.VISIBLE &&
+            errorView.visibility != View.VISIBLE &&
+            splash.visibility != View.VISIBLE
+
+    private fun applySystemBars() {
+        val showingWeb = isShowingWeb()
+        val controller = WindowCompat.getInsetsController(window, window.decorView)
+        controller.systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+        controller.isAppearanceLightStatusBars = showingWeb && webLightStatusBars
+        controller.isAppearanceLightNavigationBars = showingWeb && webLightNavBars
+        if (showingWeb && immersiveMode) {
+            controller.hide(WindowInsetsCompat.Type.systemBars())
+        } else {
+            controller.show(WindowInsetsCompat.Type.systemBars())
+        }
+        if (::webView.isInitialized) {
+            pushInsets()
+        }
+    }
+
+    private fun applyWebSystemBars(state: SystemBarAppearance.State) {
+        webLightStatusBars = state.lightStatusBars
+        webLightNavBars = state.lightNavBars
+        webBackgroundColor = state.backgroundColor
+        if (::webView.isInitialized) {
+            webView.setBackgroundColor(state.backgroundColor)
+        }
+        applySystemBars()
+    }
+
+    private fun setImmersiveMode(enabled: Boolean) {
+        if (immersiveMode == enabled) return
+        immersiveMode = enabled
+        applySystemBars()
+        if (!enabled) {
+            ViewCompat.requestApplyInsets(root)
+        }
     }
 
     /**
      * 把安全区喂给页面。页面用 --inset-* 让开状态栏与手势条。
-     * insets 可能在页面载入前就到达，所以载入完成后由 onPageFinished 再推一次。
+     * 沉浸模式下顶部与底部安全区归零（仅保留横屏挖孔左右留白），让页面铺满全屏。
      */
     private fun pushInsets() {
-        val bars = lastInsets ?: return
+        val (top, bottom, left, right) = if (isShowingWeb() && immersiveMode) {
+            val cutout = lastCutoutInsets
+            intArrayOf(0, 0, cutout?.left ?: 0, cutout?.right ?: 0)
+        } else {
+            val bars = lastNormalInsets ?: return
+            intArrayOf(bars.top, bars.bottom, bars.left, bars.right)
+        }
         val density = resources.displayMetrics.density
         fun px(value: Int) = (value / density).toInt()
         val js = "(function(){var s=document.documentElement.style;" +
             "document.documentElement.setAttribute('data-host','android');" +
-            "s.setProperty('--inset-top','${px(bars.top)}px');" +
-            "s.setProperty('--inset-bottom','${px(bars.bottom)}px');" +
-            "s.setProperty('--inset-left','${px(bars.left)}px');" +
-            "s.setProperty('--inset-right','${px(bars.right)}px');})()"
-        webView?.evaluateJavascript(js, null)
+            "s.setProperty('--inset-top','${px(top)}px');" +
+            "s.setProperty('--inset-bottom','${px(bottom)}px');" +
+            "s.setProperty('--inset-left','${px(left)}px');" +
+            "s.setProperty('--inset-right','${px(right)}px');})()"
+        webView.evaluateJavascript(js, null)
+    }
+
+    /**
+     * 兼容新版网页主动同步与旧版自架服务器的兜底监听：
+     * 新版由 androidShell.js 直接在主题/弹窗/沉浸切换时上报；旧版在文档就绪后补装轻量监听。
+     */
+    private fun syncWebShellUi() {
+        val js = """
+            (function(){
+              if(window.__mpAndroidShellManaged){
+                if(typeof window.__mpSyncAndroidShell==='function') window.__mpSyncAndroidShell();
+                return;
+              }
+              if(window.__mpNativeUiObserverInstalled){
+                if(typeof window.__mpSyncAndroidFallback==='function') window.__mpSyncAndroidFallback();
+                return;
+              }
+              window.__mpNativeUiObserverInstalled=true;
+              var lastBars='',lastImm=null;
+              function parseColor(v){
+                if(!v)return null;
+                v=v.trim();
+                var m=v.match(/^rgba?\(\s*([0-9.]+)[,\s]+([0-9.]+)[,\s]+([0-9.]+)(?:[,\/\s]+([0-9.]+))?\s*\)$/i);
+                if(m)return{r:+m[1],g:+m[2],b:+m[3],a:m[4]!==undefined?+m[4]:1};
+                m=v.match(/^(\d{1,3})\s+(\d{1,3})\s+(\d{1,3})$/);
+                if(m)return{r:+m[1],g:+m[2],b:+m[3],a:1};
+                return null;
+              }
+              function sync(){
+                var r=document.documentElement;
+                var bg=parseColor(r.style.getPropertyValue('--medical-50')||getComputedStyle(r).getPropertyValue('--medical-50'));
+                if(!bg&&document.body)bg=parseColor(getComputedStyle(document.body).backgroundColor);
+                if(!bg)bg=r.classList.contains('dark')?{r:14,g:17,b:22,a:1}:{r:249,g:250,b:251,a:1};
+                var top=bg,bot=bg;
+                var dlg=document.querySelector('dialog[open]');
+                if(dlg){
+                  var bd=parseColor(getComputedStyle(dlg,'::backdrop').backgroundColor)||{r:10,g:14,b:20,a:0.7};
+                  var a=bd.a;
+                  top={r:Math.round(bd.r*a+top.r*(1-a)),g:Math.round(bd.g*a+top.g*(1-a)),b:Math.round(bd.b*a+top.b*(1-a)),a:1};
+                  bot={r:Math.round(bd.r*a+bot.r*(1-a)),g:Math.round(bd.g*a+bot.g*(1-a)),b:Math.round(bd.b*a+bot.b*(1-a)),a:1};
+                }
+                var payload={bgColor:'rgb('+bg.r+','+bg.g+','+bg.b+')',topColor:'rgb('+top.r+','+top.g+','+top.b+')',bottomColor:'rgb('+bot.r+','+bot.g+','+bot.b+')'};
+                var key=JSON.stringify(payload);
+                if(key!==lastBars&&window.AndroidBridge&&AndroidBridge.updateSystemBars){
+                  lastBars=key;
+                  AndroidBridge.updateSystemBars(key);
+                }
+                var imm=!!document.querySelector('.wallpaper-layout');
+                if(imm!==lastImm&&window.AndroidBridge&&AndroidBridge.setImmersive){
+                  lastImm=imm;
+                  AndroidBridge.setImmersive(imm);
+                }
+              }
+              window.__mpSyncAndroidFallback=sync;
+              window.addEventListener('music-party:theme-change',sync);
+              if(typeof MutationObserver!=='undefined'){
+                new MutationObserver(sync).observe(document.documentElement,{attributes:true,attributeFilter:['class','data-theme','style']});
+                if(document.body){
+                  new MutationObserver(function(ms){
+                    for(var i=0;i<ms.length;i++){
+                      var m=ms[i];
+                      if((m.type==='attributes'&&m.target.nodeName==='DIALOG')||m.type==='childList'){sync();break;}
+                    }
+                  }).observe(document.body,{attributes:true,attributeFilter:['open'],childList:true,subtree:true});
+                }
+              }
+              sync();
+            })()
+        """.trimIndent()
+        webView.evaluateJavascript(js, null)
+    }
+
+    private fun exitImmersiveFromBack() {
+        val js = """
+            (function(){
+              var ctrl=window.MusicPartyControl;
+              if(ctrl&&typeof ctrl.exitImmersive==='function'){
+                return !!ctrl.exitImmersive();
+              }
+              var btn=document.querySelector('.wallpaper-keyboard-exit');
+              if(btn){
+                btn.click();
+                setTimeout(function(){window.__mpSyncAndroidFallback&&window.__mpSyncAndroidFallback();},0);
+                return true;
+              }
+              return false;
+            })()
+        """.trimIndent()
+        webView.evaluateJavascript(js) { raw ->
+            if (isFinishing || isDestroyed) return@evaluateJavascript
+            if (raw != "true") {
+                setImmersiveMode(false)
+                when {
+                    isShowingWeb() && webView.canGoBack() -> webView.goBack()
+                    isShowingWeb() -> openConnect()
+                    else -> finish()
+                }
+            }
+        }
     }
 
 
@@ -386,7 +570,18 @@ class MainActivity : AppCompatActivity() {
      */
     override fun onResume() {
         super.onResume()
+        applySystemBars()
         UpdateDialog.maybeCheck(this)
+    }
+
+    override fun onWindowFocusChanged(hasFocus: Boolean) {
+        super.onWindowFocusChanged(hasFocus)
+        if (hasFocus) applySystemBars()
+    }
+
+    override fun onConfigurationChanged(newConfig: Configuration) {
+        super.onConfigurationChanged(newConfig)
+        applySystemBars()
     }
 
     override fun onPause() = super.onPause()
@@ -408,6 +603,23 @@ class MainActivity : AppCompatActivity() {
     inner class Bridge {
         @android.webkit.JavascriptInterface
         fun updateMedia(json: String) = MediaSessionManager.update(json)
+
+        /** 网页 → 原生系统栏外观（根据实际背景亮度自适应深浅图标）。 */
+        @android.webkit.JavascriptInterface
+        fun updateSystemBars(json: String) {
+            val state = SystemBarAppearance.parse(json, webBackgroundColor) ?: return
+            runOnUiThread {
+                if (!isFinishing && !isDestroyed) applyWebSystemBars(state)
+            }
+        }
+
+        /** 网页 → 原生沉浸全屏开关（隐藏/恢复状态栏与导航栏）。 */
+        @android.webkit.JavascriptInterface
+        fun setImmersive(enabled: Boolean) {
+            runOnUiThread {
+                if (!isFinishing && !isDestroyed) setImmersiveMode(enabled)
+            }
+        }
 
         /** 网页 → 原生身份存档（设备 id / 昵称 / 各房密码）。 */
         @android.webkit.JavascriptInterface

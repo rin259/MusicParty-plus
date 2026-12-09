@@ -93,6 +93,7 @@ import AdminDashboard from './components/AdminDashboard.vue';
 import ThemeSettings from './components/ThemeSettings.vue';
 import { useAppearanceStore } from './stores/appearance';
 import RoomMailLink from './components/RoomMailLink.vue';
+import { installAndroidShellSync, syncAndroidImmersive, syncAndroidSystemBars } from './logic/androidShell.js';
 
 const emailLink = new URLSearchParams(window.location.hash.slice(1));
 const emailAction = emailLink.get('roomSubscription');
@@ -109,6 +110,7 @@ const chatStore = useChatStore();
 const roomStore = useRoomStore();
 const appearanceStore = useAppearanceStore();
 const wallpaper = useWallpaperStore();
+const disposeAndroidShell = installAndroidShellSync();
 let lastMonetCover = null;
 watch(
   [() => uiStore.appearanceSource, () => player.nowPlaying?.music?.coverUrl],
@@ -152,8 +154,46 @@ watch(
 const syncPageScroll = () => {
   setPageScrollable(!roomStore.entered);
 };
+watch(
+  () => Boolean(wallpaper.active && roomStore.entered),
+  (immersive) => {
+    syncAndroidImmersive(immersive);
+    if (!immersive) syncAndroidSystemBars();
+  },
+  { immediate: true }
+);
+
+const exitImmersive = () => {
+  if (!(wallpaper.active && roomStore.entered)) return false;
+  if (showAbout.value) { showAbout.value = false; return true; }
+  if (appearanceStore.isOpen) { appearanceStore.cancel(); return true; }
+  if (showRoomSwitcher.value) { showRoomSwitcher.value = false; return true; }
+  if (adminStore.showAuthModal) { adminStore.showAuthModal = false; return true; }
+  if (userStore.showNameModal) { userStore.showNameModal = false; return true; }
+  if (adminStore.showDashboard) { adminStore.showDashboard = false; return true; }
+  if (showSearch.value) { showSearch.value = false; return true; }
+  if (chatStore.isOpen) { chatStore.toggleChat(); return true; }
+  wallpaper.active = false;
+  if (typeof document !== 'undefined' && (document.fullscreenElement || document.webkitFullscreenElement)) {
+    (document.exitFullscreen?.() ?? document.webkitExitFullscreen?.())?.catch?.(() => {});
+  }
+  return true;
+};
+
+if (typeof window !== 'undefined') {
+  window.MusicPartyControl = {
+    ...(window.MusicPartyControl || {}),
+    exitImmersive
+  };
+}
+
 watch(() => roomStore.entered, syncPageScroll, { immediate: true });
 onUnmounted(() => {
+  disposeAndroidShell();
+  syncAndroidImmersive(false);
+  if (typeof window !== 'undefined' && window.MusicPartyControl?.exitImmersive === exitImmersive) {
+    delete window.MusicPartyControl.exitImmersive;
+  }
   document.body.classList.remove('mp-scrollable');
   document.documentElement.classList.remove('mp-scrollable');
 });
