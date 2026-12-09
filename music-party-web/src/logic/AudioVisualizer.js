@@ -93,7 +93,7 @@ for (let i = 0; i < AZIMUTH_DIVS; i++) {
  * 抛物线插值，能拿到亚 bin 精度，也是音高检测的常规做法。
  * 能量不足时回传 null，让调用方保持原频率。
  */
-export const bandPitch = (spectrum, sampleRate, fftSize, fLow, fHigh, minAmp = 0.02) => {
+export const bandPitch = (spectrum, sampleRate, fftSize, fLow, fHigh, minLevel = 40) => {
     if (!spectrum?.length) return null;
     const binHz = sampleRate / fftSize;
     const low = Math.max(1, Math.floor(fLow / binHz));
@@ -102,8 +102,8 @@ export const bandPitch = (spectrum, sampleRate, fftSize, fLow, fHigh, minAmp = 0
 
     let peak = low;
     for (let i = low; i <= high; i++) if (spectrum[i] > spectrum[peak]) peak = i;
-    const amp = BYTE_TO_AMP[spectrum[peak]];
-    if (amp < minAmp) return null;
+    // 门槛用原始字节：analyser 的 byte 值本来就对数压缩，换回线性幅度再比会差一个数量级
+    if (spectrum[peak] < minLevel) return null;
 
     // 抛物线插值：三点 y = a x² + b x + c 的顶點在 x = 0.5(y-₁ - y+₁)/(y-₁ - 2y₀ + y+₁)
     const left = spectrum[peak - 1];
@@ -642,7 +642,9 @@ export class AudioVisualizer {
         const h = 1 / AudioVisualizer.SIM_HZ;
         let guard = 0;
         const omega = 2 * Math.PI * this.fundFreq;
-        const acAmplitude = Math.min(0.78 * Math.pow(g, 0.35), this.band.low * driveBoost);
+        // 低音驱动幅度。band.low 已经是 0..1 的归一化包络，也是唯一的「音乐内容」，
+        // 这里只乘一个小的增益系数；再乘 driveBoost 会把 g 吃两遍、把行程压到几乎看不见。
+        const acAmplitude = this.band.low;
 
         while (this.simAcc >= h && guard++ < 240) {
             this.subPhase += omega * h;

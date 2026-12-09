@@ -159,8 +159,12 @@ export const attachAudioGraph = (element, context, initialVolume = element?.volu
   try {
     if (typeof context.createAnalyser === 'function') {
       analyser = context.createAnalyser();
-      analyser.fftSize = 2048;
-      analyser.smoothingTimeConstant = 0.55;
+      // 8192 点：次低频（28~85 Hz）在 2048 点下只有两三格、每格 21.5 Hz，
+      // 驱动频率分不出 40/55/75 的差别。8192 点把每格压到 5.4 Hz。
+      // 频率分辨率只取决于 fftSize，与 FFT 计算量无关。
+      analyser.fftSize = 8192;
+      // 平滑由上层自己做（频带跟随有各自的攻击/释放），这里放低免得双重拖尾
+      analyser.smoothingTimeConstant = 0.35;
       // Keep the analyser on the rendered path, including WebKit implementations
       // that do not pull an unconnected analysis branch.
       analyser.connect(context.destination);
