@@ -81,15 +81,32 @@ try {
 
         const deskChecks = await page.evaluate(() => {
             const stage = document.querySelector('.bedside-stage');
-            const titleRect = stage.querySelector('.bedside-title-marquee')?.getBoundingClientRect();
-            const addBtnRect = stage.querySelector('.bedside-add-btn')?.getBoundingClientRect();
+            const titleBox = stage.querySelector('.bedside-title-marquee');
+            const addBtn = stage.querySelector('.bedside-add-btn');
             const artistBox = stage.querySelector('.bedside-artist-marquee');
             const reqBy = stage.querySelector('.bedside-req-by');
+            const cover = stage.querySelector('.studio-cover');
+            const titleRect = titleBox?.getBoundingClientRect();
+            const addBtnRect = addBtn?.getBoundingClientRect();
             const artistRect = artistBox?.getBoundingClientRect();
             const reqByRect = reqBy?.getBoundingClientRect();
+            const coverRect = cover?.getBoundingClientRect();
             const artistFontPx = artistBox ? parseFloat(getComputedStyle(artistBox.querySelector('.bedside-marquee-track')).fontSize) : 0;
             const reqByFontPx = reqBy ? parseFloat(getComputedStyle(reqBy).fontSize) : 0;
             const telemetryRect = document.querySelector('.bedside-telemetry')?.getBoundingClientRect();
+
+            const originalReqText = reqBy?.textContent ?? '';
+            if (reqBy) reqBy.textContent = 'REQ_BY K';
+            const shortBtnW = addBtn?.getBoundingClientRect().width ?? 0;
+            const shortTitleW = titleBox?.getBoundingClientRect().width ?? 0;
+            if (reqBy) reqBy.textContent = 'REQ_BY VeryLongRequesterName_ExceedingButtonWidth_2026';
+            const longBtnW = addBtn?.getBoundingClientRect().width ?? 0;
+            const longTitleW = titleBox?.getBoundingClientRect().width ?? 0;
+            const longReqW = reqBy?.getBoundingClientRect().width ?? 0;
+            const longArtistW = artistBox?.getBoundingClientRect().width ?? 0;
+            const coverW = coverRect?.width ?? 0;
+            if (reqBy) reqBy.textContent = originalReqText;
+
             return {
                 hasSpectralWord: Boolean(document.querySelector('.spectral-word')),
                 canvasCount: stage.querySelectorAll('canvas').length,
@@ -98,10 +115,22 @@ try {
                 hasFsBtn: Boolean(document.querySelector('.bedside-fullscreen-btn')),
                 titleCenterY: titleRect ? titleRect.top + titleRect.height / 2 : 0,
                 addBtnCenterY: addBtnRect ? addBtnRect.top + addBtnRect.height / 2 : 0,
+                addBtnWidth: addBtnRect?.width ?? 0,
+                addBtnHeight: addBtnRect?.height ?? 0,
+                addBtnRight: addBtnRect?.right ?? 0,
+                reqByRight: reqByRect?.right ?? 0,
+                coverRight: coverRect?.right ?? 0,
                 artistBottom: artistRect ? artistRect.bottom : 0,
                 reqByBottom: reqByRect ? reqByRect.bottom : 0,
                 artistFontPx,
                 reqByFontPx,
+                shortBtnW,
+                shortTitleW,
+                longBtnW,
+                longTitleW,
+                longReqW,
+                longArtistW,
+                coverW,
                 telemetryHeight: telemetryRect?.height ?? 0
             };
         });
@@ -113,6 +142,14 @@ try {
         assert.ok(Math.abs(deskChecks.titleCenterY - deskChecks.addBtnCenterY) <= 4, `Desktop title center (${deskChecks.titleCenterY}) must align with Add Song center (${deskChecks.addBtnCenterY})`);
         assert.ok(Math.abs(deskChecks.artistBottom - deskChecks.reqByBottom) <= 3, `Desktop artist bottom (${deskChecks.artistBottom}) must align with REQ_BY bottom (${deskChecks.reqByBottom})`);
         assert.ok(deskChecks.reqByFontPx > 0 && deskChecks.reqByFontPx < deskChecks.artistFontPx, `Desktop REQ_BY font (${deskChecks.reqByFontPx}px) must be smaller than artist font (${deskChecks.artistFontPx}px)`);
+        assert.ok(Math.abs(deskChecks.addBtnWidth - 104) <= 2, `Desktop Add Song pill width (${deskChecks.addBtnWidth}) must stay ~104px`);
+        assert.ok(Math.abs(deskChecks.addBtnHeight - 36) <= 2, `Desktop Add Song pill height (${deskChecks.addBtnHeight}) must stay ~36px`);
+        assert.ok(Math.abs(deskChecks.addBtnRight - deskChecks.coverRight) <= 1.5, `Desktop Add Song right (${deskChecks.addBtnRight}) must align with cover right (${deskChecks.coverRight})`);
+        assert.ok(Math.abs(deskChecks.reqByRight - deskChecks.coverRight) <= 1.5, `Desktop REQ_BY right (${deskChecks.reqByRight}) must align with cover right (${deskChecks.coverRight})`);
+        assert.ok(Math.abs(deskChecks.longBtnW - deskChecks.shortBtnW) <= 0.5 && Math.abs(deskChecks.longBtnW - 104) <= 2, `Desktop Add Song width must not follow REQ_BY (${deskChecks.shortBtnW} vs ${deskChecks.longBtnW})`);
+        assert.ok(Math.abs(deskChecks.longTitleW - deskChecks.shortTitleW) <= 0.5, `Desktop title marquee width must not follow REQ_BY (${deskChecks.shortTitleW} vs ${deskChecks.longTitleW})`);
+        assert.ok(deskChecks.longReqW <= Math.min(176, deskChecks.coverW * 0.48) + 1.5, `Desktop long REQ_BY (${deskChecks.longReqW}) must truncate within cap`);
+        assert.ok(deskChecks.longArtistW >= deskChecks.coverW * 0.44, `Desktop artist marquee (${deskChecks.longArtistW}) must retain room against long REQ_BY`);
         assert.ok(deskChecks.telemetryHeight > 0 && deskChecks.telemetryHeight <= 900 / 3 + 1, `Desktop telemetry height (${deskChecks.telemetryHeight}) must be <= 1/3 viewport height`);
 
         // Narrow desktop window below 0.8 aspect ratio (500x900 = 0.556) -> portrait UI (no Bedside, no legacy desktop wallpaper)
@@ -197,8 +234,22 @@ try {
             const addBtnRect = addBtn?.getBoundingClientRect();
             const artistRect = artistBox?.getBoundingClientRect();
             const reqByRect = reqBy?.getBoundingClientRect();
+            const coverRect = cover?.getBoundingClientRect();
             const artistFontPx = artistBox ? parseFloat(getComputedStyle(artistBox.querySelector('.bedside-marquee-track')).fontSize) : 0;
             const reqByFontPx = reqBy ? parseFloat(getComputedStyle(reqBy).fontSize) : 0;
+
+            const originalReqText = reqBy?.textContent ?? '';
+            if (reqBy) reqBy.textContent = 'REQ_BY K';
+            const shortBtnW = addBtn?.getBoundingClientRect().width ?? 0;
+            const shortTitleW = titleBox?.getBoundingClientRect().width ?? 0;
+            if (reqBy) reqBy.textContent = 'REQ_BY VeryLongRequesterName_ExceedingButtonWidth_2026';
+            const longBtnW = addBtn?.getBoundingClientRect().width ?? 0;
+            const longTitleW = titleBox?.getBoundingClientRect().width ?? 0;
+            const longReqW = reqBy?.getBoundingClientRect().width ?? 0;
+            const longArtistW = artistBox?.getBoundingClientRect().width ?? 0;
+            const coverW = coverRect?.width ?? 0;
+            if (reqBy) reqBy.textContent = originalReqText;
+
             const rows = [...stage.querySelectorAll('.bedside-lyric-row')].map(el => ({
                 active: el.dataset.active === 'true',
                 distance: Number(el.dataset.distance),
@@ -220,10 +271,22 @@ try {
                 hasFsBtn: Boolean(fsBtn),
                 titleCenterY: titleRect ? titleRect.top + titleRect.height / 2 : 0,
                 addBtnCenterY: addBtnRect ? addBtnRect.top + addBtnRect.height / 2 : 0,
+                addBtnWidth: addBtnRect?.width ?? 0,
+                addBtnHeight: addBtnRect?.height ?? 0,
+                addBtnRight: addBtnRect?.right ?? 0,
+                reqByRight: reqByRect?.right ?? 0,
+                coverRight: coverRect?.right ?? 0,
                 artistBottom: artistRect ? artistRect.bottom : 0,
                 reqByBottom: reqByRect ? reqByRect.bottom : 0,
                 artistFontPx,
                 reqByFontPx,
+                shortBtnW,
+                shortTitleW,
+                longBtnW,
+                longTitleW,
+                longReqW,
+                longArtistW,
+                coverW,
                 titleOverflow: titleBox?.dataset.overflow === 'true',
                 artistOverflow: artistBox?.dataset.overflow === 'true',
                 titleMask: titleBox ? (titleBox.style.maskImage || titleBox.style.webkitMaskImage) : '',
@@ -245,6 +308,14 @@ try {
         assert.ok(Math.abs(checks.titleCenterY - checks.addBtnCenterY) <= 4, `Title center (${checks.titleCenterY}) must align with Add Song button center (${checks.addBtnCenterY})`);
         assert.ok(Math.abs(checks.artistBottom - checks.reqByBottom) <= 3, `Artist bottom (${checks.artistBottom}) must align with REQ_BY bottom (${checks.reqByBottom})`);
         assert.ok(checks.reqByFontPx > 0 && checks.reqByFontPx < checks.artistFontPx, `REQ_BY font (${checks.reqByFontPx}px) must be smaller than artist font (${checks.artistFontPx}px)`);
+        assert.ok(Math.abs(checks.addBtnWidth - 104) <= 2, `Mobile Add Song pill width (${checks.addBtnWidth}) must stay ~104px`);
+        assert.ok(Math.abs(checks.addBtnHeight - 36) <= 2, `Mobile Add Song pill height (${checks.addBtnHeight}) must stay ~36px`);
+        assert.ok(Math.abs(checks.addBtnRight - checks.coverRight) <= 1.5, `Mobile Add Song right (${checks.addBtnRight}) must align with cover right (${checks.coverRight})`);
+        assert.ok(Math.abs(checks.reqByRight - checks.coverRight) <= 1.5, `Mobile REQ_BY right (${checks.reqByRight}) must align with cover right (${checks.coverRight})`);
+        assert.ok(Math.abs(checks.longBtnW - checks.shortBtnW) <= 0.5 && Math.abs(checks.longBtnW - 104) <= 2, `Mobile Add Song width must not follow REQ_BY (${checks.shortBtnW} vs ${checks.longBtnW})`);
+        assert.ok(Math.abs(checks.longTitleW - checks.shortTitleW) <= 0.5, `Mobile title marquee width must not follow REQ_BY (${checks.shortTitleW} vs ${checks.longTitleW})`);
+        assert.ok(checks.longReqW <= Math.min(176, checks.coverW * 0.48) + 1.5, `Mobile long REQ_BY (${checks.longReqW}) must truncate within cap`);
+        assert.ok(checks.longArtistW >= checks.coverW * 0.44, `Mobile artist marquee (${checks.longArtistW}) must retain room against long REQ_BY`);
         assert.equal(checks.titleOverflow, true, 'Long filename title must trigger marquee overflow');
         assert.equal(checks.artistOverflow, true, 'Multi-artist string must trigger marquee overflow');
         assert.match(checks.titleMask, /linear-gradient/, 'Overflowing title must have edge fade mask');

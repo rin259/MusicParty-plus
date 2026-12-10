@@ -69,32 +69,37 @@
 
       <!-- LAYER 3: 左侧主控列（顶部标题/点歌 + 复用封面 + 底部精简播控） -->
       <div class="bedside-left-col absolute top-1/2 z-30 flex -translate-y-1/2 flex-col">
-        <!-- 顶部信息与点歌入口（与封面左右边沿对齐；标题与添加歌曲按钮严格垂直居中对齐，标题/歌手超宽时边缘渐隐+来回滚动） -->
-        <div class="mb-2 grid w-full grid-cols-[minmax(0,1fr)_auto] items-center gap-x-2.5 gap-y-1">
-          <BedsideMarquee
-              tag="h2"
-              :text="player.nowPlaying?.music.name || '系统待机'"
-              text-class="text-[clamp(1.05rem,min(3.6dvh,3.1vw),2rem)] font-bold leading-tight tracking-tight text-medical-900"
-              class="bedside-title-marquee"
-          />
-          <button
-              type="button"
-              data-bedside-interactive
-              @click="$emit('search')"
-              class="bedside-add-btn flex min-h-9 items-center justify-center rounded-full bg-accent px-3.5 text-xs font-bold text-accent-fg shadow-sm transition-colors hover:bg-accent-hover whitespace-nowrap"
-          >
-            添加歌曲
-          </button>
-          <BedsideMarquee
-              tag="p"
-              :text="player.nowPlaying?.music.artists?.join(', ') || '选择一首歌，或者等下一首'"
-              text-class="text-[clamp(0.68rem,min(2dvh,1.8vw),1rem)] leading-tight text-medical-500"
-              class="bedside-artist-marquee"
-          />
-          <div class="bedside-req-by self-end translate-y-[1px] max-w-[11rem] truncate text-right font-mono text-[clamp(0.5rem,1.45dvh,0.72rem)] leading-tight text-medical-500">
-            <template v-if="player.nowPlaying?.enqueuedById">
+        <!-- 顶部信息与点歌入口（与封面左右边沿对齐；标题行与歌手/点歌人行独立排版，按钮固定最小胶囊尺寸，不随 REQ_BY 长度变化） -->
+        <div class="mb-2 flex w-full flex-col gap-1">
+          <div class="flex w-full items-center gap-2.5">
+            <BedsideMarquee
+                tag="h2"
+                :text="player.nowPlaying?.music.name || '系统待机'"
+                text-class="text-[clamp(1.05rem,min(3.6dvh,3.1vw),2rem)] font-bold leading-tight tracking-tight text-medical-900"
+                class="bedside-title-marquee min-w-0 flex-1"
+            />
+            <button
+                type="button"
+                data-bedside-interactive
+                @click="$emit('search')"
+                class="bedside-add-btn flex min-h-9 min-w-[6.5rem] shrink-0 items-center justify-center rounded-full bg-accent px-4 text-xs font-bold text-accent-fg shadow-sm transition-colors hover:bg-accent-hover whitespace-nowrap"
+            >
+              添加歌曲
+            </button>
+          </div>
+          <div class="flex w-full items-end gap-2.5">
+            <BedsideMarquee
+                tag="p"
+                :text="player.nowPlaying?.music.artists?.join(', ') || '选择一首歌，或者等下一首'"
+                text-class="text-[clamp(0.68rem,min(2dvh,1.8vw),1rem)] leading-tight text-medical-500"
+                class="bedside-artist-marquee min-w-0 flex-1"
+            />
+            <div
+                v-if="player.nowPlaying?.enqueuedById"
+                class="bedside-req-by shrink-0 translate-y-[1px] max-w-[min(11rem,48%)] truncate text-right font-mono text-[clamp(0.5rem,1.45dvh,0.72rem)] leading-tight text-medical-500"
+            >
               REQ_BY {{ userStore.resolveName(player.nowPlaying.enqueuedById, player.nowPlaying.enqueuedByName) }}
-            </template>
+            </div>
           </div>
         </div>
 
