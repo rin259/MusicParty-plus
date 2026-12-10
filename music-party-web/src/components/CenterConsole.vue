@@ -189,7 +189,7 @@
         </div>
 
         <!-- 歌词：固定紧凑高度，仅显示上句 / 当前句 / 下句并居中对齐，采用与横屏沉浸一致的 Bloom 滚动（无模糊） -->
-        <div v-if="parsedLyrics.length" class="mx-auto w-full max-w-[min(20rem,calc(100%-1.5rem))] border border-medical-200 bg-surface-1/85 px-3 py-2.5">
+        <div v-if="parsedLyrics.length" data-portrait-lyric-box class="mx-auto w-full max-w-[min(20rem,calc(100%-1.5rem))] border border-medical-200 bg-surface-1/85 px-3 py-2.5">
           <div class="mb-1.5 flex items-center justify-between font-mono text-[9px] tracking-[0.16em] text-medical-500">
             <span>LYRICS</span><span>SYNC</span>
           </div>
@@ -220,6 +220,12 @@
         </div>
 
         <div v-else-if="!player.nowPlaying" class="text-center font-mono text-[10px] tracking-[0.16em] text-medical-500">IDLE · 等待下一首</div>
+
+        <!-- 竖屏音量调整：与歌词框同宽对齐，竖屏正常与竖屏沉浸均可用 -->
+        <PlayerControl
+            variant="portrait-volume"
+            class="mx-auto w-full max-w-[min(20rem,calc(100%-1.5rem))]"
+        />
       </div>
       </div>
     </div>

@@ -53,6 +53,39 @@
     </span>
   </div>
 
+  <!-- 竖屏模式精简音量栏：静音切换 + 复用音量滑块 + 百分比，位于歌词框下方并与其左右对齐 -->
+  <div
+      v-else-if="variant === 'portrait-volume'"
+      data-bedside-interactive
+      data-portrait-volume
+      class="portrait-volume-controls flex w-full items-center gap-2"
+  >
+    <button
+        type="button"
+        @click="toggleMute"
+        class="flex h-9 w-7 shrink-0 items-center justify-start text-medical-600 transition-colors hover:text-accent-text"
+        :aria-label="ui.volume > 0 ? '静音' : '取消静音'"
+    >
+      <Volume2 v-if="ui.volume > 0.5" class="h-4 w-4" />
+      <Volume1 v-else-if="ui.volume > 0" class="h-4 w-4" />
+      <VolumeX v-else class="h-4 w-4" />
+    </button>
+
+    <input
+        type="range"
+        min="0"
+        max="1"
+        step="0.01"
+        v-model.number="ui.volume"
+        class="mp-range min-w-[68px] flex-1"
+        aria-label="音量"
+    />
+
+    <span class="min-w-[2.5rem] shrink-0 text-right font-mono text-xs tabular-nums text-medical-500">
+      {{ Math.round(ui.volume * 100) }}%
+    </span>
+  </div>
+
   <div v-else class="bg-surface-1 border-t border-medical-200 flex flex-col md:flex-row md:items-center px-3 md:px-8 pt-1.5 pb-1.5 md:py-0 md:min-h-24 relative z-50 shadow-lg">
     <div class="flex w-full items-center md:contents">
     <!-- 封面 -->
