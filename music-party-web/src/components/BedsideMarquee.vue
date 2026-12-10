@@ -1,7 +1,8 @@
 <template>
   <div
       ref="containerRef"
-      class="bedside-marquee relative flex w-full min-w-0 items-center overflow-hidden"
+      class="bedside-marquee relative flex min-w-0 items-center overflow-hidden"
+      :class="fitContent ? 'w-auto' : 'w-full'"
       :style="maskStyle"
       :data-overflow="overflowPx > 1 ? 'true' : 'false'"
       :data-marquee-edge="edge"
@@ -25,6 +26,7 @@ const props = defineProps({
     text: { type: String, default: '' },
     tag: { type: String, default: 'div' },
     textClass: { type: String, default: '' },
+    fitContent: { type: Boolean, default: false },
     speed: { type: Number, default: 34 },
     dwellMs: { type: Number, default: 1500 }
 });
