@@ -500,7 +500,8 @@ export function createMockRoomPlugin() {
                         lrc: found?.lyric ?? TRACK_1_LRC,
                         tlyric: found?.tlyric ?? '',
                         yrc: found?.yrc ?? '',
-                        ytlrc: found?.ytlrc ?? ''
+                        ytlrc: found?.ytlrc ?? '',
+                        ttml: ''
                     });
                 }
                 if (path === '/api/sources/health') {
