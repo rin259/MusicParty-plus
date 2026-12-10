@@ -7,6 +7,7 @@ import org.springframework.stereotype.Component;
 import org.thornex.musicparty.config.AppProperties;
 import org.thornex.musicparty.service.ChatService;
 import org.thornex.musicparty.service.LocalCacheService;
+import org.thornex.musicparty.service.LyricService;
 import org.thornex.musicparty.service.MusicPlayerService;
 import org.thornex.musicparty.service.MusicQueueManager;
 import org.thornex.musicparty.service.UserService;
@@ -38,6 +39,7 @@ public class RoomFactory {
     private final ApplicationEventPublisher eventPublisher;
     private final SimpMessagingTemplate messagingTemplate;
     private final StreamTokenService streamTokenService;
+    private final LyricService lyricService;
 
     public RoomFactory(List<IMusicApiService> apiServices,
                        LocalCacheService localCacheService,
@@ -45,7 +47,8 @@ public class RoomFactory {
                        AppProperties appProperties,
                        ApplicationEventPublisher eventPublisher,
                        @Lazy SimpMessagingTemplate messagingTemplate,
-                       StreamTokenService streamTokenService) {
+                       StreamTokenService streamTokenService,
+                       LyricService lyricService) {
         this.apiServices = apiServices;
         this.localCacheService = localCacheService;
         this.liveStreamService = liveStreamService;
@@ -53,6 +56,7 @@ public class RoomFactory {
         this.eventPublisher = eventPublisher;
         this.messagingTemplate = messagingTemplate;
         this.streamTokenService = streamTokenService;
+        this.lyricService = lyricService;
     }
 
     public RoomRuntime create(String roomId) {
@@ -61,7 +65,7 @@ public class RoomFactory {
         UserService users = new UserService(publisher, 45, roomId);
         MusicQueueManager queue = new MusicQueueManager(appProperties);
         MusicPlayerService player = new MusicPlayerService(apiServices, users, localCacheService,
-                liveStreamService, queue, publisher, appProperties, roomId);
+                liveStreamService, queue, publisher, appProperties, roomId, lyricService);
         player.init();
 
         List<ChatCommand> commands = new ArrayList<>();

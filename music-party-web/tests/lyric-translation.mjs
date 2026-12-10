@@ -237,6 +237,31 @@ try {
     await page.waitForFunction(() => document.querySelectorAll('.lyric-stage-row[data-translation="true"]').length === 0);
     await wordSyncCheckbox.uncheck();
     await page.waitForFunction(() => document.querySelectorAll('.lyric-stage-row[data-active="true"] .word-sync-token').length === 0);
+
+    // Lyric time offset adjustments: unbounded +0.5s / -0.5s / reset, plus live advance check
+    const offsetMinusBtn = dialog.getByRole('button', { name: '歌词延后 0.5 秒', exact: true });
+    const offsetPlusBtn = dialog.getByRole('button', { name: '歌词提前 0.5 秒', exact: true });
+    const offsetResetBtn = dialog.locator('button:has-text("还原")');
+    const offsetReadout = dialog.locator('[data-lyric-offset-value]');
+    assert.equal(await offsetReadout.textContent(), '0.0s');
+    assert.equal(await offsetResetBtn.isDisabled(), true);
+
+    const activeTextBeforeOffset = await page.locator('.lyric-stage-row[data-active="true"]').first().textContent();
+    for (let i = 0; i < 10; i++) await offsetPlusBtn.click();
+    assert.equal(await offsetReadout.textContent(), '+5.0s', 'Lyric offset must support arbitrary positive adjustments');
+    assert.equal(await offsetResetBtn.isDisabled(), false);
+    await page.waitForTimeout(100);
+    const activeTextAfterPlus = await page.locator('.lyric-stage-row[data-active="true"]').first().textContent();
+    assert.notEqual(activeTextAfterPlus, activeTextBeforeOffset, 'Positive lyric offset (+5.0s) must advance active lyric line');
+
+    for (let i = 0; i < 14; i++) await offsetMinusBtn.click();
+    assert.equal(await offsetReadout.textContent(), '-2.0s', 'Lyric offset must support arbitrary negative adjustments');
+    await offsetResetBtn.click();
+    assert.equal(await offsetReadout.textContent(), '0.0s');
+    assert.equal(await offsetResetBtn.isDisabled(), true);
+
+    await offsetPlusBtn.click();
+    assert.equal(await offsetReadout.textContent(), '+0.5s');
     assert.equal(await page.evaluate(() => localStorage.getItem('mp_lyric_settings')), null, 'Preview must not persist');
 
     // Escape cancels preview and restores both translations and word-sync tokens
@@ -247,16 +272,19 @@ try {
         && document.querySelectorAll('.lyric-stage-row[data-active="true"] .word-sync-token').length > 1
     );
 
-    // Uncheck both + Save persists across reload
+    // Uncheck both + adjust offset (-1.5s) + Save persists across reload
     await page.getByRole('button', { name: '自定义主题', exact: true }).click();
     await dialog.waitFor();
+    assert.equal(await offsetReadout.textContent(), '0.0s', 'Canceled offset preview must revert on reopen');
     await checkbox.uncheck();
     await wordSyncCheckbox.uncheck();
+    for (let i = 0; i < 3; i++) await offsetMinusBtn.click();
+    assert.equal(await offsetReadout.textContent(), '-1.5s');
     await dialog.getByRole('button', { name: '保存设置', exact: true }).click();
     await dialog.waitFor({ state: 'hidden' });
     assert.deepEqual(
         await page.evaluate(() => JSON.parse(localStorage.getItem('mp_lyric_settings'))),
-        { showTranslation: false, wordSynced: false }
+        { showTranslation: false, wordSynced: false, timeOffsetMs: -1500 }
     );
 
     await page.reload();
@@ -265,14 +293,16 @@ try {
     assert.equal(await page.locator('.lyric-stage-row[data-translation="true"]').count(), 0, 'Saved disabled translation must persist across reload');
     assert.equal(await page.locator('.lyric-stage-row[data-active="true"] .word-sync-token').count(), 0, 'Saved disabled word-sync must persist across reload');
 
-    // Reset default restores enabled state for both toggles
+    // Reset default restores enabled state for both toggles and 0.0s offset
     await page.getByRole('button', { name: '自定义主题', exact: true }).click();
     await dialog.waitFor();
     assert.equal(await checkbox.isChecked(), false);
     assert.equal(await wordSyncCheckbox.isChecked(), false);
+    assert.equal(await offsetReadout.textContent(), '-1.5s');
     await dialog.getByRole('contentinfo').getByRole('button', { name: '恢复默认', exact: true }).click();
     assert.equal(await checkbox.isChecked(), true);
     assert.equal(await wordSyncCheckbox.isChecked(), true);
+    assert.equal(await offsetReadout.textContent(), '0.0s');
     await dialog.getByRole('button', { name: '保存设置', exact: true }).click();
     await dialog.waitFor({ state: 'hidden' });
     await page.waitForFunction(() =>

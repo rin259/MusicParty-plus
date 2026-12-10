@@ -162,4 +162,32 @@ class PreparationWindowTest {
         verify(api, never()).prefetchMusic(anyString()); // cache scheduler owns execution of callbacks
         player.shutdown();
     }
+
+    @Test void preparationPrefetchesLyricsForQueuedAndCachedSongsImmediately() {
+        var props = new AppProperties(); props.setNetease(new AppProperties.NeteaseApiConfig());
+        props.setBilibili(new AppProperties.BilibiliApiConfig());
+        props.getPreparation().setWindowSize(4);
+        var queue = new MusicQueueManager(props);
+        var users = mock(UserService.class);
+        var alice = new UserSummary("alice", "s", "Alice", false);
+        when(users.getOnlineUserSummaries()).thenReturn(List.of(alice));
+        var cache = mock(LocalCacheService.class);
+        when(cache.getStatus("netease_186016")).thenReturn(CacheStatus.COMPLETED);
+        when(cache.getStatus("netease_1859245776")).thenReturn(CacheStatus.PENDING);
+        var api = mock(IMusicApiService.class); when(api.getPlatformName()).thenReturn("netease");
+        var lyricService = mock(LyricService.class);
+        var player = new MusicPlayerService(List.of(api), users, cache, mock(LiveStreamService.class), queue,
+                mock(ApplicationEventPublisher.class), props, "room", lyricService);
+        try {
+            queue.add(new Music("186016", "晴天", List.of("周杰伦"), 1000, "netease", ""), alice, QueueItemStatus.READY);
+            queue.add(new Music("1859245776", "STAY", List.of("Justin Bieber"), 1000, "netease", ""), alice, QueueItemStatus.PENDING);
+            player.broadcastQueueUpdate();
+            player.flushQueueUpdate();
+
+            verify(lyricService).prefetchLyric("netease", "186016");
+            verify(lyricService).prefetchLyric("netease", "1859245776");
+        } finally {
+            player.shutdown();
+        }
+    }
 }

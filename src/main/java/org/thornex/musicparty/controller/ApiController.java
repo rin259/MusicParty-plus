@@ -15,6 +15,7 @@ import org.thornex.musicparty.dto.ResolvedLink;
 import org.thornex.musicparty.dto.SourceHealth;
 import org.thornex.musicparty.exception.ApiRequestException;
 import org.thornex.musicparty.service.LinkResolverService;
+import org.thornex.musicparty.service.LyricService;
 import org.thornex.musicparty.service.SourceHealthService;
 
 import java.net.URI;
@@ -34,14 +35,17 @@ public class ApiController {
     private final AppProperties appProperties;
     private final SourceHealthService sourceHealthService;
     private final LinkResolverService linkResolverService;
+    private final LyricService lyricService;
 
     public ApiController(List<IMusicApiService> apiServices, AppProperties appProperties,
-                         SourceHealthService sourceHealthService, LinkResolverService linkResolverService) {
+                         SourceHealthService sourceHealthService, LinkResolverService linkResolverService,
+                         LyricService lyricService) {
         this.apiServiceMap = apiServices.stream()
                 .collect(Collectors.toMap(IMusicApiService::getPlatformName, Function.identity()));
         this.appProperties = appProperties;
         this.sourceHealthService = sourceHealthService;
         this.linkResolverService = linkResolverService;
+        this.lyricService = lyricService;
     }
 
     @GetMapping("/config")
@@ -192,7 +196,8 @@ public class ApiController {
 
     @GetMapping("/music/lyric/{platform}/{musicId}")
     public Mono<LyricResponse> getLyric(@PathVariable String platform, @PathVariable String musicId) {
-        return getService(platform).getLyricWithTranslation(musicId);
+        getService(platform);
+        return lyricService.getLyric(platform, musicId);
     }
 
     @GetMapping("/search/albums/{platform}/{keyword}")
