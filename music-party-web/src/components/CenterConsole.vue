@@ -312,11 +312,19 @@
     <!-- LAYER 3: 核心实体层 (封面) -->
     <div class="relative z-30 flex items-center justify-center pointer-events-auto">
       <div class="relative">
-        <div v-if="player.nowPlaying?.enqueuedById" class="absolute -top-5 right-0 text-[10px] font-mono text-accent-text flex items-center gap-2 z-20 select-none">
-          <span>REQ_BY</span>
-          <span class="font-bold text-medical-600 border-b border-medical-300 leading-tight">
-            {{ userStore.resolveName(player.nowPlaying.enqueuedById, player.nowPlaying.enqueuedByName) }}
-          </span>
+        <div
+            v-if="player.nowPlaying?.enqueuedById"
+            class="desktop-req-by absolute bottom-full right-0 z-20 mb-1.5 flex max-w-full items-center gap-2 font-mono text-[10px] text-accent-text select-none"
+            :title="userStore.resolveName(player.nowPlaying.enqueuedById, player.nowPlaying.enqueuedByName)"
+        >
+          <span class="shrink-0 whitespace-nowrap leading-tight">REQ_BY</span>
+          <BedsideMarquee
+              tag="span"
+              fit-content
+              :text="userStore.resolveName(player.nowPlaying.enqueuedById, player.nowPlaying.enqueuedByName)"
+              text-class="font-bold text-medical-600 border-b border-medical-300 leading-tight"
+              class="desktop-req-by-marquee"
+          />
         </div>
 
         <StudioCover
