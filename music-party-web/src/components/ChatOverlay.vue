@@ -167,11 +167,6 @@
             <Send class="w-4 h-4" />
           </button>
         </div>
-
-        <!-- System Tab 底部占位 -->
-        <div v-else class="h-6 bg-medical-50 border-t border-medical-200 flex items-center justify-center">
-          <span class="text-[10px] font-mono text-medical-500">SYSTEM LOG READ-ONLY</span>
-        </div>
       </div>
     </Transition>
   </Teleport>

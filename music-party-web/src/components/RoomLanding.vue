@@ -3,21 +3,14 @@
     <div class="mx-auto flex w-full max-w-6xl flex-col px-4 py-8 md:px-8 md:py-12 pt-[max(2rem,var(--inset-top))] pb-[max(2rem,var(--inset-bottom))] lg:h-full lg:min-h-0 lg:py-8">
       <header class="flex items-start justify-between gap-3 border-b border-medical-200 pb-4">
         <div class="min-w-0">
-          <div class="mb-2 flex items-center gap-2.5">
+          <div class="flex items-center gap-2.5">
             <div class="h-3.5 w-3.5 bg-accent"></div>
             <h1 class="m-0 text-2xl font-bold tracking-tighter md:text-3xl">MUSIC PARTY</h1>
           </div>
-          <p class="m-0 font-mono text-[10px] tracking-[0.18em] text-medical-500">
-            选择或创建一个房间
-          </p>
         </div>
         <div class="flex items-center gap-2">
           <button type="button" class="flex h-11 w-11 items-center justify-center border border-medical-200 bg-surface-1 text-medical-600 hover:border-accent hover:text-accent-text" aria-label="使用说明" title="使用说明" @click="$emit('open-about')"><CircleHelp class="h-4 w-4" /></button>
           <button type="button" class="flex h-11 w-11 items-center justify-center border border-medical-200 bg-surface-1 text-medical-600 hover:border-accent hover:text-accent-text" aria-label="自定义主题" title="自定义主题" @click="appearanceStore.open"><Palette class="h-4 w-4" /></button>
-          <div class="hidden md:block">
-          <div class="font-mono text-[9px] tracking-[0.16em] text-medical-500">DEVICE</div>
-          <div class="font-mono text-[10px] text-medical-600">{{ deviceShort }}</div>
-          </div>
         </div>
       </header>
 
@@ -52,9 +45,6 @@
               <h2 class="m-0 font-mono text-[10px] tracking-[0.18em] text-medical-500">名字</h2>
               <span v-if="hasName" class="font-mono text-[9px] text-accent-text">READY</span>
             </div>
-            <p class="mb-2 text-[11px] leading-relaxed text-medical-600">
-              只加入别人的房间可以先不起名。
-            </p>
             <div class="flex gap-1.5">
               <input
                   v-model="nameDraft"
@@ -115,9 +105,6 @@
               <Plus class="h-4 w-4" />
               {{ busy ? 'CREATING...' : 'CREATE & ENTER' }}
             </button>
-            <div v-if="!hasName" class="mt-2 font-mono text-[10px] text-medical-500">
-              先在上面保存一个名字才能创建。
-            </div>
           </section>
 
           <!-- 加入 -->
@@ -143,7 +130,6 @@
       </div>
 
       <footer class="mt-10 border-t border-medical-200 pt-3 font-mono text-[10px] leading-relaxed tracking-[0.12em] text-medical-500">
-        DEVICE PROFILE {{ deviceShort }} · 清空浏览器存储会丢失房主身份 · 房间码即邀请凭证 ·
         <button type="button" class="font-mono text-[10px] tracking-[0.12em] text-accent-text hover:underline" @click="$emit('open-about')">使用说明 / ABOUT</button>
       </footer>
     </div>

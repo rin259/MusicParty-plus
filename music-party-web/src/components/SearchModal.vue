@@ -127,7 +127,6 @@
           <div class="flex-1 overflow-y-auto p-2 space-y-2">
             <!-- 未绑定 -->
             <div v-if="!bindings[platform]" class="p-4 border border-dashed border-medical-300 bg-medical-50">
-              <div class="text-xs text-medical-500 mb-2 text-center font-sans">{{ platform === 'soundcloud' ? '绑定公开主页以获取公开 Sets' : '绑定用户以获取用户歌单' }}</div>
               <!-- 一键绑定：完整 OAuth 授权，身份由服务端确认 -->
               <button
                   v-if="platform === 'soundcloud' && scOauthConfigured"
@@ -144,9 +143,6 @@
               <div class="flex gap-1">
                 <input v-model="searchUserKeyword" @keyup.enter="searchUser" :placeholder="platform === 'soundcloud' ? '粘贴主页/短链，或 @handle' : '搜索用户名'" aria-label="搜索用户" class="flex-1 min-w-0 min-h-11 bg-surface-1 border border-medical-200 p-2 text-sm outline-none focus:border-accent font-sans text-medical-900 placeholder:text-medical-500" />
                 <button @click="searchUser" :disabled="isSearchingUser || !searchUserKeyword.trim()" class="flex items-center justify-center w-11 h-11 bg-accent hover:bg-accent-hover transition-colors flex-shrink-0 disabled:opacity-50" aria-label="搜索用户"><Search class="w-4 h-4 text-accent-fg"/></button>
-              </div>
-              <div v-if="platform === 'soundcloud'" class="mt-1.5 text-[10px] leading-relaxed text-medical-500 font-sans">
-                支持 <span class="font-mono">soundcloud.com/用户名</span>、带 /sets/ 的歌单链接、<span class="font-mono">on.soundcloud.com</span> 短链，或直接输入 @handle。
               </div>
               <div v-if="userSearchAttempted && !isSearchingUser && userSearchResults.length === 0" class="mt-2 text-xs text-danger font-sans">
                 没找到这个用户。主页未公开、链接复制错了，或该账号已注销都可能造成这个结果。
@@ -287,13 +283,10 @@
 
             <!-- 歌曲列表渲染 -->
             <div v-if="listMode === 'search' || listMode === 'playlist'" class="space-y-1">
-              <!-- 零态 vs 真·无结果：未查询时显示「能做什么」，只有搜过之后才说「没找到」 -->
-              <div v-if="displayedSongs.length === 0 && !loading" class="text-center py-10 px-6">
+              <!-- 零态 vs 真·无结果：未查询时仅在有历史搜索时显示，只有搜过之后才说「没找到」 -->
+              <div v-if="displayedSongs.length === 0 && !loading && (lastQuery || playlistKeyword || recentSearches.length)" class="text-center py-10 px-6">
                 <template v-if="!lastQuery && !playlistKeyword">
-                  <div class="font-mono text-[10px] tracking-[0.16em] text-medical-500">
-                    ENTER A QUERY · 输入歌名、歌手，或粘贴链接
-                  </div>
-                  <div v-if="recentSearches.length" class="mt-5">
+                  <div>
                     <div class="font-mono text-[9px] tracking-[0.14em] text-medical-500 mb-2">RECENT</div>
                     <div class="flex flex-wrap justify-center gap-2">
                       <button
@@ -305,15 +298,9 @@
                       >{{ q }}</button>
                     </div>
                   </div>
-                  <div class="mt-5 text-sm text-medical-600 leading-relaxed">
-                    一次查 {{ enabledPlatforms.length }} 个源；也可以粘贴网易云 / B站 / YouTube / SoundCloud 链接，或输入 BV 号。
-                  </div>
                 </template>
                 <template v-else>
-                  <div class="font-mono text-xs text-medical-500 mb-2">{{ playlistKeyword ? 'NO MATCHES FOUND' : 'NO RESULTS' }}</div>
-                  <div class="text-sm text-medical-600 leading-relaxed">
-                    {{ playlistKeyword ? '换个关键词，或清空筛选再看整张歌单。' : '换个关键词试试；或切到「全部」同时查多个源，也可以直接粘贴链接。' }}
-                  </div>
+                  <div class="font-mono text-xs text-medical-500">{{ playlistKeyword ? 'NO MATCHES FOUND' : 'NO RESULTS' }}</div>
                 </template>
               </div>
               <div
@@ -365,10 +352,7 @@
             <!-- 加载更多 / 结束 -->
             <div v-if="listMode === 'search' && !albumSearchMode" class="py-4 text-center">
               <div v-if="(loading || isLoadingMoreSearch) && songs.length > 0" class="flex items-center justify-center gap-1.5 font-mono text-[9px] tracking-[0.14em] text-accent-text"><SignalLight active tick />LOADING MORE</div>
-              <div v-else-if="platform === 'all' && songs.length > 0" class="text-[10px] font-mono tracking-[0.16em] text-medical-500">
-                {{ summary.merged }} MERGED FROM {{ summary.hits }} HITS · 选择单个源可继续翻页
-              </div>
-              <div v-else-if="!hasMoreSearch && songs.length > 0" class="text-xs font-mono text-medical-500">-- END OF RESULTS --</div>
+              <div v-else-if="platform !== 'all' && !hasMoreSearch && songs.length > 0" class="text-xs font-mono text-medical-500">-- END OF RESULTS --</div>
             </div>
 
             <!-- 加载更多 -->

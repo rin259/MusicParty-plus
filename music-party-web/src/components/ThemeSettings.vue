@@ -4,7 +4,6 @@
       <header class="flex shrink-0 items-center justify-between gap-3 border-b border-medical-200 px-4 py-3 md:px-5">
         <div class="min-w-0">
           <h2 id="theme-settings-title" class="m-0 text-lg font-bold">外观与主题</h2>
-          <p class="mt-1 text-xs text-medical-500">改了马上能看到；保存后只对这台设备生效。</p>
         </div>
         <button type="button" autofocus class="flex h-11 w-11 shrink-0 items-center justify-center text-medical-600 hover:bg-medical-100" aria-label="关闭主题设置" @click="appearance.cancel"><X class="h-5 w-5" /></button>
       </header>
@@ -16,7 +15,6 @@
           <div class="grid grid-cols-2 gap-2">
             <button v-for="item in appearances" :key="item.id" type="button" :aria-pressed="draft.appearance === item.id" class="flex min-h-11 items-center justify-center border px-2 text-xs font-bold" :class="selected(draft.appearance === item.id)" @click="draft.appearance = item.id; preview()">{{ item.label }}</button>
           </div>
-          <p class="mt-2 text-xs text-medical-500">外观只换版式和圆角，颜色照下面自定义。</p>
         </fieldset>
 
         <fieldset class="min-w-0">
@@ -24,7 +22,6 @@
           <div class="grid grid-cols-3 gap-2">
             <button v-for="item in modes" :key="item.value" type="button" :aria-pressed="draft.mode === item.value" class="flex min-h-11 items-center justify-center gap-1.5 border px-2 text-xs font-bold" :class="selected(draft.mode === item.value)" @click="draft.mode = item.value; preview()"><component :is="item.icon" class="h-4 w-4 shrink-0" />{{ item.label }}</button>
           </div>
-          <p class="mt-2 text-xs text-medical-500">当前为{{ appearance.resolvedMode === 'dark' ? '深色' : '浅色' }}，跟随系统会自动响应设备外观变化。</p>
         </fieldset>
 
         <section aria-labelledby="typography-settings-title" class="border-t border-medical-200 pt-5">
@@ -56,14 +53,12 @@
               </label>
             </div>
           </div>
-          <p class="mt-1.5 text-xs leading-relaxed text-medical-600">支持读取本机列表、导入字体文件（.ttf/.otf/.woff/.woff2，仅存本机浏览器）或直接输入字体名；输入时仅自动匹配本地字体，点击「搜索匹配」再按「本地字体 › fonts.loli.net › ZeoSeven」查询在线索引。界面、等宽（遥测与时间码）与歌词字体可独立设置。</p>
           <p v-if="localFontNotice" class="mt-2 border border-medical-200 bg-medical-50 px-2.5 py-2 text-xs text-medical-600">{{ localFontNotice }}</p>
           <p v-if="uploadFontNotice" class="mt-2 border border-medical-200 bg-medical-50 px-2.5 py-2 text-xs text-medical-600">{{ uploadFontNotice }}</p>
 
           <div v-if="uploadedFonts.length" class="mt-3 border border-medical-200 bg-medical-50 p-3">
             <div class="mb-2 flex items-center justify-between gap-2">
               <span class="text-xs font-bold text-medical-800">已导入字体文件 ({{ uploadedFonts.length }})</span>
-              <span class="text-[11px] text-medical-500">仅保存在本浏览器</span>
             </div>
             <div class="space-y-1.5">
               <div
@@ -194,7 +189,6 @@
 
         <section aria-labelledby="wallpaper-settings-title" class="border-t border-medical-200 pt-5">
           <h3 id="wallpaper-settings-title" class="text-sm font-bold">壁纸模式</h3>
-          <p class="mt-1.5 text-xs leading-relaxed text-medical-600">死区是从屏幕边缘向内的偏移。鼠标越过死区、进入反应距离内时，对应栏会展开。</p>
           <fieldset v-for="metric in wallpaperMetrics" :key="metric.key" class="mt-4 min-w-0 border border-medical-200 bg-medical-50 px-3 pb-3">
             <legend class="px-1 text-xs font-bold">{{ metric.label }}</legend>
             <label class="mb-2 flex min-h-9 w-fit cursor-pointer items-center gap-2 text-xs font-medium text-medical-700">
@@ -228,7 +222,6 @@
             <h3 id="visualizer-settings-title" class="text-sm font-bold">可视化增益</h3>
             <span class="font-mono text-xs font-bold tabular-nums text-accent-text">{{ visualizerDraft.gain.toFixed(2) }}×</span>
           </div>
-          <p class="mt-1.5 text-xs leading-relaxed text-medical-600">调节圆环波前、背景点光源与频谱字标对音乐能量的响应灵敏度，拖动即可实时预览。</p>
           <div class="mt-3 flex items-center gap-3 border border-medical-200 bg-medical-50 px-3 py-2">
             <span class="font-mono text-[10px] text-medical-500">{{ MIN_VISUALIZER_GAIN.toFixed(1) }}×</span>
             <input
@@ -262,7 +255,6 @@
             <button type="button" :aria-pressed="draft.source === 'manual'" class="min-h-11 border px-3 text-xs font-bold" :class="selected(draft.source === 'manual')" @click="draft.source = 'manual'; preview()">手动配色</button>
             <button type="button" :aria-pressed="draft.source === 'monet'" class="min-h-11 border px-3 text-xs font-bold" :class="selected(draft.source === 'monet')" @click="draft.source = 'monet'; preview()">Monet · 跟随封面</button>
           </div>
-          <p class="mt-2 text-xs leading-relaxed text-medical-500">Monet 用 Material You 的 HCT 色调板为封面生成强调色和轻微染色的背景。封面不支持取色时使用下方颜色作为种子；不上传图片，不影响播放。</p>
           <p v-if="draft.source === 'monet'" class="mt-2 flex items-center gap-2 text-xs text-accent-text"><span class="h-3 w-3 shrink-0 bg-accent" aria-hidden="true"></span>{{ appearance.snapshot.monetAccent ? `封面种子 ${appearance.snapshot.monetAccent.toUpperCase()}` : '当前使用手动种子，等待可读取的封面' }}</p>
         </fieldset>
 
@@ -279,7 +271,6 @@
           <div class="grid gap-3 sm:grid-cols-2">
             <ThemeColorField v-for="field in surfaces" :key="field.mode + field.key" v-model="draft[field.mode][field.key]" :label="field.label" @update:model-value="preview" />
           </div>
-          <p class="mt-2 text-xs leading-relaxed text-medical-500">两种模式独立保存。极端亮度会自动校正，文字与悬停色保持可读；错误、警告、成功保留各自的语义色。</p>
         </fieldset>
 
         <section aria-label="主题预览" class="border border-medical-200 bg-medical-50 p-3">
@@ -290,8 +281,7 @@
 
         <details class="border-t border-medical-200 pt-3">
           <summary class="flex min-h-11 cursor-pointer items-center text-sm font-bold">导入／导出主题</summary>
-          <p class="my-2 text-xs text-medical-500">JSON 只包含配色与字体，不含账号、房间或歌曲信息。导入后先预览，再点保存。</p>
-          <label class="block text-xs text-medical-600" for="theme-json">主题 JSON</label>
+          <label class="mt-2 block text-xs text-medical-600" for="theme-json">主题 JSON</label>
           <textarea id="theme-json" v-model="jsonDraft" rows="5" spellcheck="false" class="mt-1 w-full resize-y border border-medical-200 bg-medical-50 p-2 font-mono text-xs text-medical-900" placeholder="粘贴主题 JSON"></textarea>
           <div class="mt-2 flex flex-wrap gap-2">
             <button type="button" class="min-h-11 border border-medical-200 px-3 text-xs font-bold hover:border-accent" @click="importJson(jsonDraft)">预览导入</button>

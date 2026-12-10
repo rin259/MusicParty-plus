@@ -190,9 +190,6 @@
 
         <!-- 歌词：固定紧凑高度，仅显示上句 / 当前句 / 下句并居中对齐，采用与横屏沉浸一致的 Bloom 滚动（无模糊） -->
         <div v-if="parsedLyrics.length" class="mx-auto w-full max-w-[min(20rem,calc(100%-1.5rem))] border border-medical-200 bg-surface-1/85 px-3 py-2.5">
-          <div class="mb-1.5 flex items-center justify-between font-mono text-[9px] tracking-[0.16em] text-medical-500">
-            <span>LYRICS</span><span>SYNC</span>
-          </div>
           <div class="h-[clamp(5rem,14vh,7.5rem)] w-full">
             <BedsideLyrics
                 variant="portrait"
@@ -260,8 +257,8 @@
       <!-- 左侧：同步歌词 -->
       <!-- 桌面同时钉住上下沿：只让歌词区自己缩，LYRIC_SYSTEM 标题不会被内容顶出视口 -->
       <div class="console-lyrics absolute font-mono transition-all duration-300">
-        <div class="console-lyrics-head text-[10px] text-accent-text mb-1 tracking-widest border-b border-accent/30 pb-1">
-          {{ parsedLyrics.length ? 'LYRIC_SYSTEM' : (player.nowPlaying ? 'TRACK_DATA · NO LYRIC' : 'TRACK_DATA') }}
+        <div v-if="parsedLyrics.length === 0" class="console-lyrics-head text-[10px] text-accent-text mb-1 tracking-widest border-b border-accent/30 pb-1">
+          {{ player.nowPlaying ? 'TRACK_DATA · NO LYRIC' : 'TRACK_DATA' }}
         </div>
         <div class="console-lyrics-body space-y-1 text-xs font-normal leading-tight flex flex-col justify-end">
           <template v-if="parsedLyrics.length === 0">

@@ -114,13 +114,6 @@ onMounted(loadStatus);
       </button>
     </div>
 
-    <p v-if="isSoundCloud" class="m-0 font-mono text-[10px] leading-relaxed text-medical-500">
-      授权后搜索与歌单使用你自己的 SoundCloud 账号；未配置 OAuth 时回退到公开搜索。
-    </p>
-    <p v-else class="m-0 font-mono text-[10px] leading-relaxed text-medical-500">
-      YouTube 取流所需的 cookies 在下方「YouTube 取流」面板维护。
-    </p>
-
     <p v-if="error" role="alert" class="m-0 text-[11px] text-danger">{{ error }}</p>
     <p v-if="notice" role="status" class="m-0 text-[11px] text-success">{{ notice }}</p>
   </div>

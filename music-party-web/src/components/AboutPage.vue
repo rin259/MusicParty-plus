@@ -6,9 +6,6 @@
         <div class="min-w-0">
           <div class="mb-3 h-3 w-3 bg-accent"></div>
           <h1 class="m-0 text-3xl font-bold tracking-tighter md:text-4xl">MUSIC PARTY</h1>
-          <p class="mt-2 font-mono text-[10px] tracking-[0.24em] text-medical-500">
-            ABOUT · MANUAL · CREDITS
-          </p>
         </div>
         <button
             type="button"
@@ -46,7 +43,6 @@
                 rel="noopener noreferrer"
                 class="mt-1.5 flex items-center gap-1.5 break-all font-mono text-[10px] text-accent-text hover:underline"
             >{{ REPO_LABEL }}<ExternalLink class="h-3 w-3 flex-shrink-0" aria-hidden="true" /></a>
-            <p class="mt-2 text-[11px] leading-relaxed text-medical-600">欢迎提交 issue 与 pull request。</p>
           </div>
         </div>
 

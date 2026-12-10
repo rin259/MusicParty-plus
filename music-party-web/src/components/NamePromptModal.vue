@@ -1,15 +1,11 @@
 <!-- File: music-party-web/src/components/NamePromptModal.vue -->
 <template>
   <div v-if="userStore.showNameModal" class="fixed inset-x-0 top-[var(--inset-top)] bottom-[var(--inset-bottom)] z-[110] bg-scrim/90 backdrop-blur-sm flex items-center justify-center p-4">
-    <div ref="dialogRef" role="dialog" aria-modal="true" aria-labelledby="name-modal-title" aria-describedby="name-modal-help" class="bg-surface-1 p-6 w-[calc(100vw-2rem)] max-w-sm max-h-[calc(100dvh-2rem)] overflow-y-auto chamfer-br shadow-2xl relative mp-scroll">
+    <div ref="dialogRef" role="dialog" aria-modal="true" aria-labelledby="name-modal-title" class="bg-surface-1 p-6 w-[calc(100vw-2rem)] max-w-sm max-h-[calc(100dvh-2rem)] overflow-y-auto chamfer-br shadow-2xl relative mp-scroll">
       <!-- 装饰条 -->
       <div class="absolute top-0 left-0 w-full h-0.5 bg-accent"></div>
 
-      <h2 id="name-modal-title" class="text-xl font-bold text-medical-900 mb-2">IDENTIFICATION REQUIRED</h2>
-      <p id="name-modal-help" class="text-xs font-sans text-medical-500 mb-6 leading-relaxed">
-        在操作之前，先给自己取个名字吧<br>
-        也可以在用户列表中点击自己的名字重命名
-      </p>
+      <h2 id="name-modal-title" class="text-xl font-bold text-medical-900 mb-4">IDENTIFICATION REQUIRED</h2>
 
       <input
           v-model="inputName"
