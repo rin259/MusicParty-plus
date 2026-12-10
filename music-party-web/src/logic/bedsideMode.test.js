@@ -189,16 +189,20 @@ test('groupBilingualLyrics keeps same-timestamp originals separate when isTransl
     });
 });
 
-test('groupBilingualLyrics preserves word-synced words and duration on primary group', () => {
+test('groupBilingualLyrics preserves word-synced words, duration, and isIntro on primary group', () => {
     const words = [{ time: 2000, duration: 400, text: 'Hello ' }, { time: 2400, duration: 600, text: 'world' }];
     const groups = groupBilingualLyrics([
+        { id: 'intro-dots', time: 0, text: '· · ·', isTranslation: false, isIntro: true },
         { id: '0', time: 2000, duration: 1000, text: 'Hello world', words, isTranslation: false },
         { id: '0-tr', time: 2000, text: '你好世界', isTranslation: true }
     ]);
-    assert.equal(groups.length, 1);
-    assert.deepEqual(groups[0].words, words);
-    assert.equal(groups[0].duration, 1000);
-    assert.equal(groups[0].secondary, '你好世界');
+    assert.equal(groups.length, 2);
+    assert.equal(groups[0].isIntro, true);
+    assert.equal(groups[0].primary, '· · ·');
+    assert.equal(groups[1].isIntro, undefined);
+    assert.deepEqual(groups[1].words, words);
+    assert.equal(groups[1].duration, 1000);
+    assert.equal(groups[1].secondary, '你好世界');
 });
 
 test('computeBedsideLyricVisuals sharpens active line and monotonically blurs distant lines', () => {
@@ -240,6 +244,11 @@ test('computeCenteredLyricTargets centers active row at 0 and stacks neighbors s
     assert.deepEqual(
         computeCenteredLyricTargets([{ distance: -1 }, { distance: 0 }, { distance: 1 }], [18, 36, 18], 10),
         [-37, 0, 37]
+    );
+    // Intro before first lyric: center slot (y = 0) stays open and upcoming rows sit below center
+    assert.deepEqual(
+        computeCenteredLyricTargets([{ distance: 1 }, { distance: 2 }], [20, 20], 10),
+        [30, 60]
     );
 });
 

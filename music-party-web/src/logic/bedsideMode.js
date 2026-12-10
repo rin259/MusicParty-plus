@@ -138,6 +138,9 @@ export function groupBilingualLyrics(lines) {
             group.words = first.words;
             group.duration = first.duration;
         }
+        if (first.isIntro) {
+            group.isIntro = true;
+        }
         groups.push(group);
         i = j;
     }
@@ -168,8 +171,19 @@ export function computeCenteredLyricTargets(slice, heights, rowGapPx = 18) {
     const gap = Math.max(0, Number(rowGapPx) || 0);
     const targets = new Array(n).fill(0);
     const centerPos = slice.findIndex(item => item.distance === 0);
-    const pivot = centerPos >= 0 ? centerPos : 0;
     const h = (i) => Math.max(0, Number(heights?.[i]) || 0);
+
+    if (centerPos < 0 && (Number(slice[0]?.distance) || 0) > 0) {
+        let downCursor = h(0) * 0.5;
+        for (let i = 0; i < n; i++) {
+            downCursor += gap + h(i) * 0.5;
+            targets[i] = downCursor;
+            downCursor += h(i) * 0.5;
+        }
+        return targets;
+    }
+
+    const pivot = centerPos >= 0 ? centerPos : 0;
 
     targets[pivot] = 0;
 

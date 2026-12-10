@@ -21,6 +21,14 @@
       :class="viewportClass"
   >
     <div
+        v-if="isIntroWaiting"
+        data-intro="true"
+        class="flex items-start justify-center font-bold text-medical-900 md:justify-start"
+    >
+      <span class="mr-2 hidden shrink-0 animate-pulse font-mono text-[10px] leading-tight text-accent-text md:inline">&gt;</span>
+      <span>· · ·</span>
+    </div>
+    <div
         v-for="item in renderedItems"
         :key="item.id"
         :ref="el => setRowEl(item.id, el)"
@@ -92,16 +100,17 @@ const setRowEl = (id, el) => {
 };
 
 // --- Compact (mobile) computeds ---
+const isIntroWaiting = computed(() => props.lines.length > 0 && props.activeIndex < 0);
+
 const compactCurrentLine = computed(() => {
-    if (!props.lines.length) return '';
-    const idx = props.activeIndex;
-    return (idx < 0 ? props.lines[0] : props.lines[idx])?.text || '';
+    if (!props.lines.length || props.activeIndex < 0) return '';
+    return props.lines[props.activeIndex]?.text || '';
 });
 
 const compactNextLine = computed(() => {
     if (!props.lines.length) return '';
-    const idx = Math.max(0, props.activeIndex);
-    return props.lines[idx + 1]?.text || '';
+    if (props.activeIndex < 0) return props.lines[0]?.text || '';
+    return props.lines[props.activeIndex + 1]?.text || '';
 });
 
 const compactCurrentKey = computed(() => `${props.trackKey}:${props.activeIndex}:${compactCurrentLine.value}`);
@@ -113,9 +122,7 @@ const activeSlice = computed(() => {
     if (!list.length) return [];
     const idx = props.activeIndex;
     if (idx < 0) {
-        let end = Math.min(3, list.length);
-        if (end < list.length && list[end]?.isTranslation) end++;
-        return list.slice(0, end);
+        return [];
     }
     let start = Math.max(0, idx - props.maxHistory);
     if (start < idx && list[start]?.isTranslation) {
@@ -299,7 +306,14 @@ async function syncLayout({ instant = false, prevSlice = [] } = {}) {
         springs.clear();
         exitingIds.value = new Map();
         prevVisibleSlice = [];
-        applyViewportMetrics([]);
+        const el = viewportRef.value;
+        if (isIntroWaiting.value && el) {
+            el.style.height = '';
+            el.style.webkitMaskImage = 'none';
+            el.style.maskImage = 'none';
+        } else {
+            applyViewportMetrics([]);
+        }
         return;
     }
 
@@ -469,7 +483,8 @@ watch(
         onCleanup(() => { cancelled = true; });
         const prevSlice = prevVisibleSlice;
         const trackChanged = nextTrack !== lastTrackKey || nextLines !== lastLines;
-        const mode = resolveLyricTransition(lastActiveIndex, nextIdx, { trackChanged });
+        const isIntroEnter = !trackChanged && lastActiveIndex < 0 && nextIdx >= 0 && nextIdx <= 2;
+        const mode = isIntroEnter ? 'bloom' : resolveLyricTransition(lastActiveIndex, nextIdx, { trackChanged });
         lastActiveIndex = nextIdx;
         lastTrackKey = nextTrack;
         lastLines = nextLines;
