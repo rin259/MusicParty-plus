@@ -5,6 +5,7 @@ import {
     normalizeLyricPayload,
     parseLyricsWithTranslation,
     parseYrcLyrics,
+    parseTtmlLyrics,
     computeWordProgress,
     isWordLit,
     parseStructuredLyrics,
@@ -16,7 +17,8 @@ test('normalizeLyricPayload handles strings, objects, and empty values', () => {
         lrc: '[00:01.00]Hello',
         tlyric: '',
         yrc: '',
-        ytlrc: ''
+        ytlrc: '',
+        ttml: ''
     });
     assert.deepEqual(
         normalizeLyricPayload({
@@ -24,17 +26,19 @@ test('normalizeLyricPayload handles strings, objects, and empty values', () => {
             tlyric: '[00:01.00]你好',
             yrc: '[1000,500](1000,500,0)Hello',
             ytlrc: '[00:01.00]你好',
+            ttml: '<tt></tt>',
             romalrc: 'ignored'
         }),
         {
             lrc: '[00:01.00]Hello',
             tlyric: '[00:01.00]你好',
             yrc: '[1000,500](1000,500,0)Hello',
-            ytlrc: '[00:01.00]你好'
+            ytlrc: '[00:01.00]你好',
+            ttml: '<tt></tt>'
         }
     );
-    assert.deepEqual(normalizeLyricPayload(null), { lrc: '', tlyric: '', yrc: '', ytlrc: '' });
-    assert.deepEqual(normalizeLyricPayload({}), { lrc: '', tlyric: '', yrc: '', ytlrc: '' });
+    assert.deepEqual(normalizeLyricPayload(null), { lrc: '', tlyric: '', yrc: '', ytlrc: '', ttml: '' });
+    assert.deepEqual(normalizeLyricPayload({}), { lrc: '', tlyric: '', yrc: '', ytlrc: '', ttml: '' });
 });
 
 test('parseLyrics supports 1-3 digit fractional seconds and colon milliseconds while ignoring negative ms', () => {
@@ -235,5 +239,62 @@ test('buildDisplayLyrics emits translation rows only when enabled and keeps word
         { id: '0', time: 1000, text: 'Line 1', isTranslation: false },
         { id: '0-tr', time: 1000, text: '第一行', isTranslation: true },
         { id: '1', time: 2000, text: 'Line 2', isTranslation: false }
+    ]);
+});
+
+test('parseTtmlLyrics handles seconds/mm:ss formats, inter-span spaces, entities, translations, and skips roman/bg', () => {
+    const ttml = `<?xml version="1.0" encoding="UTF-8"?>
+<tt xmlns="http://www.w3.org/ns/ttml" xmlns:ttm="http://www.w3.org/ns/ttml#metadata">
+  <body><div>
+    <p begin="11.506" end="14.202" ttm:agent="v2">
+      <span begin="11.506" end="11.680">I</span> <span begin="11.680" end="12.100">can&apos;t</span>
+      <span ttm:role="x-translation" xml:lang="zh-CN">我不能</span>
+      <span ttm:role="x-roman">ignored roman</span>
+      <span ttm:role="x-bg" begin="12.200" end="13.000">(ooh)</span>
+    </p>
+    <p begin="00:29.231" end="00:32.723">
+      <span begin="00:29.231" end="00:29.692">故</span><span begin="00:29.692" end="00:30.057">事</span>
+    </p>
+    <p begin="01:02:03.500" end="01:02:05.000">Plain line fallback</p>
+  </div></body>
+</tt>`;
+
+    const parsed = parseTtmlLyrics(ttml);
+    assert.equal(parsed.length, 3);
+    assert.equal(parsed[0].time, 11506);
+    assert.equal(parsed[0].duration, 2696);
+    assert.equal(parsed[0].text, "I can't");
+    assert.equal(parsed[0].translation, '我不能');
+    assert.deepEqual(parsed[0].words, [
+        { time: 11506, duration: 174, text: 'I ' },
+        { time: 11680, duration: 420, text: "can't" }
+    ]);
+    assert.equal(parsed[1].time, 29231);
+    assert.equal(parsed[1].text, '故事');
+    assert.equal(parsed[1].translation, '');
+    assert.equal(parsed[2].time, 3723500);
+    assert.equal(parsed[2].text, 'Plain line fallback');
+    assert.equal(parsed[2].words, undefined);
+});
+
+test('parseStructuredLyrics prefers AMLL TTML over YRC/LRC and bridges missing translations from tlyric', () => {
+    const parsed = parseStructuredLyrics({
+        ttml: `<tt><body><div>
+          <p begin="00:10.000" end="00:12.000"><span begin="00:10.000" end="00:11.000">晴</span><span begin="00:11.000" end="00:12.000">天</span><span ttm:role="x-translation" xml:lang="zh-CN">TTML自带翻译</span></p>
+          <p begin="00:15.000" end="00:18.000"><span begin="00:15.000" end="00:16.500">Hello</span> <span begin="00:16.500" end="00:18.000">world</span></p>
+        </div></body></tt>`,
+        yrc: '[10000,2000](10000,2000,0)来自YRC',
+        lrc: '[00:10.50]晴天\n[00:15.60]Hello world',
+        tlyric: '[00:10.50]来自LRC翻译\n[00:15.60]你好世界'
+    });
+
+    assert.equal(parsed.length, 2);
+    assert.equal(parsed[0].text, '晴天');
+    assert.equal(parsed[0].translation, 'TTML自带翻译');
+    assert.equal(parsed[1].text, 'Hello world');
+    assert.equal(parsed[1].translation, '你好世界');
+    assert.deepEqual(parsed[1].words, [
+        { time: 15000, duration: 1500, text: 'Hello ' },
+        { time: 16500, duration: 1500, text: 'world' }
     ]);
 });

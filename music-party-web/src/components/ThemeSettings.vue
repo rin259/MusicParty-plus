@@ -168,25 +168,57 @@
                   <p v-if="!filteredInstalledFonts.length" class="py-3 text-center text-xs text-medical-500">没有匹配的本机字体</p>
                 </div>
               </div>
-              <div v-if="slot.key === 'lyric'" class="mt-2 flex flex-wrap items-center justify-end gap-x-4 gap-y-1">
-                <label class="inline-flex min-h-9 cursor-pointer select-none items-center gap-2 text-xs font-medium text-medical-700">
-                  <input
-                      v-model="lyricDraft.wordSynced"
-                      type="checkbox"
-                      class="h-4 w-4 accent-[rgb(var(--accent))]"
-                      @change="previewLyricSettings"
-                  />
-                  逐字歌词
-                </label>
-                <label class="inline-flex min-h-9 cursor-pointer select-none items-center gap-2 text-xs font-medium text-medical-700">
-                  <input
-                      v-model="lyricDraft.showTranslation"
-                      type="checkbox"
-                      class="h-4 w-4 accent-[rgb(var(--accent))]"
-                      @change="previewLyricSettings"
-                  />
-                  显示歌词翻译
-                </label>
+              <div v-if="slot.key === 'lyric'" class="mt-2.5 space-y-2 border-t border-medical-200/80 pt-2.5">
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                  <div>
+                    <span class="text-xs font-medium text-medical-700">歌词时间调整</span>
+                    <span class="ml-1.5 text-[11px] text-medical-500">正值提前 · 负值延后</span>
+                  </div>
+                  <div class="flex items-center gap-1.5">
+                    <button
+                        type="button"
+                        aria-label="歌词延后 0.5 秒"
+                        class="min-h-8 border border-medical-200 bg-surface-1 px-2 text-xs font-bold text-medical-700 hover:border-accent hover:text-accent-text"
+                        @click="adjustLyricTimeOffset(-LYRIC_TIME_OFFSET_STEP_MS)"
+                    >-0.5s</button>
+                    <span
+                        data-lyric-offset-value
+                        class="min-w-[4.5rem] text-center font-mono text-xs font-bold tabular-nums text-medical-900"
+                    >{{ formatLyricTimeOffset(lyricDraft.timeOffsetMs) }}</span>
+                    <button
+                        type="button"
+                        aria-label="歌词提前 0.5 秒"
+                        class="min-h-8 border border-medical-200 bg-surface-1 px-2 text-xs font-bold text-medical-700 hover:border-accent hover:text-accent-text"
+                        @click="adjustLyricTimeOffset(LYRIC_TIME_OFFSET_STEP_MS)"
+                    >+0.5s</button>
+                    <button
+                        type="button"
+                        class="min-h-8 border border-medical-200 bg-surface-1 px-2 text-xs font-medium text-medical-600 hover:border-accent hover:text-accent-text disabled:cursor-not-allowed disabled:opacity-45"
+                        :disabled="lyricDraft.timeOffsetMs === 0"
+                        @click="resetLyricTimeOffset"
+                    >还原</button>
+                  </div>
+                </div>
+                <div class="flex flex-wrap items-center justify-end gap-x-4 gap-y-1">
+                  <label class="inline-flex min-h-9 cursor-pointer select-none items-center gap-2 text-xs font-medium text-medical-700">
+                    <input
+                        v-model="lyricDraft.wordSynced"
+                        type="checkbox"
+                        class="h-4 w-4 accent-[rgb(var(--accent))]"
+                        @change="previewLyricSettings"
+                    />
+                    逐字歌词
+                  </label>
+                  <label class="inline-flex min-h-9 cursor-pointer select-none items-center gap-2 text-xs font-medium text-medical-700">
+                    <input
+                        v-model="lyricDraft.showTranslation"
+                        type="checkbox"
+                        class="h-4 w-4 accent-[rgb(var(--accent))]"
+                        @change="previewLyricSettings"
+                    />
+                    显示歌词翻译
+                  </label>
+                </div>
               </div>
             </div>
           </div>
@@ -325,7 +357,12 @@ import {
     VISUALIZER_GAIN_PRESETS,
     normalizeVisualizerSettings
 } from '../logic/visualizerSettings.js';
-import { normalizeLyricSettings } from '../logic/lyricSettings.js';
+import {
+    LYRIC_TIME_OFFSET_STEP_MS,
+    formatLyricTimeOffset,
+    normalizeLyricSettings,
+    normalizeLyricTimeOffsetMs
+} from '../logic/lyricSettings.js';
 import { APPEARANCES, DEFAULT_APPEARANCE, FONT_SLOTS, THEME_PRESETS, isGenericFontFamily, normalizeAppearance, normalizeFontFamily, normalizeHex, parseAppearance, readableColor, hexRgb, rgbHex } from '../logic/theme.js';
 import { DEFAULT_PAGE_WEBFONTS, supportsLocalFontAccess, queryInstalledFontFamilies, detectLocalFont } from '../logic/localFonts.js';
 import { formatFontFileSize, listUploadedFonts, importFontFile, deleteUploadedFont } from '../logic/uploadedFonts.js';
@@ -622,6 +659,14 @@ function previewVisualizer() {
 }
 function previewLyricSettings() {
     Object.assign(lyricDraft, lyricSettingsStore.preview(lyricDraft));
+}
+function adjustLyricTimeOffset(deltaMs) {
+    lyricDraft.timeOffsetMs = normalizeLyricTimeOffsetMs((lyricDraft.timeOffsetMs || 0) + deltaMs);
+    previewLyricSettings();
+}
+function resetLyricTimeOffset() {
+    lyricDraft.timeOffsetMs = 0;
+    previewLyricSettings();
 }
 const dialog = ref(null), error = ref(''), notice = ref(''), jsonDraft = ref('');
 let fileRequest = 0;

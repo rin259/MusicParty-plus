@@ -43,7 +43,7 @@
             :track-key="player.nowPlaying?.music?.id || ''"
             :arc-radius="bedsideArcRadius"
             :max-arc-shift="bedsideMaxArcShift"
-            :get-progress="player.getCurrentProgress"
+            :get-progress="getLyricProgressMs"
             :progress-ms="playbackTimeMs"
             :is-paused="player.isPaused"
         />
@@ -199,7 +199,7 @@
                 :lines="parsedLyrics"
                 :active-index="currentLineIndex"
                 :track-key="player.nowPlaying?.music?.id || ''"
-                :get-progress="player.getCurrentProgress"
+                :get-progress="getLyricProgressMs"
                 :progress-ms="playbackTimeMs"
                 :is-paused="player.isPaused"
             />
@@ -287,7 +287,7 @@
                 :active-index="currentLineIndex"
                 :track-key="player.nowPlaying?.music?.id || ''"
                 :max-history="20"
-                :get-progress="player.getCurrentProgress"
+                :get-progress="getLyricProgressMs"
                 :progress-ms="playbackTimeMs"
                 :is-paused="player.isPaused"
                 viewport-class="max-h-[34rem]"
@@ -564,7 +564,8 @@ const baseLyrics = computed(() => parseStructuredLyrics({
   lrc: player.lyricText,
   tlyric: player.lyricTranslation,
   yrc: player.lyricYrc,
-  ytlrc: player.lyricYtlrc
+  ytlrc: player.lyricYtlrc,
+  ttml: player.lyricTtml
 }));
 const parsedLyrics = computed(() => buildDisplayLyrics(baseLyrics.value, {
   showTranslation: lyricSettings.showTranslation,
@@ -572,11 +573,12 @@ const parsedLyrics = computed(() => buildDisplayLyrics(baseLyrics.value, {
 }));
 const currentLineIndex = ref(-1);
 const playbackTimeMs = ref(0);
+const getLyricProgressMs = () => player.getCurrentProgress() + lyricSettings.timeOffsetMs;
 
 
 const syncActiveLyricLine = () => {
   if (player.nowPlaying && parsedLyrics.value.length > 0) {
-    const currentTime = player.getCurrentProgress();
+    const currentTime = getLyricProgressMs();
     playbackTimeMs.value = currentTime;
     const activeIdx = findActiveLyricIndex(parsedLyrics.value, currentTime);
     if (activeIdx !== currentLineIndex.value) currentLineIndex.value = activeIdx;
@@ -586,7 +588,7 @@ const syncActiveLyricLine = () => {
   }
 };
 
-watch(parsedLyrics, () => {
+watch([parsedLyrics, () => lyricSettings.timeOffsetMs], () => {
   currentLineIndex.value = -1;
   syncActiveLyricLine();
 }, { immediate: true });

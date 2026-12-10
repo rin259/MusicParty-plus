@@ -30,6 +30,7 @@ export const usePlayerStore = defineStore('player', () => {
     const lyricTranslation = ref('');
     const lyricYrc = ref('');
     const lyricYtlrc = ref('');
+    const lyricTtml = ref('');
     const connected = ref(false);
     const isLoading = ref(false);
     const streamListenerCount = ref(0);
@@ -354,6 +355,7 @@ export const usePlayerStore = defineStore('player', () => {
             lyricTranslation.value = '';
             lyricYrc.value = '';
             lyricYtlrc.value = '';
+            lyricTtml.value = '';
             if (!key) return;
             const sep = key.indexOf('\u0000');
             const platform = key.slice(0, sep);
@@ -366,6 +368,7 @@ export const usePlayerStore = defineStore('player', () => {
                 lyricTranslation.value = normalized.tlyric;
                 lyricYrc.value = normalized.yrc;
                 lyricYtlrc.value = normalized.ytlrc;
+                lyricTtml.value = normalized.ttml;
             } catch (e) {
                 console.error("Lyrics Error", e);
             }
@@ -385,7 +388,7 @@ export const usePlayerStore = defineStore('player', () => {
 
     return {
 nowPlaying, queue, isPaused, playMode, isShuffle, isRepeatOne, isListLoop, isFairShuffle, allowOfflineShuffle, config,
-        isPauseLocked, isSkipLocked, isPlayModeLocked, connected, isLoading, lyricText, lyricTranslation, lyricYrc, lyricYtlrc,
+        isPauseLocked, isSkipLocked, isPlayModeLocked, connected, isLoading, lyricText, lyricTranslation, lyricYrc, lyricYtlrc, lyricTtml,
         localProgress, isBuffering, isErrorState, audioBlocked, streamListenerCount, streamActive,
         isVoteSkipEnabled, voteSkipThreshold, voteSkipWaitTime, currentVotes, eligibleUsers, hasVoted,
         playHistory,

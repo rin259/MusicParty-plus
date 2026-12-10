@@ -29,17 +29,18 @@ export const parseLyrics = (lrcString) => {
 
 export function normalizeLyricPayload(payload) {
     if (typeof payload === 'string') {
-        return { lrc: payload, tlyric: '', yrc: '', ytlrc: '' };
+        return { lrc: payload, tlyric: '', yrc: '', ytlrc: '', ttml: '' };
     }
     if (payload && typeof payload === 'object') {
         return {
             lrc: typeof payload.lrc === 'string' ? payload.lrc : '',
             tlyric: typeof payload.tlyric === 'string' ? payload.tlyric : '',
             yrc: typeof payload.yrc === 'string' ? payload.yrc : '',
-            ytlrc: typeof payload.ytlrc === 'string' ? payload.ytlrc : ''
+            ytlrc: typeof payload.ytlrc === 'string' ? payload.ytlrc : '',
+            ttml: typeof payload.ttml === 'string' ? payload.ttml : ''
         };
     }
-    return { lrc: '', tlyric: '', yrc: '', ytlrc: '' };
+    return { lrc: '', tlyric: '', yrc: '', ytlrc: '', ttml: '' };
 }
 
 /**
@@ -252,13 +253,229 @@ function bridgeTlyricToYrc(yrcLines, lrcString, tlyricString, matched, tolerance
     }
 }
 
+const TTML_P_RE = /<p\b([^>]*)>([\s\S]*?)<\/p>/gi;
+const TTML_SPAN_OR_TEXT_RE = /<(\/?)span\b([^>]*)(\/?)>|([^<]+)/gi;
+const XML_ATTR_RE = /([a-zA-Z0-9:_-]+)\s*=\s*(?:"([^"]*)"|'([^']*)')/g;
+
+function decodeXmlEntities(str) {
+    if (!str || !str.includes('&')) return str || '';
+    return str
+        .replace(/&apos;/g, "'")
+        .replace(/&quot;/g, '"')
+        .replace(/&lt;/g, '<')
+        .replace(/&gt;/g, '>')
+        .replace(/&#(\d+);/g, (_, code) => {
+            const cp = parseInt(code, 10);
+            return Number.isFinite(cp) && cp >= 0 && cp <= 0x10ffff ? String.fromCodePoint(cp) : '';
+        })
+        .replace(/&#x([0-9a-f]+);/gi, (_, hex) => {
+            const cp = parseInt(hex, 16);
+            return Number.isFinite(cp) && cp >= 0 && cp <= 0x10ffff ? String.fromCodePoint(cp) : '';
+        })
+        .replace(/&amp;/g, '&');
+}
+
+function parseXmlAttributes(attrText) {
+    const attrs = {};
+    if (!attrText) return attrs;
+    XML_ATTR_RE.lastIndex = 0;
+    let m;
+    while ((m = XML_ATTR_RE.exec(attrText)) !== null) {
+        attrs[m[1]] = decodeXmlEntities(m[2] ?? m[3] ?? '');
+    }
+    return attrs;
+}
+
+function parseTtmlTimeMs(raw) {
+    if (!raw || typeof raw !== 'string') return null;
+    const trimmed = raw.trim().replace(/s$/i, '');
+    if (!trimmed) return null;
+    const parts = trimmed.split(':');
+    let seconds = 0;
+    if (parts.length === 1) {
+        seconds = Number(parts[0]);
+    } else if (parts.length === 2) {
+        const min = Number(parts[0]);
+        const sec = Number(parts[1]);
+        if (!Number.isFinite(min) || !Number.isFinite(sec)) return null;
+        seconds = min * 60 + sec;
+    } else if (parts.length === 3) {
+        const hr = Number(parts[0]);
+        const min = Number(parts[1]);
+        const sec = Number(parts[2]);
+        if (!Number.isFinite(hr) || !Number.isFinite(min) || !Number.isFinite(sec)) return null;
+        seconds = hr * 3600 + min * 60 + sec;
+    } else {
+        return null;
+    }
+    if (!Number.isFinite(seconds) || seconds < 0) return null;
+    return Math.round(seconds * 1000);
+}
+
 /**
- * Parses structured NetEase lyrics (`{ lrc, tlyric, yrc, ytlrc }` or legacy string).
- * Prefers word-synced `yrc` aligned with `ytlrc` (falling back / gap-filling via `yrc -> lrc -> tlyric`),
- * and degrades cleanly to line-synced `lrc + tlyric` when `yrc` is absent.
+ * Parses Apple Music / AMLL TTML word- or line-synced lyrics.
+ * Supports `ss.mmm`, `mm:ss.mmm`, and `hh:mm:ss.mmm` timestamps, preserves spaces between
+ * timed `<span>` tokens, extracts `ttm:role="x-translation"`, and skips `x-roman` and `x-bg`.
+ */
+export function parseTtmlLyrics(ttmlString) {
+    if (!ttmlString || typeof ttmlString !== 'string') return [];
+    const entries = [];
+    let order = 0;
+
+    TTML_P_RE.lastIndex = 0;
+    let pMatch;
+    while ((pMatch = TTML_P_RE.exec(ttmlString)) !== null) {
+        const pAttrs = parseXmlAttributes(pMatch[1]);
+        const time = parseTtmlTimeMs(pAttrs.begin);
+        if (time === null) continue;
+        const endMs = parseTtmlTimeMs(pAttrs.end);
+        const duration = endMs !== null ? Math.max(0, endMs - time) : 0;
+        const inner = pMatch[2] || '';
+
+        const words = [];
+        const plainChunks = [];
+        const stack = [];
+        let pendingGap = '';
+        let translation = '';
+        let translationLang = '';
+
+        TTML_SPAN_OR_TEXT_RE.lastIndex = 0;
+        let token;
+        while ((token = TTML_SPAN_OR_TEXT_RE.exec(inner)) !== null) {
+            if (token[4] !== undefined) {
+                const decoded = decodeXmlEntities(token[4]);
+                if (!decoded) continue;
+
+                const top = stack[stack.length - 1];
+                if (!top) {
+                    if (/^\s+$/.test(decoded)) {
+                        if (words.length > 0) pendingGap += ' ';
+                    } else {
+                        plainChunks.push(decoded);
+                    }
+                    continue;
+                }
+                if (top.kind === 'ignore') continue;
+                top.text += decoded;
+                continue;
+            }
+
+            const isClosing = token[1] === '/';
+            const isSelfClosing = token[3] === '/';
+            if (!isClosing) {
+                const attrs = parseXmlAttributes(token[2]);
+                const parent = stack[stack.length - 1];
+                const role = (attrs['ttm:role'] || '').toLowerCase();
+                let frame;
+                if ((parent && parent.kind === 'ignore') || role === 'x-roman' || role === 'x-bg') {
+                    frame = { kind: 'ignore', text: '' };
+                } else if (role === 'x-translation' || (parent && parent.kind === 'translation')) {
+                    frame = {
+                        kind: 'translation',
+                        lang: attrs['xml:lang'] || attrs.lang || parent?.lang || '',
+                        text: ''
+                    };
+                } else {
+                    const spanStart = parseTtmlTimeMs(attrs.begin);
+                    if (spanStart !== null && (!parent || parent.kind !== 'translation')) {
+                        const spanEnd = parseTtmlTimeMs(attrs.end);
+                        frame = {
+                            kind: 'word',
+                            time: spanStart,
+                            duration: spanEnd !== null ? Math.max(0, spanEnd - spanStart) : 0,
+                            text: ''
+                        };
+                    } else {
+                        frame = { kind: 'plain', text: '' };
+                    }
+                }
+                if (!isSelfClosing) {
+                    stack.push(frame);
+                }
+            } else if (stack.length > 0) {
+                const popped = stack.pop();
+                if (popped.kind === 'word') {
+                    if (popped.text) {
+                        if (pendingGap && words.length > 0) {
+                            words[words.length - 1].text += pendingGap;
+                        }
+                        pendingGap = '';
+                        words.push({
+                            time: popped.time,
+                            duration: popped.duration,
+                            text: popped.text
+                        });
+                    }
+                } else if (popped.kind === 'translation') {
+                    const cleaned = popped.text.replace(/\s+/g, ' ').trim();
+                    if (cleaned && !/^\/\/+$/.test(cleaned)) {
+                        const isZh = /^zh/i.test(popped.lang || '');
+                        const prevIsZh = /^zh/i.test(translationLang);
+                        if (!translation || (isZh && !prevIsZh)) {
+                            translation = cleaned;
+                            translationLang = popped.lang || '';
+                        }
+                    }
+                } else if (popped.kind === 'plain' && popped.text) {
+                    if (stack.length === 0) {
+                        plainChunks.push(popped.text);
+                    } else {
+                        stack[stack.length - 1].text += popped.text;
+                    }
+                }
+            }
+        }
+
+        const text = words.length > 0
+            ? words.map(w => w.text).join('').trim()
+            : plainChunks.join('').replace(/\s+/g, ' ').trim();
+        if (!text) continue;
+
+        const entry = { time, duration, text, translation, order: order++ };
+        if (words.length > 0) {
+            entry.words = words;
+        }
+        entries.push(entry);
+    }
+
+    entries.sort((a, b) => (a.time - b.time) || (a.order - b.order));
+    return entries.map(({ time, duration, text, words, translation }, id) => {
+        const line = { id, time, duration, text, translation };
+        if (words && words.length > 0) {
+            line.words = words;
+        }
+        return line;
+    });
+}
+
+/**
+ * Parses structured lyrics (`{ lrc, tlyric, yrc, ytlrc, ttml }` or legacy string).
+ * Priority: AMLL/Apple `ttml` > NetEase word-synced `yrc` > line-synced `lrc`.
+ * Missing line translations are gap-filled via `lrc -> tlyric`.
  */
 export function parseStructuredLyrics(payload, { toleranceMs = 150 } = {}) {
-    const { lrc, tlyric, yrc, ytlrc } = normalizeLyricPayload(payload);
+    const { lrc, tlyric, yrc, ytlrc, ttml } = normalizeLyricPayload(payload);
+    const ttmlLines = parseTtmlLyrics(ttml);
+    if (ttmlLines.length > 0) {
+        const matched = ttmlLines.map(line => line.translation || '');
+        if (matched.some(item => !item) && lrc && tlyric) {
+            bridgeTlyricToYrc(ttmlLines, lrc, tlyric, matched, toleranceMs);
+        }
+        return ttmlLines.map((line, i) => {
+            const item = {
+                id: line.id,
+                time: line.time,
+                duration: line.duration,
+                text: line.text,
+                translation: matched[i] || ''
+            };
+            if (Array.isArray(line.words) && line.words.length > 0) {
+                item.words = line.words;
+            }
+            return item;
+        });
+    }
+
     const yrcLines = parseYrcLyrics(yrc);
     if (!yrcLines.length) {
         return parseLyricsWithTranslation(lrc, tlyric, { toleranceMs });

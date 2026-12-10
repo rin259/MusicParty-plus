@@ -41,6 +41,7 @@ public class MusicPlayerService {
     private final MusicQueueManager queueManager;
     private final ApplicationEventPublisher eventPublisher;
     private final AppProperties appProperties;
+    private final LyricService lyricService;
 
     // --- Player State ---
     // 换源重试去重：同一队列项只尝试一次，避免搜索失败时反复打各个源
@@ -115,6 +116,18 @@ public class MusicPlayerService {
                               ApplicationEventPublisher eventPublisher,
                               AppProperties appProperties,
                               String roomId) {
+        this(apiServices, userService, localCacheService, liveStreamService,
+                queueManager, eventPublisher, appProperties, roomId, null);
+    }
+
+    public MusicPlayerService(List<IMusicApiService> apiServices, UserService userService,
+                              LocalCacheService localCacheService,
+                              LiveStreamService liveStreamService,
+                              MusicQueueManager queueManager,
+                              ApplicationEventPublisher eventPublisher,
+                              AppProperties appProperties,
+                              String roomId,
+                              LyricService lyricService) {
         this.roomId = roomId == null || roomId.isBlank() ? "main" : roomId;
         this.apiServiceMap = apiServices.stream()
                 .collect(Collectors.toMap(IMusicApiService::getPlatformName, Function.identity()));
@@ -124,6 +137,7 @@ public class MusicPlayerService {
         this.queueManager = queueManager;
         this.eventPublisher = eventPublisher;
         this.appProperties = appProperties;
+        this.lyricService = lyricService;
         this.isFairShuffle = new AtomicBoolean(true);
         this.allowOfflineShuffle = new AtomicBoolean(false);
         this.currentLikedUserIds = ConcurrentHashMap.newKeySet();
@@ -1419,13 +1433,21 @@ public class MusicPlayerService {
             int perUser = Math.max(1, appProperties.getPreparation().getPerUserWindow());
             boolean onlyActiveUsers = playMode.get() == PlayMode.SHUFFLE && !allowOfflineShuffle.get();
             Set<String> activeUsers = onlyActiveUsers ? userService.getRecentlyActiveUserTokens() : Set.of();
+            int lyricPrefetchCount = 0;
             // Queue is already round-robin by user. Only work that still needs
             // preparation may consume the window: READY entries would otherwise
             // pin the whole window and a later import could wait forever.
             for (MusicQueueItem item : queueManager.getQueueSnapshot()) {
-                if (requests.size() >= limit) break;
-                if (!usesLocalCache(item.music().platform())) continue;
-                CacheStatus status = localCacheService.getStatus(cacheIdFor(item.music()));
+                Music music = item.music();
+                CacheStatus status = usesLocalCache(music.platform())
+                        ? localCacheService.getStatus(cacheIdFor(music))
+                        : CacheStatus.COMPLETED;
+                if (status != CacheStatus.FAILED && lyricPrefetchCount < limit) {
+                    prefetchLyricAsync(music.platform(), music.id());
+                    lyricPrefetchCount++;
+                }
+                if (requests.size() >= limit) continue;
+                if (!usesLocalCache(music.platform())) continue;
                 if (status == CacheStatus.COMPLETED || status == CacheStatus.FAILED) continue;
                 if (onlyActiveUsers && !activeUsers.contains(item.enqueuedBy().token())) continue;
                 String user = item.enqueuedBy().token();
@@ -1434,17 +1456,25 @@ public class MusicPlayerService {
                 userCounts.put(user, n + 1);
                 DownloadPriority priority = n == 0 || item.priority() == org.thornex.musicparty.enums.Priority.GLOBAL_TOP
                         ? DownloadPriority.URGENT : DownloadPriority.NORMAL;
-                Music music = item.music();
                 requests.add(new LocalCacheService.PreparationRequest(cacheIdFor(music), user, priority,
                         () -> getApiService(music.platform()).prefetchMusic(music.id(), priority)));
             }
             PlayableMusic current = currentMusic.get();
-            if (current != null && usesLocalCache(current.platform())) {
-                requests.add(new LocalCacheService.PreparationRequest(cacheIdFor(current),
-                        Optional.ofNullable(currentEnqueuerId.get()).orElse("SYSTEM"), DownloadPriority.URGENT,
-                        () -> getApiService(current.platform()).prefetchMusic(current.id(), DownloadPriority.URGENT)));
+            if (current != null) {
+                prefetchLyricAsync(current.platform(), current.id());
+                if (usesLocalCache(current.platform())) {
+                    requests.add(new LocalCacheService.PreparationRequest(cacheIdFor(current),
+                            Optional.ofNullable(currentEnqueuerId.get()).orElse("SYSTEM"), DownloadPriority.URGENT,
+                            () -> getApiService(current.platform()).prefetchMusic(current.id(), DownloadPriority.URGENT)));
+                }
             }
             localCacheService.updatePreparationWindow(roomId, requests);
+        }
+    }
+
+    private void prefetchLyricAsync(String platform, String musicId) {
+        if (lyricService != null) {
+            lyricService.prefetchLyric(platform, musicId);
         }
     }
 

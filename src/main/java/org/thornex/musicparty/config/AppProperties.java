@@ -29,6 +29,41 @@ public class AppProperties {
     private RoomsConfig rooms = new RoomsConfig();
     private PreparationConfig preparation = new PreparationConfig();
     private FontsConfig fonts = new FontsConfig();
+    private LyricsConfig lyrics = new LyricsConfig();
+
+    @Data
+    public static class LyricsConfig {
+        /** 每日缓存的 AMLL-TTML-DB 索引目录 */
+        private String cacheDir = "data/lyric-catalogs";
+        /** 是否启用 AMLL-TTML-DB 精修逐字歌词优先源 */
+        private boolean amllEnabled = true;
+        /** AMLL 索引刷新周期（小时），默认 24 小时 */
+        private long refreshIntervalHours = 24;
+        /** 定时检查间隔（毫秒） */
+        private long refreshCheckMs = 3_600_000L;
+        /** 启动后首次异步检查延迟（毫秒） */
+        private long initialDelayMs = 5_000L;
+        /** 上游拉取失败后的重试退避（分钟） */
+        private long failureBackoffMinutes = 10;
+        /** AMLL 索引主源 */
+        private String amllIndexUrl = "https://raw.githubusercontent.com/amll-dev/amll-ttml-db/main/metadata/raw-lyrics-index.jsonl";
+        /** AMLL 索引备用 CDN 源 */
+        private String amllFallbackIndexUrl = "https://cdn.jsdelivr.net/gh/amll-dev/amll-ttml-db@main/metadata/raw-lyrics-index.jsonl";
+        /** AMLL 网易云 TTML 模板 */
+        private String amllNcmTtmlUrlTemplate = "https://raw.githubusercontent.com/amll-dev/amll-ttml-db/main/ncm-lyrics/{id}.ttml";
+        /** AMLL 网易云 TTML 备用 CDN 模板 */
+        private String amllNcmFallbackTtmlUrlTemplate = "https://cdn.jsdelivr.net/gh/amll-dev/amll-ttml-db@main/ncm-lyrics/{id}.ttml";
+        /** 是否开启启动后自动拉取与每日定时刷新 */
+        private boolean autoRefresh = true;
+        /** 内存歌词缓存条目上限 */
+        private int maxCachedTracks = 512;
+        /** 非空歌词缓存有效期（分钟） */
+        private long cacheTtlMinutes = 720;
+        /** 空歌词负缓存有效期（分钟） */
+        private long negativeCacheTtlMinutes = 2;
+        /** 歌词预抓最大并发数 */
+        private int prefetchConcurrency = 4;
+    }
 
     @Data
     public static class FontsConfig {

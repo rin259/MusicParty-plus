@@ -127,3 +127,19 @@ app:
       zeoseven-catalog-url: ${FONTS_ZEOSEVEN_CATALOG_URL:https://fontsapi.zeoseven.com/opendata/all}
       zeoseven-cdn-base-url: ${FONTS_ZEOSEVEN_CDN_BASE_URL:https://fontsapi.zeoseven.com}
       auto-refresh: ${FONTS_AUTO_REFRESH:true}
+    lyrics:
+      cache-dir: ${LYRICS_CACHE_DIR:data/lyric-catalogs}
+      amll-enabled: ${LYRICS_AMLL_ENABLED:true}
+      refresh-interval-hours: ${LYRICS_REFRESH_INTERVAL_HOURS:24}
+      refresh-check-ms: ${LYRICS_REFRESH_CHECK_MS:3600000}
+      initial-delay-ms: ${LYRICS_INITIAL_DELAY_MS:5000}
+      failure-backoff-minutes: ${LYRICS_FAILURE_BACKOFF_MINUTES:10}
+      amll-index-url: ${LYRICS_AMLL_INDEX_URL:https://raw.githubusercontent.com/amll-dev/amll-ttml-db/main/metadata/raw-lyrics-index.jsonl}
+      amll-fallback-index-url: ${LYRICS_AMLL_FALLBACK_INDEX_URL:https://cdn.jsdelivr.net/gh/amll-dev/amll-ttml-db@main/metadata/raw-lyrics-index.jsonl}
+      amll-ncm-ttml-url-template: ${LYRICS_AMLL_NCM_TTML_URL_TEMPLATE:https://raw.githubusercontent.com/amll-dev/amll-ttml-db/main/ncm-lyrics/{id}.ttml}
+      amll-ncm-fallback-ttml-url-template: ${LYRICS_AMLL_NCM_FALLBACK_TTML_URL_TEMPLATE:https://cdn.jsdelivr.net/gh/amll-dev/amll-ttml-db@main/ncm-lyrics/{id}.ttml}
+      auto-refresh: ${LYRICS_AUTO_REFRESH:true}
+      max-cached-tracks: ${LYRICS_MAX_CACHED_TRACKS:512}
+      cache-ttl-minutes: ${LYRICS_CACHE_TTL_MINUTES:720}
+      negative-cache-ttl-minutes: ${LYRICS_NEGATIVE_CACHE_TTL_MINUTES:2}
+      prefetch-concurrency: ${LYRICS_PREFETCH_CONCURRENCY:4}
