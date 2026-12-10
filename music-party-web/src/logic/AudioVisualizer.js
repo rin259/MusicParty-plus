@@ -23,13 +23,58 @@ export const logFrequencyPosition = (position, minFrequency = 45, maxFrequency =
  * AnalyserNode 默认 dB 窗：-100..-30 dB 映射到 0..255。
  * 还原线性幅度以真实反映物理声压动态（动态范围达 ~10 倍）。
  */
+// analyser 的 dB 窗必须与 audioGraph 里设置的一致，否则换算出来的线性幅度是错的
+const ANALYSER_MIN_DB = -100;
+const ANALYSER_MAX_DB = -6;
 const BYTE_TO_AMP = (() => {
     const table = new Float32Array(256);
     for (let i = 0; i < 256; i++) {
-        table[i] = Math.pow(10, (-100 + (i / 255) * 70) / 20);
+        table[i] = Math.pow(10, (ANALYSER_MIN_DB + (i / 255) * (ANALYSER_MAX_DB - ANALYSER_MIN_DB)) / 20);
     }
     return table;
 })();
+
+/**
+ * A 加权（IEC 61672）线性幅度修正。
+ *
+ * 人耳对低频不敏感，而 FFT 里低音天生能量最大——不加权的话低音一枝独秀，
+ * 环会随鼓点乱甩。这里把 20~200 Hz 压下去、1~4 kHz 略微抬起，得到的是
+ * 「听起来多响」而不是「测起来多大」。
+ *
+ * @param {number} hz 频率
+ * @returns {number} 线性增益（1 表示不增不减）
+ */
+export const aWeightingGain = (hz) => {
+    if (!(hz > 0)) return 1;
+    const f2 = hz * hz;
+    const ra = (12194 ** 2 * f2 * f2) / (
+        (f2 + 20.6 ** 2) *
+        Math.sqrt((f2 + 107.7 ** 2) * (f2 + 737.9 ** 2)) *
+        (f2 + 12194 ** 2)
+    );
+    // 归一化到 1 kHz = 1（注意 f⁴，1 kHz 处是 1e12，漏了会让参考值小六个数量级）
+    const ref = (12194 ** 2 * 1e12) / ((1e6 + 20.6 ** 2) * Math.sqrt((1e6 + 107.7 ** 2) * (1e6 + 737.9 ** 2)) * (1e6 + 12194 ** 2));
+    // 上限 1：A 加权在 2~4 kHz 会略高于 1，抬得不多就不放大。
+    // 开 0.55 次方：标准 A 加权在 50 Hz 就压掉 30 dB，全用会让次低频几乎不动；
+    // 折中后 50 Hz 约 -17 dB，既压住低音又不至于没反应。
+    return Math.pow(Math.min(1, ra / ref), 0.55);
+};
+
+/**
+ * 把某频段的线性能量按 A 加权求平均，并做 dB→线性压缩。
+ *
+ * @returns {number} 0..1，供包络跟随使用
+ */
+export const weightedBandEnergy = (spectrum, sampleRate, fftSize, fLow, fHigh) => {
+    if (!spectrum?.length) return 0;
+    const binHz = sampleRate / fftSize;
+    const low = Math.max(1, Math.floor(fLow / binHz));
+    const high = Math.min(spectrum.length - 1, Math.ceil(fHigh / binHz));
+    if (high < low) return 0;
+    let sum = 0;
+    for (let i = low; i <= high; i++) sum += BYTE_TO_AMP[spectrum[i]] * aWeightingGain(i * binHz);
+    return sum / (high - low + 1);
+};
 
 /**
  * 频带统计（线性幅度）：供右下角音频遥测使用。
@@ -320,6 +365,7 @@ export class AudioVisualizer {
 
     layoutRings(coverSize) {
         if (!this.canvas) return;
+        this.customRings = false;
         const cssSize = this.canvas.clientWidth || 0;
         if (!cssSize) return;
         if (coverSize > 0) this.coverSize = coverSize;
@@ -369,6 +415,7 @@ export class AudioVisualizer {
      */
     layoutCustomRings(radiiCss) {
         if (!this.canvas || !Array.isArray(radiiCss) || radiiCss.length === 0) return;
+        this.customRings = true;
         const cssSize = this.canvas.clientWidth || 0;
         if (!cssSize) return;
         const worldPerCss = 1200 / cssSize;
@@ -422,18 +469,23 @@ export class AudioVisualizer {
         }
 
         // 2. 滚动环境响度追踪（Crest-Factor AGC）
+        //
+        // 总响度也走 A 加权：否则鼓一进来，慢速基线被低频拉走，中高频跟着塌。
         const g = this.visualGain;
-        const total = this.spectrum.reduce((sum, value) => sum + BYTE_TO_AMP[value], 0) / this.spectrum.length;
+        const total = weightedBandEnergy(this.spectrum, this.sampleRate, this.fftSize, 30, 16000);
         this.slowLoudness += (total - this.slowLoudness) * (1 - Math.exp(-dt / 1.6));
-        const energyTarget = Math.tanh(Math.pow((total / Math.max(0.012, this.slowLoudness * 1.7)) * g, 0.9));
+        const energyTarget = Math.tanh(Math.pow((total / Math.max(0.0006, this.slowLoudness * 1.7)) * g, 0.9));
         this.energy = approach(this.energy, energyTarget, energyTarget > this.energy ? 0.023 : 0.044);
 
         // 3. 自适应软饱和频带跟随（无硬削顶，保留高响度微动态）
+        //
+        // 归一化后不再做 0.9 次幂：开方类的压缩会把「大鼓」和「一般低音」的差距抹平，
+        // 看起来每个鼓点都顶到满格。A 加权已经压过低频，这里保留原本的比例。
         const bandCap = g <= 1 ? 0.82 : Math.min(0.96, 0.82 * Math.pow(g, 0.25));
         const bandLevel = (fLow, fHigh) => {
-            const raw = spectrumBandEnergy(this.spectrum, this.sampleRate, this.fftSize, fLow, fHigh, 1);
-            const norm = (raw / Math.max(0.015, this.slowLoudness * 1.8)) * g;
-            return Math.min(bandCap, Math.tanh(Math.pow(norm, 0.9)));
+            const raw = weightedBandEnergy(this.spectrum, this.sampleRate, this.fftSize, fLow, fHigh);
+            const norm = (raw / Math.max(0.0007, this.slowLoudness * 1.8)) * g;
+            return Math.min(bandCap, Math.tanh(norm));
         };
         const follow = (prev, next) => approach(prev, next, next > prev ? 0.020 : 0.080);
         this.band = {
@@ -522,6 +574,9 @@ export class AudioVisualizer {
      */
     drawGraticule(ctx, center, inner, maxOuter, presence, theme) {
         const span = maxOuter - inner;
+        // 沉浸模式已经按封面给出四条环，再叠三条固定半径的虚线参考圆，
+        // 就变成「四道实线夹着几道虚线」的双线。那里只留方位刻度。
+        const drawCircles = !this.customRings;
         if (span < 40) return;
         const r1 = inner + span * 0.28;
         const r2 = inner + span * 0.62;
@@ -538,11 +593,13 @@ export class AudioVisualizer {
             const r = rings[idx];
             // 极细微虚线参考圆
             const circleAlpha = (0.05 + idx * 0.02 + energyBoost * 0.12) * presence;
-            ctx.strokeStyle = `rgba(${ar}, ${ag}, ${ab}, ${circleAlpha.toFixed(4)})`;
-            ctx.setLineDash([2 * (this.worldPerCss || 1), 6 * (this.worldPerCss || 1)]);
-            ctx.beginPath();
-            ctx.arc(center, center, r, 0, Math.PI * 2);
-            ctx.stroke();
+            if (drawCircles) {
+                ctx.strokeStyle = `rgba(${ar}, ${ag}, ${ab}, ${circleAlpha.toFixed(4)})`;
+                ctx.setLineDash([2 * (this.worldPerCss || 1), 6 * (this.worldPerCss || 1)]);
+                ctx.beginPath();
+                ctx.arc(center, center, r, 0, Math.PI * 2);
+                ctx.stroke();
+            }
 
             // 12 分度方位角刻度短线（30° 一点）
             ctx.setLineDash([]);
@@ -769,6 +826,12 @@ export class AudioVisualizer {
             // 径向位置与柱面波物理衰减
             const normR = Math.max(0.05, Math.min(0.95, (ring.radius - inner) / span));
             const attenuation = Math.max(0.24, 1 / Math.sqrt(1 + normR * 2.5));
+            // 位移也随半径衰减：柱面波 1/√r。四道环若用同一个绝对位移，
+            // 内圈半径小、外圈半径大，波动幅度一样就会互相穿插；衰减后外圈自然收敛。
+            const spread = 1 / Math.sqrt(1 + normR * 2.2);
+            // 相位随半径错开：同相时四道环一起外扩、一起收缩，看起来像整组在呼吸、
+            // 细线还会在中段叠在一起。错开一点就成了向外传播的波。
+            const phaseDelay = normR * 2.2;
 
             // 行波连续向外扩散波动量（消除持续音下的静态停滞）
             const wavePropagation = Math.sin(this.wavefrontTravel * 0.045 - normR * Math.PI * 3.5) * (mm * 0.16);
@@ -778,26 +841,28 @@ export class AudioVisualizer {
             const modalDisplacement = (angle) => {
                 if (ring.source === 'woofer') {
                     // 低音主活塞：J0 纯径向呼吸冲程 + 偶极展宽 + 行波外推
-                    const j0 = besselJ(0, 2.4048 * normR);
-                    const quadrupole = 0.22 * Math.cos(angle * 2 - flowPhase);
-                    const disp = ((j0 + quadrupole) * mm * AudioVisualizer.UNITS_PER_MM * 0.82 + wavePropagation) * dispBoost;
+                    const j0 = besselJ(0, 2.4048 * normR) * Math.cos(phaseDelay * 0.6);
+                    const quadrupole = 0.22 * Math.cos(angle * 2 - flowPhase - phaseDelay);
+                    const disp = ((j0 + quadrupole) * mm * AudioVisualizer.UNITS_PER_MM * 0.82 + wavePropagation) * dispBoost * spread;
                     return Math.max(-effCap, Math.min(effCap, disp));
                 } else if (ring.source === 'pr') {
                     // 被动辐射器：36Hz 共振超大冲程物理声压
-                    const j0 = besselJ(0, 2.4048 * normR);
-                    const disp = (j0 * mm * AudioVisualizer.UNITS_PER_MM * 0.68 + wavePropagation * 0.6) * dispBoost;
+                    const j0 = besselJ(0, 2.4048 * normR) * Math.cos(phaseDelay * 0.6);
+                    const disp = (j0 * mm * AudioVisualizer.UNITS_PER_MM * 0.68 + wavePropagation * 0.6) * dispBoost * spread;
                     return Math.max(-effCap, Math.min(effCap, disp));
                 } else if (ring.source === 'mid') {
                     // 中音：J1 偶极与 J2 四极旋转模态
-                    const j1 = besselJ(1, 3.8317 * normR) * Math.cos(angle + flowPhase);
-                    const j2 = 0.5 * besselJ(2, 5.1356 * normR) * Math.cos(angle * 2 - flowPhase * 1.5);
-                    const disp = ((j1 + j2) * mm * AudioVisualizer.UNITS_PER_MM * 0.82 + wavePropagation * 0.4) * dispBoost;
+                    const j1 = besselJ(1, 3.8317 * normR) * Math.cos(angle + flowPhase - phaseDelay);
+                    const j2 = 0.5 * besselJ(2, 5.1356 * normR) * Math.cos(angle * 2 - flowPhase * 1.5 - phaseDelay);
+                    const disp = ((j1 + j2) * mm * AudioVisualizer.UNITS_PER_MM * 0.82 + wavePropagation * 0.4) * dispBoost * spread;
                     return Math.max(-effCap, Math.min(effCap, disp));
                 } else {
-                    // 高音发丝层：高频谐波微颤
+                    // 高音发丝层：高频谐波微颤。
+                    // 原来这里再乘 worldPerCss（≈1.7），而其余三环乘的是 UNITS_PER_MM 换算后的量，
+                    // 结果这一环的抖动是别环的两三倍，细线在高频一颤就窜进邻居里。
                     const h6 = 0.6 * Math.cos(angle * 6 - flowPhase * 2.2);
                     const h8 = 0.4 * Math.cos(angle * 8 + flowPhase * 3.1);
-                    const disp = (h6 + h8) * (0.55 + Math.abs(mm) * 0.75) * (this.worldPerCss || 1) * dispBoost;
+                    const disp = (h6 + h8) * (0.35 + Math.abs(mm) * 0.35) * dispBoost * spread;
                     return Math.max(-effCap, Math.min(effCap, disp));
                 }
             };

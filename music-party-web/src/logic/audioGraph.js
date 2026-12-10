@@ -163,6 +163,10 @@ export const attachAudioGraph = (element, context, initialVolume = element?.volu
       // 驱动频率分不出 40/55/75 的差别。8192 点把每格压到 5.4 Hz。
       // 频率分辨率只取决于 fftSize，与 FFT 计算量无关。
       analyser.fftSize = 8192;
+      // 默认 dB 窗是 -100..-30，大鼓早就削平在 255，最该动的那一截反而死住。
+      // 放宽到 -100..-6，并自己按帧时间做平滑（见 AudioVisualizer.setSpectrum）。
+      analyser.minDecibels = -100;
+      analyser.maxDecibels = -6;
       // 平滑由上层自己做（频带跟随有各自的攻击/释放），这里放低免得双重拖尾
       analyser.smoothingTimeConstant = 0.35;
       // Keep the analyser on the rendered path, including WebKit implementations
