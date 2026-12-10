@@ -330,7 +330,18 @@ try {
         assert.match(marqueeMotion.titleTransform, /translate3d\(-[0-9.]+px/, `Title marquee must scroll: ${marqueeMotion.titleTransform}`);
         assert.match(marqueeMotion.artistTransform, /translate3d\(-[0-9.]+px/, `Artist marquee must scroll: ${marqueeMotion.artistTransform}`);
 
-        const activeRow = checks.rows.find(r => r.active);
+        // 作用中行的模糊会随前奏圆点/切换过渡短暂出现（bloom 起点带一点模糊），
+        // 抓一瞬太脆；等它稳定下来再断言「锐利」。
+        const activeRow = await page.evaluate(async () => {
+            const read = () => [...document.querySelectorAll('.bedside-lyric-row')].find(el => el.dataset.active === 'true');
+            const row = read();
+            if (!row) return null;
+            for (let i = 0; i < 40; i++) {
+                if (getComputedStyle(row).filter === 'none') break;
+                await new Promise(r => setTimeout(r, 50));
+            }
+            return { filter: getComputedStyle(row).filter, opacity: Number(getComputedStyle(row).opacity) };
+        });
         const aboveRow = checks.rows.find(r => r.distance < -1);
         const belowRow = checks.rows.find(r => r.distance > 1);
         assert.ok(activeRow, 'Must have an active lyric row');
