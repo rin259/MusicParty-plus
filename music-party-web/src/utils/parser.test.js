@@ -8,6 +8,8 @@ import {
     parseTtmlLyrics,
     computeWordProgress,
     isWordLit,
+    INTRO_DOTS_TEXT,
+    isPureInstrumentalLyrics,
     parseStructuredLyrics,
     buildDisplayLyrics
 } from './parser.js';
@@ -214,7 +216,8 @@ test('parseStructuredLyrics degrades to lrc + tlyric when yrc is absent', () => 
     assert.equal(parsed[0].words, undefined);
 });
 
-test('buildDisplayLyrics emits translation rows only when enabled and keeps words on primary lines only', () => {
+test('buildDisplayLyrics prepends intro dots when line 0 starts after 0:00, emits translations when enabled, and keeps words on primary lines only', () => {
+    const introDot = { id: 'intro-dots', time: 0, text: INTRO_DOTS_TEXT, isTranslation: false, isIntro: true };
     const words = [{ time: 1000, duration: 500, text: 'Line 1' }];
     const entries = [
         { id: 0, time: 1000, duration: 500, text: 'Line 1', words, translation: '第一行' },
@@ -223,6 +226,7 @@ test('buildDisplayLyrics emits translation rows only when enabled and keeps word
 
     const withTr = buildDisplayLyrics(entries, { showTranslation: true });
     assert.deepEqual(withTr, [
+        introDot,
         { id: '0', time: 1000, duration: 500, text: 'Line 1', words, isTranslation: false },
         { id: '0-tr', time: 1000, text: '第一行', isTranslation: true },
         { id: '1', time: 2000, text: 'Line 2', isTranslation: false }
@@ -230,16 +234,26 @@ test('buildDisplayLyrics emits translation rows only when enabled and keeps word
 
     const withoutTr = buildDisplayLyrics(entries, { showTranslation: false });
     assert.deepEqual(withoutTr, [
+        introDot,
         { id: '0', time: 1000, duration: 500, text: 'Line 1', words, isTranslation: false },
         { id: '1', time: 2000, text: 'Line 2', isTranslation: false }
     ]);
 
     const withoutWordSync = buildDisplayLyrics(entries, { showTranslation: true, wordSynced: false });
     assert.deepEqual(withoutWordSync, [
+        introDot,
         { id: '0', time: 1000, text: 'Line 1', isTranslation: false },
         { id: '0-tr', time: 1000, text: '第一行', isTranslation: true },
         { id: '1', time: 2000, text: 'Line 2', isTranslation: false }
     ]);
+
+    // Starts at 0:00 -> no intro dots
+    const immediateStart = [{ id: 0, time: 0, text: 'Immediate', translation: '' }];
+    assert.deepEqual(buildDisplayLyrics(immediateStart), [
+        { id: '0', time: 0, text: 'Immediate', isTranslation: false }
+    ]);
+
+    assert.deepEqual(buildDisplayLyrics([]), []);
 });
 
 test('parseTtmlLyrics handles seconds/mm:ss formats, inter-span spaces, entities, translations, and skips roman/bg', () => {
@@ -297,4 +311,32 @@ test('parseStructuredLyrics prefers AMLL TTML over YRC/LRC and bridges missing t
         { time: 15000, duration: 1500, text: 'Hello ' },
         { time: 16500, duration: 1500, text: 'world' }
     ]);
+});
+
+test('isPureInstrumentalLyrics and parseStructuredLyrics treat instrumental-only LRC without AMLL TTML as no lyrics', () => {
+    assert.equal(isPureInstrumentalLyrics([{ text: '纯音乐，请欣赏' }]), true);
+    assert.equal(isPureInstrumentalLyrics([{ text: '作曲 : 石进' }, { text: '纯音乐，请欣赏' }]), true);
+    assert.equal(isPureInstrumentalLyrics([{ text: '作曲 : 石进' }, { text: '真正的第一句歌词' }]), false);
+    assert.equal(isPureInstrumentalLyrics([]), false);
+
+    assert.deepEqual(parseStructuredLyrics({
+        lrc: '[99:00.00]纯音乐，请欣赏',
+        tlyric: '',
+        yrc: '',
+        ytlrc: '',
+        ttml: ''
+    }), []);
+
+    assert.deepEqual(parseStructuredLyrics({
+        lrc: '{"t":0,"c":[{"tx":"作曲: 石进"}]}\n[00:00.00] 作曲 : 石进\n[99:00.00]纯音乐，请欣赏',
+        ttml: ''
+    }), []);
+
+    // When AMLL TTML is available, keep AMLL lyrics instead of dropping as instrumental
+    const withTtml = parseStructuredLyrics({
+        lrc: '[99:00.00]纯音乐，请欣赏',
+        ttml: '<tt><body><div><p begin="00:05.000" end="00:08.000"><span begin="00:05.000" end="00:08.000">Vocal</span></p></div></body></tt>'
+    });
+    assert.equal(withTtml.length, 1);
+    assert.equal(withTtml[0].text, 'Vocal');
 });

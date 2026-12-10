@@ -448,6 +448,28 @@ export function parseTtmlLyrics(ttmlString) {
     });
 }
 
+export const INTRO_DOTS_TEXT = '· · ·';
+const PURE_MUSIC_LINE_RE = /^纯音乐\s*[，,]\s*请欣赏[。.]?$/;
+const CREDIT_LINE_RE = /^(?:作词|作曲|编曲|制作人?|混音|母带|原唱|演唱|演奏|钢琴|吉他|监制|出品|策划|文案|统筹|发行|词|曲)\s*[:：]/;
+
+export function isPureInstrumentalLyrics(lines) {
+    if (!Array.isArray(lines) || lines.length === 0) return false;
+    let hasPureMusicMarker = false;
+    for (const line of lines) {
+        const text = (line?.text || '').trim();
+        if (!text) continue;
+        if (PURE_MUSIC_LINE_RE.test(text)) {
+            hasPureMusicMarker = true;
+            continue;
+        }
+        if (CREDIT_LINE_RE.test(text)) {
+            continue;
+        }
+        return false;
+    }
+    return hasPureMusicMarker;
+}
+
 /**
  * Parses structured lyrics (`{ lrc, tlyric, yrc, ytlrc, ttml }` or legacy string).
  * Priority: AMLL/Apple `ttml` > NetEase word-synced `yrc` > line-synced `lrc`.
@@ -478,7 +500,11 @@ export function parseStructuredLyrics(payload, { toleranceMs = 150 } = {}) {
 
     const yrcLines = parseYrcLyrics(yrc);
     if (!yrcLines.length) {
-        return parseLyricsWithTranslation(lrc, tlyric, { toleranceMs });
+        const lrcLines = parseLyricsWithTranslation(lrc, tlyric, { toleranceMs });
+        return isPureInstrumentalLyrics(lrcLines) ? [] : lrcLines;
+    }
+    if (isPureInstrumentalLyrics(yrcLines)) {
+        return [];
     }
 
     const matched = alignTranslationsExactFirst(yrcLines, ytlrc, toleranceMs);
@@ -497,9 +523,18 @@ export function parseStructuredLyrics(payload, { toleranceMs = 150 } = {}) {
     }));
 }
 
-export function buildDisplayLyrics(entries, { showTranslation = true, wordSynced = true } = {}) {
+export function buildDisplayLyrics(entries, { showTranslation = true, wordSynced = true, includeIntro = true } = {}) {
     if (!Array.isArray(entries) || entries.length === 0) return [];
     const result = [];
+    if (includeIntro && (Number(entries[0]?.time) || 0) > 0) {
+        result.push({
+            id: 'intro-dots',
+            time: 0,
+            text: INTRO_DOTS_TEXT,
+            isTranslation: false,
+            isIntro: true
+        });
+    }
     for (const entry of entries) {
         const orig = {
             id: String(entry.id),

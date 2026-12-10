@@ -27,8 +27,19 @@
                 ]
               : 'text-[clamp(1rem,min(3.6dvh,3.1vw),2.15rem)] font-bold leading-snug'"
       >
+        <span
+            v-if="item.isIntro && !isPortrait"
+            class="bedside-intro-dots"
+            :class="{ 'is-breathing': item.isActive && !isPaused }"
+            role="img"
+            aria-label="前奏"
+        >
+          <span class="bedside-intro-dot" style="--dot-index: 0" aria-hidden="true"></span>
+          <span class="bedside-intro-dot" style="--dot-index: 1" aria-hidden="true"></span>
+          <span class="bedside-intro-dot" style="--dot-index: 2" aria-hidden="true"></span>
+        </span>
         <WordSyncedText
-            v-if="item.isActive && item.words?.length"
+            v-else-if="item.isActive && item.words?.length"
             :words="item.words"
             :active="item.isActive"
             :is-paused="isPaused"
@@ -110,14 +121,23 @@ const exitEdgePadding = computed(() => (isPortrait.value ? 28 : 64));
 const activeGroupIndex = computed(() => findActiveGroupIndex(groups.value, props.activeIndex));
 const focusGroupIndex = computed(() => {
     if (!groups.value.length) return -1;
-    return activeGroupIndex.value >= 0 ? activeGroupIndex.value : 0;
+    return activeGroupIndex.value;
 });
 
 const visibleSlice = computed(() => {
     const list = groups.value;
+    if (!list.length) return [];
     const center = focusGroupIndex.value;
-    if (!list.length || center < 0) return [];
     const radius = windowRadius.value;
+    if (center < 0) {
+        const end = Math.min(list.length, radius);
+        return list.slice(0, end).map((group, groupIndex) => ({
+            ...group,
+            groupIndex,
+            distance: groupIndex + 1,
+            isActive: false
+        }));
+    }
     const start = Math.max(0, center - radius);
     const end = Math.min(list.length, center + radius + 1);
     return list.slice(start, end).map((group, offset) => {
@@ -412,7 +432,8 @@ watch(
         onCleanup(() => { cancelled = true; });
         const oldSlice = prevSlice;
         const trackChanged = nextTrack !== lastTrackKey || nextLines !== lastLines;
-        const mode = resolveLyricTransition(lastFocusIdx, nextIdx, { trackChanged });
+        const isIntroStep = !trackChanged && ((lastFocusIdx === -1 && nextIdx === 0) || (lastFocusIdx === 0 && nextIdx === -1));
+        const mode = isIntroStep ? 'bloom' : resolveLyricTransition(lastFocusIdx, nextIdx, { trackChanged });
         const direction = nextIdx >= lastFocusIdx ? 1 : -1;
         lastFocusIdx = nextIdx;
         lastTrackKey = nextTrack;
@@ -497,5 +518,43 @@ onUnmounted(() => {
   text-shadow:
     0 0 22px rgb(var(--medical-900) / 0.18),
     0 0 10px rgb(var(--accent) / 0.14);
+}
+
+.bedside-intro-dots {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.36em;
+  height: 1.15em;
+  vertical-align: middle;
+}
+
+.bedside-intro-dot {
+  width: 0.42em;
+  height: 0.42em;
+  border-radius: 9999px;
+  background-color: currentColor;
+  transition: box-shadow 360ms cubic-bezier(0.4, 0.1, 0, 1);
+}
+
+.bedside-lyric-row.is-active .bedside-intro-dot {
+  box-shadow:
+    0 0 18px rgb(var(--medical-900) / 0.22),
+    0 0 8px rgb(var(--accent) / 0.16);
+}
+
+.bedside-intro-dots.is-breathing .bedside-intro-dot {
+  animation: bedside-intro-dot-breathe 1.8s ease-in-out infinite;
+  animation-delay: calc(var(--dot-index) * 240ms);
+}
+
+@keyframes bedside-intro-dot-breathe {
+  0%, 100% {
+    opacity: 0.45;
+    transform: scale(0.88);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1.06);
+  }
 }
 </style>
