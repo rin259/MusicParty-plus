@@ -56,9 +56,7 @@
     <!-- 空态独立判断：没有待播且也没在播时才提示 -->
     <div v-if="queue.length === 0" class="flex flex-1 flex-col items-center justify-center gap-2 px-4 text-center">
       <div class="font-mono text-xs text-medical-500">{{ player.nowPlaying ? 'NO UPCOMING TRACKS' : 'IDLE · QUEUE EMPTY' }}</div>
-      <div class="text-[11px] leading-relaxed text-medical-600">
-        {{ player.nowPlaying ? '队列里没有待播歌曲，点右上角「添加歌曲」继续点歌。' : '还没有歌曲，点右上角「添加歌曲」开始。' }}
-      </div>
+      <div class="text-[11px] leading-relaxed text-medical-600">点右上角「添加歌曲」点歌。</div>
     </div>
 
     <!-- Shuffle Mode View: Grouped by User (ONLY for Fair Shuffle) -->

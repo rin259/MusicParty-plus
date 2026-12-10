@@ -91,8 +91,7 @@ onMounted(load);
         </div>
         <div class="sm:col-span-3">
           <label for="admin-mail-cooldown" class="mb-1 block text-xs font-bold text-medical-600">默认召唤冷却（小时）</label>
-          <input id="admin-mail-cooldown" v-model.number="draft.summonCooldownHours" :class="inputClass" type="number" min="0" max="24" step="1" aria-describedby="admin-mail-cooldown-help" required />
-          <p id="admin-mail-cooldown-help" class="mt-1 text-xs text-medical-600">适用于跟随站点默认的房间，0 表示无冷却。</p>
+          <input id="admin-mail-cooldown" v-model.number="draft.summonCooldownHours" :class="inputClass" type="number" min="0" max="24" step="1" required />
         </div>
       </fieldset>
       <p v-if="error" role="alert" class="text-sm text-danger">{{ error }}</p>

@@ -22,7 +22,6 @@
             <h2 id="admin-dashboard-title" class="text-2xl font-bold font-mono text-medical-900 flex items-center gap-3">
               <Settings class="w-6 h-6 text-accent-text animate-spin-slow" /> 管理终端
             </h2>
-            <p class="text-[11px] font-mono text-medical-500 mt-1 uppercase tracking-[0.2em]">> 系统控制接口 / SYSTEM_CONTROL_INTERFACE</p>
           </div>
           <div class="flex items-center gap-4">
             <button @click="adminStore.showDashboard = false" class="flex items-center justify-center w-11 h-11 bg-medical-100 hover:bg-medical-200 text-medical-900 transition-colors" aria-label="关闭管理终端">
@@ -73,17 +72,11 @@
                     <!-- Shuffle Controls -->
                     <div v-if="playerStore.isShuffle" class="grid grid-cols-2 gap-3 pb-3 border-b border-medical-100">
                       <div class="flex items-center justify-between">
-                        <div class="flex flex-col">
-                          <span class="text-[11px] font-bold text-medical-800">{{ playerStore.isFairShuffle ? '公平模式' : '全部随机' }}</span>
-                          <span class="text-[11px] text-medical-500 font-mono uppercase">算法类型</span>
-                        </div>
+                        <span class="text-[11px] font-bold text-medical-800">{{ playerStore.isFairShuffle ? '公平模式' : '全部随机' }}</span>
                         <ToggleSwitch :checked="playerStore.isFairShuffle" label="公平随机" @toggle="execPlayerAction('TOGGLE_FAIR_SHUFFLE', () => playerStore.isFairShuffle = !playerStore.isFairShuffle, () => playerStore.isFairShuffle = !playerStore.isFairShuffle)" />
                       </div>
                       <div class="flex items-center justify-between border-l border-medical-100 pl-3">
-                        <div class="flex flex-col">
-                          <span class="text-[11px] font-bold text-medical-800">{{ playerStore.allowOfflineShuffle ? '含离线' : '仅在线' }}</span>
-                          <span class="text-[11px] text-medical-500 font-mono uppercase">曲库范围</span>
-                        </div>
+                        <span class="text-[11px] font-bold text-medical-800">{{ playerStore.allowOfflineShuffle ? '含离线' : '仅在线' }}</span>
                         <ToggleSwitch :checked="playerStore.allowOfflineShuffle" label="随机范围包含离线歌曲" @toggle="execPlayerAction('TOGGLE_ALLOW_OFFLINE', () => playerStore.allowOfflineShuffle = !playerStore.allowOfflineShuffle, () => playerStore.allowOfflineShuffle = !playerStore.allowOfflineShuffle)" />
                       </div>
                     </div>
@@ -91,10 +84,7 @@
                     <!-- Vote Skip Controls (Always Visible) -->
                     <div class="space-y-3">
                       <div class="flex items-center justify-between">
-                        <div class="flex flex-col">
-                          <span class="text-[11px] font-bold text-medical-800">投票切歌模式</span>
-                          <span class="text-[11px] text-medical-500 font-mono uppercase">VOTE_SKIP_MODE</span>
-                        </div>
+                        <span class="text-[11px] font-bold text-medical-800">投票切歌模式</span>
                         <ToggleSwitch :checked="!!playerStore.config.voteSkipEnabled" label="投票切歌模式" @toggle="updateInstantConfig({ voteSkipEnabled: !playerStore.config.voteSkipEnabled })" />
                       </div>
                       <div v-if="playerStore.config.voteSkipEnabled" class="grid grid-cols-2 gap-3 pt-1 border-t border-medical-100">
@@ -185,10 +175,7 @@
                   <!-- Toggles -->
                   <div class="grid grid-cols-1 gap-3">
                     <div class="p-3 bg-medical-50 border border-medical-100 flex items-center justify-between gap-2 rounded-sm">
-                      <div class="flex flex-col">
-                        <span class="text-[11px] font-bold text-medical-800">{{ playerStore.streamActive ? '直播流已开启' : '直播流已关闭' }}</span>
-                        <span class="text-[11px] text-medical-500 font-mono uppercase">LIVE_STREAM</span>
-                      </div>
+                      <span class="text-[11px] font-bold text-medical-800">{{ playerStore.streamActive ? '直播流已开启' : '直播流已关闭' }}</span>
                       <ToggleSwitch :checked="playerStore.streamActive" label="直播流同步" @toggle="toggleStream" />
                     </div>
                     <div class="p-3 bg-medical-50 border border-medical-100 flex flex-col gap-2 rounded-sm">

@@ -6,9 +6,6 @@
         <div class="min-w-0">
           <div class="mb-3 h-3 w-3 bg-accent"></div>
           <h1 class="m-0 text-3xl font-bold tracking-tighter md:text-4xl">MUSIC PARTY</h1>
-          <p class="mt-2 font-mono text-[10px] tracking-[0.24em] text-medical-500">
-            ABOUT · MANUAL · CREDITS
-          </p>
         </div>
         <button
             type="button"
@@ -292,11 +289,6 @@
                 <p class="m-0">本项目与网易云音乐、哔哩哔哩、SoundCloud、YouTube 及其关联公司无任何隶属或合作关系。</p>
               </div>
             </section>
-
-            <footer class="border-t border-medical-200 pt-3 pb-2 font-mono text-[10px] leading-relaxed tracking-[0.12em] text-medical-500">
-              MUSIC PARTY · SELF-HOSTED LISTENING ROOM ·
-              <a :href="REPO_URL" target="_blank" rel="noopener noreferrer" class="text-accent-text hover:underline">CONTRIBUTE ON GITHUB</a>
-            </footer>
           </div>
         </div>
       </div>

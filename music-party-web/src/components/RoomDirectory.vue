@@ -26,9 +26,6 @@
 
       <div v-else class="border border-dashed border-medical-300 bg-medical-50 p-5 text-center">
         <div class="font-mono text-[10px] tracking-[0.16em] text-medical-500">NO ROOMS YET</div>
-        <div v-if="manage" class="mt-1.5 text-xs text-medical-600">
-          {{ section.key === 'public' ? '还没有其他人公开的房间。稍后刷新，或直接用房间码加入。' : '还没有自己的房间。在右侧创建一个，或用房间码加入。' }}
-        </div>
       </div>
     </section>
   </div>

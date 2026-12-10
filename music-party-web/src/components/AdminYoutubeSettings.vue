@@ -154,11 +154,6 @@ onMounted(load);
       <button type="button" class="min-h-11 border border-medical-200 px-3 text-sm text-medical-700 hover:bg-medical-100" @click="load">重试</button>
     </div>
     <form v-else class="space-y-3 p-4" @submit.prevent="save" @input="notice = ''">
-      <p class="text-xs leading-relaxed text-medical-600">
-        YouTube 会对机房 IP 返回「确认你不是机器人」。粘贴浏览器导出的
-        <code class="bg-medical-50 px-1 font-mono text-[11px]">cookies.txt</code>（Netscape 格式）后，
-        取流才会成功。内容只保存在服务端，读取接口不会返回。
-      </p>
       <p v-if="status.configured" class="flex items-center gap-1.5 font-mono text-[10px] tracking-[0.12em]"
           :class="status.sessionReady ? 'text-success' : 'text-danger'">
         <CircleDot class="h-3 w-3" aria-hidden="true" />

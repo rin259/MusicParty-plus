@@ -93,9 +93,8 @@ defineExpose({ open });
     <form class="space-y-4 p-5" @submit.prevent="submit">
       <div>
         <h2 id="room-mail-title" class="m-0 break-words text-lg font-bold">{{ title }}</h2>
-        <p class="mt-1 break-words text-sm leading-relaxed text-medical-600">
+        <p v-if="unsubscribing || !subscribing" class="mt-1 break-words text-sm leading-relaxed text-medical-600">
           <template v-if="unsubscribing">{{ email }}</template>
-          <template v-else-if="subscribing">首次订阅需确认邮件，已订阅的邮箱也可在此退订。</template>
           <template v-else>向已订阅「{{ roomName }}」的人发送一封听歌邀请。</template>
         </p>
       </div>
