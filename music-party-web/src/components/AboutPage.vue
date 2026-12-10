@@ -43,6 +43,7 @@
                 rel="noopener noreferrer"
                 class="mt-1.5 flex items-center gap-1.5 break-all font-mono text-[10px] text-accent-text hover:underline"
             >{{ REPO_LABEL }}<ExternalLink class="h-3 w-3 flex-shrink-0" aria-hidden="true" /></a>
+            <p class="mt-2 text-[11px] leading-relaxed text-medical-600">欢迎提交 issue 与 pull request。</p>
           </div>
         </div>
 
@@ -288,11 +289,6 @@
                 <p class="m-0">本项目与网易云音乐、哔哩哔哩、SoundCloud、YouTube 及其关联公司无任何隶属或合作关系。</p>
               </div>
             </section>
-
-            <footer class="border-t border-medical-200 pt-3 pb-2 font-mono text-[10px] leading-relaxed tracking-[0.12em] text-medical-500">
-              MUSIC PARTY · SELF-HOSTED LISTENING ROOM ·
-              <a :href="REPO_URL" target="_blank" rel="noopener noreferrer" class="text-accent-text hover:underline">CONTRIBUTE ON GITHUB</a>
-            </footer>
           </div>
         </div>
       </div>

@@ -26,7 +26,7 @@
 
         <section aria-labelledby="typography-settings-title" class="border-t border-medical-200 pt-5">
           <div class="flex flex-wrap items-center justify-between gap-2">
-            <h3 id="typography-settings-title" class="text-sm font-bold">界面字体</h3>
+            <h3 id="typography-settings-title" class="text-sm font-bold">字体</h3>
             <div class="flex flex-wrap items-center gap-1.5">
               <button
                   v-if="localFontsSupported"
@@ -53,6 +53,7 @@
               </label>
             </div>
           </div>
+          <p class="mt-1.5 text-xs leading-relaxed text-medical-600">支持读取本机列表、导入字体文件（.ttf/.otf/.woff/.woff2，仅存本机浏览器）或直接输入字体名；输入时仅自动匹配本地字体，点击「搜索匹配」再按「本地字体 › fonts.loli.net › ZeoSeven」查询在线索引。界面、等宽（遥测与时间码）与歌词字体可独立设置。</p>
           <p v-if="localFontNotice" class="mt-2 border border-medical-200 bg-medical-50 px-2.5 py-2 text-xs text-medical-600">{{ localFontNotice }}</p>
           <p v-if="uploadFontNotice" class="mt-2 border border-medical-200 bg-medical-50 px-2.5 py-2 text-xs text-medical-600">{{ uploadFontNotice }}</p>
 
@@ -189,6 +190,7 @@
 
         <section aria-labelledby="wallpaper-settings-title" class="border-t border-medical-200 pt-5">
           <h3 id="wallpaper-settings-title" class="text-sm font-bold">壁纸模式</h3>
+          <p class="mt-1.5 text-xs leading-relaxed text-medical-600">靠近边缘展开边栏：死区为边缘防误触范围，越过死区进入反应距离即触发。</p>
           <fieldset v-for="metric in wallpaperMetrics" :key="metric.key" class="mt-4 min-w-0 border border-medical-200 bg-medical-50 px-3 pb-3">
             <legend class="px-1 text-xs font-bold">{{ metric.label }}</legend>
             <label class="mb-2 flex min-h-9 w-fit cursor-pointer items-center gap-2 text-xs font-medium text-medical-700">
