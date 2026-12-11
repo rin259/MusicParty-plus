@@ -1,5 +1,6 @@
 import {
-    deriveThreeWay, createRadiatorState, stepRadiator, coneAccel, boxPressure, staticExcursion
+    deriveThreeWay, createRadiatorState, stepRadiator, coneAccel, boxPressure, staticExcursion,
+    XMAX, driveForLevel
 } from './passiveRadiator.js';
 import { fidelity } from './Fidelity.js';
 import { getVisualTheme } from './themeRuntime.js';
@@ -35,17 +36,17 @@ const BYTE_TO_AMP = (() => {
 })();
 
 /**
- * A 加权（IEC 61672）线性幅度修正。
+ * A 加权（IEC 61672-1）幅度修正，回传 dB。
  *
  * 人耳对低频不敏感，而 FFT 里低音天生能量最大——不加权的话低音一枝独秀，
  * 环会随鼓点乱甩。这里把 20~200 Hz 压下去、1~4 kHz 略微抬起，得到的是
  * 「听起来多响」而不是「测起来多大」。
  *
  * @param {number} hz 频率
- * @returns {number} 线性增益（1 表示不增不减）
+ * @returns {number} 相对 1 kHz 的增益（dB，1 kHz 为 0）
  */
-export const aWeightingGain = (hz) => {
-    if (!(hz > 0)) return 1;
+export const aWeightingDb = (hz) => {
+    if (!(hz > 0)) return 0;
     const f2 = hz * hz;
     const ra = (12194 ** 2 * f2 * f2) / (
         (f2 + 20.6 ** 2) *
@@ -54,27 +55,105 @@ export const aWeightingGain = (hz) => {
     );
     // 归一化到 1 kHz = 1（注意 f⁴，1 kHz 处是 1e12，漏了会让参考值小六个数量级）
     const ref = (12194 ** 2 * 1e12) / ((1e6 + 20.6 ** 2) * Math.sqrt((1e6 + 107.7 ** 2) * (1e6 + 737.9 ** 2)) * (1e6 + 12194 ** 2));
-    // 上限 1：A 加权在 2~4 kHz 会略高于 1，抬得不多就不放大。
-    // 开 0.55 次方：标准 A 加权在 50 Hz 就压掉 30 dB，全用会让次低频几乎不动；
-    // 折中后 50 Hz 约 -17 dB，既压住低音又不至于没反应。
-    return Math.pow(Math.min(1, ra / ref), 0.55);
+    // 上限 0 dB：A 加权在 2~4 kHz 会略高于 1 kHz，抬得不多就不放大。
+    return Math.min(0, 20 * Math.log10(ra / ref));
+};
+
+/** 线性增益版本（1 表示不增不减）。 */
+export const aWeightingGain = (hz) => Math.pow(10, aWeightingDb(hz) / 20);
+
+/**
+ * 频段加权 dB 表：A 加权形状再叠一条低频台面。
+ *
+ * 标准 A 加权在 40 Hz 压掉 34 dB。这个量级本来是要「等响」，但环的驱动振幅
+ * 也走同一条曲线，40 Hz 与 4 kHz 的驱动就差 30 dB——即使用分段增益补，低音环
+ * 依然几乎不动、中高音环被顶死。所以另开一张表：形状跟 A 加权同向（低频最低），
+ * 但压得更浅，并给次低频一段台面，让三个环都有可见的动态。
+ *
+ * 数值按倍频程给点，中间线性内插；kHz 以上略抬一点点，符合 A 加权的走向。
+ */
+const WEIGHT_POINTS = [
+    [20, -4], [40, -6], [80, -8], [160, -6], [250, -4],
+    [500, -1], [1000, 0], [2000, 1], [4000, 2], [8000, 1], [16000, -4]
+];
+const weightTable = (() => {
+    const maxHz = WEIGHT_POINTS[WEIGHT_POINTS.length - 1][0];
+    const table = new Float32Array(maxHz + 2);
+    for (let i = 1; i <= maxHz; i++) {
+        let k = 0;
+        while (k < WEIGHT_POINTS.length - 2 && WEIGHT_POINTS[k + 1][0] < i) k++;
+        const [f0, d0] = WEIGHT_POINTS[k];
+        const [f1, d1] = WEIGHT_POINTS[k + 1];
+        const t = Math.min(1, Math.max(0, (i - f0) / (f1 - f0)));
+        table[i] = d0 + (d1 - d0) * t;
+    }
+    table[maxHz + 1] = WEIGHT_POINTS[WEIGHT_POINTS.length - 1][1];
+    return table;
+})();
+
+/** 频段加权增益（线性）。kHz 段与台面见 WEIGHT_POINTS。 */
+export const bandWeightGain = (hz) => {
+    if (!(hz > 0)) return 1;
+    const i = Math.min(weightTable.length - 1, Math.round(hz));
+    return Math.pow(10, weightTable[i] / 20);
 };
 
 /**
- * 把某频段的线性能量按 A 加权求平均，并做 dB→线性压缩。
- *
- * @returns {number} 0..1，供包络跟随使用
+ * 低于这个 byte 值视为「该格没有内容」（约 −70 dB）。
+ * 没有门槛的话，1 kHz 纯音也会被低音段 41 格 −100 dB 的地板噪声算出一截反应。
  */
-export const weightedBandEnergy = (spectrum, sampleRate, fftSize, fLow, fHigh) => {
+const SILENT_BYTE = 81;
+
+/** 某频段内按频率加权的典型能量（RMS over 有内容的格）。 */
+const bandRms = (spectrum, sampleRate, fftSize, fLow, fHigh, weightFn) => {
     if (!spectrum?.length) return 0;
     const binHz = sampleRate / fftSize;
     const low = Math.max(1, Math.floor(fLow / binHz));
     const high = Math.min(spectrum.length - 1, Math.ceil(fHigh / binHz));
     if (high < low) return 0;
-    let sum = 0;
-    for (let i = low; i <= high; i++) sum += BYTE_TO_AMP[spectrum[i]] * aWeightingGain(i * binHz);
-    return sum / (high - low + 1);
+    let sq = 0;
+    let active = 0;
+    for (let i = low; i <= high; i++) {
+        if (spectrum[i] <= SILENT_BYTE) continue;
+        const amp = BYTE_TO_AMP[spectrum[i]] * weightFn(i * binHz);
+        sq += amp * amp;
+        active++;
+    }
+    // 能量平均，且只除有内容的格：
+    // 除以整段宽度的话，一个格有能量、其余 40 格空着会被摊薄 40 倍（1 kHz 纯音推动低音环的成因）；
+    // 改除有内容的格数后，纯音与整段铺满的低音得到同一量级的「典型能量」。
+    return Math.sqrt(sq / Math.max(1, active));
 };
+
+/**
+ * 把某频段的加权能量做软饱和。
+ *
+ * @param {number} gain 用户增益（在归一化之后乘，保持单调）
+ * @param {number} ref 该频段的长期基准（AGC 的下限）
+ * @returns {number} 0..1
+ */
+export const bandLevel = (spectrum, sampleRate, fftSize, fLow, fHigh, gain = 1, ref = 1) => {
+    const raw = bandRms(spectrum, sampleRate, fftSize, fLow, fHigh, bandWeightGain);
+    return Math.min(BAND_CAP, Math.tanh((raw / Math.max(1e-9, ref)) * gain));
+};
+
+/** 加权总能量（供响度跟踪，用真 A 加权）。 */
+export const weightedBandEnergy = (spectrum, sampleRate, fftSize, fLow, fHigh) =>
+    bandRms(spectrum, sampleRate, fftSize, fLow, fHigh, aWeightingGain);
+
+/**
+ * 三分频频段。上界不是随手切的：低音止于 250 Hz（6.5" 低音在 36 Hz 调谐、
+ * 200 Hz 以上已交给中音），中音 250 Hz~2.5 kHz，高音 2.5 kHz 以上。
+ */
+export const BANDS = {
+    low: [20, 250],
+    mid: [250, 2500],
+    high: [2500, 16000]
+};
+const BAND_CAP = 0.96;
+// 每段自己的长期基准相对该段瞬时值保持的倍数：约 1.6 表示「比平时响六成」就到顶。
+const BAND_REF = 1.6;
+const BAND_FLOOR_TAU = 6;
 
 /**
  * 频带统计（线性幅度）：供右下角音频遥测使用。
@@ -235,6 +314,8 @@ export class AudioVisualizer {
         this.subPhase = 0;
         // 慢速动态响度基准（自适应 AGC）
         this.slowLoudness = 0.08;
+        // 各频带自己的长期基准（见 setSpectrum 第 3 步）
+        this.bandRef = { low: 1e-6, mid: 1e-6, high: 1e-6 };
 
         // 瞬态撕裂故障模拟
         this.prevLowBand = 0;
@@ -256,19 +337,21 @@ export class AudioVisualizer {
         // 1: 低音主活塞（声压加速度主波前，Hero 环）
         // 2: 中音（Bessel J1/J2 偶极与四极声学指向性叶瓣）
         // 3: 高音发丝层（极高频微细声学微扰）
+        // lead：该环最多吃掉自己上限的多少。低频是主体、高音只是微颤，
+        // 上限由环距统一决定后，仍要靠这个系数保住「低音领、中高音跟」的层次。
         this.rings = [
             { role: 'radiator', source: 'pr', radius: 420, baseWidth: 0.9, maxWidth: 7, speed: 0.012,
               offset: 0, drift: 0.014, fillAlpha: 0.024, edgeAlpha: 0.25, edgeWidth: 0.85,
-              cap: 46, priority: 1, points: 96 },
+              cap: 46, lead: 0.85, priority: 1, points: 96 },
             { role: 'woofer', source: 'woofer', radius: 350, baseWidth: 1.2, maxWidth: 13, speed: -0.014,
               offset: 0, drift: 0, fillAlpha: 0.06, edgeAlpha: 0.62, edgeWidth: 1.15,
-              cap: 42, hot: 1, priority: 0, points: 120 },
+              cap: 42, lead: 1, hot: 1, priority: 0, points: 120 },
             { role: 'mid', source: 'mid', radius: 280, baseWidth: 0.9, maxWidth: 8, speed: -0.017,
               offset: 1.7, drift: 0.022, fillAlpha: 0.024, edgeAlpha: 0.28, edgeWidth: 0.85,
-              cap: 25, priority: 2, points: 96 },
+              cap: 25, lead: 0.62, priority: 2, points: 96 },
             { role: 'tweeter', source: 'tweeter', radius: 210, baseWidth: 0.75, maxWidth: 4.5, speed: 0.020,
               offset: 2.6, drift: 0.030, fillAlpha: 0.016, edgeAlpha: 0.22, edgeWidth: 0.75,
-              cap: 13, priority: 3, points: 80 }
+              cap: 13, lead: 0.45, priority: 3, points: 80 }
         ];
 
         this.squareness = 0;
@@ -400,11 +483,12 @@ export class AudioVisualizer {
             ring.visible = shown.has(ring);
             if (!ring.visible) return;
             ring.radius = inner + step * slot--;
-            // 线宽上限受两件事夹：邻环间距的 72%（不挤在一起），以及该环自己的 maxWidth。
-            // 只按间距算的话，间距一大线宽就跟着无限长，最后比环还厚。
-            ring.spaceCap = Math.min(
-                ring.maxWidth,
-                keep > 1 ? step * 0.72 : ring.baseWidth * 1.8
+            // 两道上限分开：位移吃环距的 30%（两道环各这么多，合计 60%，
+            // 剩下 40% 是呼吸缝），线宽另有 maxWidth 管，两者单位不同不能混用。
+            ring.spaceCap = Math.min(ring.cap, keep > 1 ? step * 0.30 : ring.cap);
+            ring.lineCap = Math.min(
+                ring.maxWidth * worldPerCss,
+                keep > 1 ? step * 0.42 : ring.baseWidth * 1.8 * worldPerCss
             );
         });
     }
@@ -437,10 +521,11 @@ export class AudioVisualizer {
                 const gap = Math.abs(radiiWorld[j] - r);
                 if (gap > 0 && gap < nearestGap) nearestGap = gap;
             }
-            const safeGap = Number.isFinite(nearestGap) ? nearestGap : 40;
-            ring.spaceCap = Math.max(
-                ring.baseWidth * 1.6,
-                Math.min(ring.maxWidth, safeGap * 0.42)
+            const safeGap = Number.isFinite(nearestGap) ? nearestGap : 40 * worldPerCss;
+            ring.spaceCap = Math.min(ring.cap, safeGap * 0.30);
+            ring.lineCap = Math.max(
+                ring.baseWidth * 1.6 * worldPerCss,
+                Math.min(ring.maxWidth * worldPerCss, safeGap * 0.42)
             );
         });
     }
@@ -477,21 +562,27 @@ export class AudioVisualizer {
         const energyTarget = Math.tanh(Math.pow((total / Math.max(0.0006, this.slowLoudness * 1.7)) * g, 0.9));
         this.energy = approach(this.energy, energyTarget, energyTarget > this.energy ? 0.023 : 0.044);
 
-        // 3. 自适应软饱和频带跟随（无硬削顶，保留高响度微动态）
+        // 3. 频带包络：每段一个长期基准，各自归一。
         //
-        // 归一化后不再做 0.9 次幂：开方类的压缩会把「大鼓」和「一般低音」的差距抹平，
-        // 看起来每个鼓点都顶到满格。A 加权已经压过低频，这里保留原本的比例。
-        const bandCap = g <= 1 ? 0.82 : Math.min(0.96, 0.82 * Math.pow(g, 0.25));
-        const bandLevel = (fLow, fHigh) => {
-            const raw = weightedBandEnergy(this.spectrum, this.sampleRate, this.fftSize, fLow, fHigh);
-            const norm = (raw / Math.max(0.0007, this.slowLoudness * 1.8)) * g;
-            return Math.min(bandCap, Math.tanh(norm));
-        };
+        // 原来是三段共用一个全局基准。慢歌的段落里低音常常整段没有（或只有一点点），
+        // 全局基准被中高音撑着，低音那格分子几乎是零、分母却不小，环就一直趴着不动。
+        // 分段基准之后，每段只跟自己比，安静的低音一有内容就能立起来。
+        const bandLevels = {};
+        for (const key of Object.keys(BANDS)) {
+            const [fLow, fHigh] = BANDS[key];
+            const raw = bandRms(this.spectrum, this.sampleRate, this.fftSize, fLow, fHigh, bandWeightGain);
+            // 基准取瞬时值的峰值包络：快跟、慢落，缺内容时降到下限而不是停在上次的峰值，
+            // 否则一段低音结束后的下一段会先哑好几秒。
+            const floor = this.bandRef[key];
+            const nextFloor = Math.max(raw, floor * Math.exp(-dt / BAND_FLOOR_TAU), 1e-6);
+            this.bandRef[key] = nextFloor;
+            bandLevels[key] = Math.min(BAND_CAP, Math.tanh((raw / (nextFloor * BAND_REF)) * g));
+        }
         const follow = (prev, next) => approach(prev, next, next > prev ? 0.020 : 0.080);
         this.band = {
-            low: follow(this.band.low, bandLevel(20, 250)),
-            mid: follow(this.band.mid, bandLevel(250, 2500)),
-            high: follow(this.band.high, bandLevel(2500, 16000))
+            low: follow(this.band.low, bandLevels.low),
+            mid: follow(this.band.mid, bandLevels.mid),
+            high: follow(this.band.high, bandLevels.high)
         };
     }
 
@@ -690,31 +781,31 @@ export class AudioVisualizer {
         this.smoothWidthScale += (targetWidthScale - this.smoothWidthScale) * AudioVisualizer.EASE_SLOW;
 
         // 2. 真实 AC 交流驱动双自由度物理系统
+        //
+        // 为什么不能直接用固定力：二自由度系统在调谐点附近音盆几乎不动（被振膜顶住），
+        // 36 Hz 的音盆位移只有 28 Hz 的三十分之一。包络恒定时固定力会让环在 36 Hz 静住、
+        // 在 28 Hz 爆冲。改成「按包络要声压、按 Xmax 限流」之后，
+        // 输出频率响应就是这只小箱体真实的样子。
         const g = this.visualGain;
         const driveBoost = Math.pow(g, 0.5);
-        const dispBoost = Math.pow(g, 0.65);
-        const capBoost = Math.max(0.6, Math.min(1.65, dispBoost));
         const timeScale = AudioVisualizer.TIME_SCALE;
         this.simAcc += dt * timeScale;
         const h = 1 / AudioVisualizer.SIM_HZ;
         let guard = 0;
         const omega = 2 * Math.PI * this.fundFreq;
-        // 低音驱动幅度。band.low 已经是 0..1 的归一化包络，也是唯一的「音乐内容」，
-        // 这里只乘一个小的增益系数；再乘 driveBoost 会把 g 吃两遍、把行程压到几乎看不见。
-        const acAmplitude = this.band.low;
+        // 包络决定要多响，driveForLevel 再按 Xmax 把力夹住：
+        // 小音量时频率响应是平的，大音量时深潜的低音先撞限位、被压回去。
+        const forcePeak = this.isPlaying ? driveForLevel(this.band.low, omega, this.threeWay) : 0;
 
         while (this.simAcc >= h && guard++ < 240) {
             this.subPhase += omega * h;
             if (this.subPhase > 2 * Math.PI) this.subPhase -= 2 * Math.PI;
-            // 关键：以实测次低频基频正弦交变力驱动！音盆持续交流冲程振荡，不陷入直流死锁
-            const forceW = this.isPlaying
-                ? this.threeWay.woofer.Bl * this.threeWay.current * Math.cos(this.subPhase) * acAmplitude * 0.62
-                : 0;
+            const forceW = forcePeak * Math.cos(this.subPhase);
             this.radState = stepRadiator(this.radState, forceW, h, this.threeWay);
             this.simAcc -= h;
         }
         this.pressure = boxPressure(this.radState, this.threeWay);
-        this.coneA = coneAccel(this.radState, this.isPlaying ? this.threeWay.woofer.Bl * this.threeWay.current * acAmplitude * Math.cos(this.subPhase) * 0.62 : 0, this.threeWay);
+        this.coneA = coneAccel(this.radState, forcePeak * Math.cos(this.subPhase), this.threeWay);
 
         const xw = this.radState.xw;
         const xr = this.radState.xr;
@@ -823,48 +914,53 @@ export class AudioVisualizer {
             const mm = drive * 1000;
             const flowPhase = this.rippleTime * ring.drift;
 
-            // 径向位置与柱面波物理衰减
+            // 径向位置与柱面波物理衰减（只作用于亮度，不作用于行程：
+            // 行程按环距上限走，再乘 1/√r 的话外圈会被缩得几乎不动）。
             const normR = Math.max(0.05, Math.min(0.95, (ring.radius - inner) / span));
             const attenuation = Math.max(0.24, 1 / Math.sqrt(1 + normR * 2.5));
-            // 位移也随半径衰减：柱面波 1/√r。四道环若用同一个绝对位移，
-            // 内圈半径小、外圈半径大，波动幅度一样就会互相穿插；衰减后外圈自然收敛。
-            const spread = 1 / Math.sqrt(1 + normR * 2.2);
             // 相位随半径错开：同相时四道环一起外扩、一起收缩，看起来像整组在呼吸、
             // 细线还会在中段叠在一起。错开一点就成了向外传播的波。
             const phaseDelay = normR * 2.2;
 
-            // 行波连续向外扩散波动量（消除持续音下的静态停滞）
-            const wavePropagation = Math.sin(this.wavefrontTravel * 0.045 - normR * Math.PI * 3.5) * (mm * 0.16);
+            // 位移上限：与邻环间距的 30%（见 layoutRings）。四道环摆在哪由版面决定，
+            // 间距窄的地方固定几十像素的行程必然撞在一起。
+            const effCap = ring.spaceCap * (ring.lead ?? 1);
 
-            // 基于物理单体的贝塞尔模态位移函数
-            const effCap = ring.cap * capBoost;
+            // 行程：驱动量换成「相对 Xmax 的行程」，开方后提升小位移的可读性，
+            // 再按各自 lead 比例给到上限（低音领、中音跟、高音只微颤）。
+            // 中高音给一点台面，免得包络一小环就冻住。
+            const floorAmp = ring.source === 'woofer' || ring.source === 'pr' ? 0 : 0.1;
+            const xMaxMm = ring.source === 'pr' ? XMAX.radiator * 1000 : XMAX.woofer * 1000;
+            const amp = (floorAmp + (1 - floorAmp) * Math.sqrt(Math.min(1.6, Math.abs(mm) / xMaxMm)))
+                * Math.sign(mm || 1);
+
+            // 行波连续向外扩散波动量（消除持续音下的静态停滞）
+            const wavePropagation = Math.sin(this.wavefrontTravel * 0.045 - normR * Math.PI * 3.5) * (amp * effCap * 0.18);
+
+            // 基于物理单体的贝塞尔模态位移函数（膜上各点的空间分布，幅度归一到 1）
             const modalDisplacement = (angle) => {
-                if (ring.source === 'woofer') {
-                    // 低音主活塞：J0 纯径向呼吸冲程 + 偶极展宽 + 行波外推
-                    const j0 = besselJ(0, 2.4048 * normR) * Math.cos(phaseDelay * 0.6);
-                    const quadrupole = 0.22 * Math.cos(angle * 2 - flowPhase - phaseDelay);
-                    const disp = ((j0 + quadrupole) * mm * AudioVisualizer.UNITS_PER_MM * 0.82 + wavePropagation) * dispBoost * spread;
-                    return Math.max(-effCap, Math.min(effCap, disp));
-                } else if (ring.source === 'pr') {
-                    // 被动辐射器：36Hz 共振超大冲程物理声压
-                    const j0 = besselJ(0, 2.4048 * normR) * Math.cos(phaseDelay * 0.6);
-                    const disp = (j0 * mm * AudioVisualizer.UNITS_PER_MM * 0.68 + wavePropagation * 0.6) * dispBoost * spread;
-                    return Math.max(-effCap, Math.min(effCap, disp));
-                } else if (ring.source === 'mid') {
-                    // 中音：J1 偶极与 J2 四极旋转模态
-                    const j1 = besselJ(1, 3.8317 * normR) * Math.cos(angle + flowPhase - phaseDelay);
-                    const j2 = 0.5 * besselJ(2, 5.1356 * normR) * Math.cos(angle * 2 - flowPhase * 1.5 - phaseDelay);
-                    const disp = ((j1 + j2) * mm * AudioVisualizer.UNITS_PER_MM * 0.82 + wavePropagation * 0.4) * dispBoost * spread;
-                    return Math.max(-effCap, Math.min(effCap, disp));
-                } else {
-                    // 高音发丝层：高频谐波微颤。
-                    // 原来这里再乘 worldPerCss（≈1.7），而其余三环乘的是 UNITS_PER_MM 换算后的量，
-                    // 结果这一环的抖动是别环的两三倍，细线在高频一颤就窜进邻居里。
-                    const h6 = 0.6 * Math.cos(angle * 6 - flowPhase * 2.2);
-                    const h8 = 0.4 * Math.cos(angle * 8 + flowPhase * 3.1);
-                    const disp = (h6 + h8) * (0.35 + Math.abs(mm) * 0.35) * dispBoost * spread;
-                    return Math.max(-effCap, Math.min(effCap, disp));
-                }
+                const shape = (() => {
+                    if (ring.source === 'woofer') {
+                        // 低音主活塞：J0 纯径向呼吸冲程 + 偶极展宽
+                        const j0 = besselJ(0, 2.4048 * normR) * Math.cos(phaseDelay * 0.6);
+                        return j0 + 0.22 * Math.cos(angle * 2 - flowPhase - phaseDelay);
+                    }
+                    if (ring.source === 'pr') {
+                        // 被动辐射器：箱体调谐附近的超大冲程（相位比低音盆慢）
+                        return besselJ(0, 2.4048 * normR) * Math.cos(phaseDelay * 0.6 + 0.35);
+                    }
+                    if (ring.source === 'mid') {
+                        // 中音：J1 偶极与 J2 四极旋转模态
+                        const j1 = besselJ(1, 3.8317 * normR) * Math.cos(angle + flowPhase - phaseDelay);
+                        const j2 = 0.5 * besselJ(2, 5.1356 * normR) * Math.cos(angle * 2 - flowPhase * 1.5 - phaseDelay);
+                        return j1 + j2;
+                    }
+                    // 高音发丝层：高频谐波微颤
+                    return 0.6 * Math.cos(angle * 6 - flowPhase * 2.2)
+                        + 0.4 * Math.cos(angle * 8 + flowPhase * 3.1);
+                })();
+                const disp = shape * amp * effCap + wavePropagation;
+                return Math.max(-effCap, Math.min(effCap, disp));
             };
 
             const pt = this._pt;
@@ -878,7 +974,7 @@ export class AudioVisualizer {
                 // 动态体积守恒：位移越大，线宽自然微收，保持发丝级优雅
                 const stretch = 1 / (1 + 0.35 * Math.abs(disp) / (ring.cap || 1));
                 // 0.45 而不是 0.9：让环保持细线，只在强瞬态时才短暂鼓起来
-                const grow = Math.min(ring.spaceCap - ring.baseWidth, Math.abs(mm) * 0.45);
+                const grow = Math.min(ring.lineCap - ring.baseWidth, Math.abs(mm) * 0.45);
                 const halfW = (ring.baseWidth + Math.max(0, grow)) * (this.worldPerCss || 1) * 0.5 * stretch;
                 const r = ring.radius + disp + (isOuter ? halfW : -halfW);
                 return { x: center + dir.x * r, y: center + dir.y * r };
