@@ -111,7 +111,7 @@
   .band {
     position: relative;
     margin-top: 34px;
-    height: 560px;
+    height: 470px;
     padding: 0;
     background: var(--band);
     border-top: 1px solid var(--rule-2);
@@ -148,68 +148,54 @@
   .band .tick b { color: var(--accent-ink); }
 
   /* ── 三欄 ─────────────────────────────────────────────────── */
-  .rows {
-    margin-top: 34px;
+  .manifest {
+    margin-top: 28px;
+    padding-top: 26px;
     border-top: 2px solid var(--ink);
-  }
-  .row {
     display: grid;
-    grid-template-columns: 132px 1fr;
-    gap: 30px;
-    padding: 18px 0;
-    border-bottom: 1px solid var(--rule);
+    gap: 22px;
+    max-width: 1040px;
   }
-  .row h2 {
-    font-size: 17px;
+  .manifest p {
+    font-size: 46px;
     font-weight: 900;
-    letter-spacing: .02em;
-    padding-top: 1px;
+    line-height: 1.28;
+    letter-spacing: -.015em;
   }
-  .row ul { list-style: none; display: grid; gap: 11px; }
-  .row li {
-    font-size: 16px;
-    line-height: 1.62;
-    color: var(--ink-2);
-    max-width: 800px;
-  }
-  .row li b {
-    color: var(--ink);
-    font-weight: 700;
-    margin-right: .35em;
-  }
+  .manifest .o { color: #EA580C; }
 
   /* ── 行動 ─────────────────────────────────────────────────── */
   .act {
-    margin-top: 32px;
+    margin-top: 16px;
     display: grid;
     grid-template-columns: 1fr 196px;
     gap: 56px;
     align-items: center;
   }
   .act-copy h2 {
-    font-size: 36px;
+    font-size: 30px;
     font-weight: 900;
     letter-spacing: -.01em;
   }
   .act-copy p {
-    margin-top: 16px;
-    font-size: 17.5px;
+    margin-top: 12px;
+    font-size: 17px;
     line-height: 1.7;
     color: var(--ink-2);
     max-width: 700px;
   }
   .qr { text-align: center; }
-  .qr img { width: 172px; height: 172px; display: block; margin: 0 auto; image-rendering: pixelated; }
+  .qr img { width: 150px; height: 150px; display: block; margin: 0 auto; image-rendering: pixelated; }
   .qr .cap {
     margin-top: 10px;
     font-size: 12.5px;
     color: var(--ink-2);
-    margin-bottom: 22px;
+    margin-bottom: 6px;
   }
 
   footer {
     position: absolute;
-    left: 88px; right: 88px; bottom: 40px;
+    left: 88px; right: 88px; bottom: 30px;
     display: grid;
     grid-template-columns: 1fr auto;
     align-items: end;
@@ -238,9 +224,9 @@
   </header>
 
   <div class="pad hero">
-    <div class="kicker">私有部署 · 多人實時聽歌</div>
+    <div class="kicker">多人實時聽歌</div>
     <h1>把耳機摘下來，<br><span class="o">一起聽。</span></h1>
-    <p class="sub">你和朋友開一個房間，輪流點歌。誰點的、輪到誰，全在同一塊畫面上。<br>跑在自己的機器上，朋友點個連結就進得來。</p>
+    <p class="sub">一個房間，幾個人，一條隊列。誰點的、輪到誰，全寫在同一塊畫面上。</p>
   </div>
 
   <div class="band">
@@ -264,36 +250,17 @@
   </div>
 
   <div class="pad">
-    <div class="rows">
-      <div class="row">
-        <h2>房間</h2>
-        <ul>
-          <li><b>一間房一個連結</b>八位碼，發出去就是邀請，想開幾間開幾間。</li>
-          <li><b>不想被亂入就上鎖</b>設密碼，或者乾脆不進目錄。</li>
-        </ul>
-      </div>
-      <div class="row">
-        <h2>一起聽</h2>
-        <ul>
-          <li><b>所有人都落在同一秒</b>誰按了播放或拖動，大家跟著一起走。</li>
-          <li><b>輪流點，不讓人霸麥</b>是按人輪，不是按首數。</li>
-          <li><b>歌詞跟著唱</b>逐字、帶翻譯，前奏和純音樂另有處理。</li>
-        </ul>
-      </div>
-      <div class="row">
-        <h2>畫面</h2>
-        <ul>
-          <li><b>低音一來，波前就推出去</b>照真實振膜在算，不是套一段動畫。</li>
-          <li><b>沉浸模式</b>只留封面和歌詞，其他都退到後面去。</li>
-          <li><b>頻帶、削波都看得見</b>右下角即時顯示，不用憑感覺猜。</li>
-        </ul>
-      </div>
+    <div class="manifest">
+      <p>誰點的歌，<br>整間都看得見。</p>
+      <p>輪流點，沒人霸麥。</p>
+      <p>按下播放，<br>所有人都在<span class="o">同一秒</span>。</p>
+      <p>歌詞跟著唱，一句不落，<br>還有翻譯。</p>
     </div>
 
     <div class="act">
       <div class="act-copy">
-        <h2>想在自己家開一間</h2>
-        <p>Docker 起服務、開房、把連結丟給朋友。半小時能弄好，不用註冊也不用裝 App。</p>
+        <h2>今晚就開一間。</h2>
+        <p>把連結丟給朋友，他們點進來，就在一起了。</p>
       </div>
       <div class="qr">
         <img src="qr.png" alt="掃碼進站">
