@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="zh-Hant">
+<meta charset="utf-8">
+<title>Music Party　連續線條系列 D–G</title>
+<style>
+  * { margin:0; box-sizing:border-box }
+  body { background:#ddd; font-family:'Noto Sans CJK TC',sans-serif }
+  article { position:relative; width:1240px; height:1754px; overflow:hidden; margin:0 auto 32px; padding:66px 72px }
+  svg { position:absolute; inset:0; width:100%; height:100%; fill:none; stroke-linecap:round; stroke-linejoin:round }
+  h1, strong, footer { position:relative }
+  strong { font:900 46px/1.2 'DejaVu Sans',sans-serif }
+  h1 { font-size:155px; line-height:1.12; font-weight:900; letter-spacing:-.025em }
+  footer { position:absolute; left:74px; right:74px; bottom:62px; display:flex; align-items:center; justify-content:space-between }
+  p { font-size:42px; font-weight:600; line-height:1.6 }
+  img { width:248px; display:block; background:white; image-rendering:pixelated }
+  #d { background:#fff6e3; color:#232225 }
+  #d h1 { margin:61px 0 0 -6px; font-size:172px }
+  #d strong, #d span { color:#c12a15 }
+  #e { color:#f1f4ff; background:#0b0a20 }
+  #e h1 { margin:98px 0 0 -7px; font-size:151px }
+  #e span { position:absolute; top:967px; right:0; color:#86f7ee }
+  #e strong { font-style:italic }
+  #e svg { transform: translateY(84px) scaleY(.84); transform-origin: 50% 35% }
+  #f { background:#ffce56; color:#211933 }
+  #f h1 { margin:52px 0 0 -6px; font-size:160px }
+  #f footer { flex-direction:row-reverse; justify-content:start; gap:52px }
+  #g { text-align:center; color:#2b0922; background:#ffabcd }
+  #g h1 { margin-top:933px; font:900 118px/1.25 'Noto Serif CJK TC',serif }
+  #g footer { text-align:left; border-top:4px solid; padding-top:42px }
+  @page { size:A4; margin:0 }
+  @media print {
+    body { print-color-adjust:exact; background:white }
+    article { zoom:.639; margin:0; break-after:page }
+  }
+</style>
+<article id="d">
+  <svg viewBox="0 0 1240 1754" role="img" aria-label="兩副耳機由同一條紅線連起">
+    <g stroke="#e23820" stroke-width="24">
+      <path d="M103 969V818a210 210 0 1 1 420 0v187c0 380 588 429 588 146 0-200-325-189-430-14S402 1431 286 1351c-139-96-8-267 160-207s271 22 271-150V818a210 210 0 1 1 420 0v151"/>
+      <g id="ear" fill="#fff6e3"><path d="M142 801a94 94 0 0 0 0 188Z"/><rect x="119" y="763" width="71" height="260" rx="35"/></g>
+      <use href="#ear" transform="translate(626 0) scale(-1 1)"/>
+      <use href="#ear" x="614"/><use href="#ear" transform="translate(1240 0) scale(-1 1)"/>
+    </g>
+  </svg>
+  <strong>MUSIC PARTY</strong>
+  <h1>各戴各的耳機<br><span>一起聽歌</span></h1>
+  <footer><p>掃碼開個房間，把連結傳給朋友。<br>就算相隔兩地也能同步聽歌。</p></footer>
+</article>
+<article id="e">
+  <svg viewBox="0 0 1240 1754" role="img" aria-label="兩束細線在畫面中央交織成一條絲帶"></svg>
+  <strong>MUSIC PARTY</strong>
+  <h1>在不同的城市<span>聽同一段副歌</span></h1>
+  <footer><p>掃碼開房，邀朋友一起聽歌。<br>播放進度會自動同步。</p></footer>
+</article>
+<article id="f">
+  <svg viewBox="0 0 1240 1754" role="img" aria-label="五條彩色平行線繞出連續的唱片彎道"></svg>
+  <strong>MUSIC PARTY</strong>
+  <h1>下一首<br>換誰點？</h1>
+  <footer><p>掃碼開房，邀朋友一起聽歌。<br>每人輪流播一首。</p></footer>
+</article>
+<article id="g">
+  <svg viewBox="0 0 1240 1754" role="img" aria-label="交疊的橢圓線條勾勒出一顆心"></svg>
+  <strong>MUSIC PARTY</strong>
+  <h1>想和你一起聽這首</h1>
+  <footer><p>掃碼開個聽歌房。<br>對方點開連結就能和你同步聽歌。</p></footer>
+</article>
+<template id="entry"><a href="https://ajdgsu.online:50820/"><img src="../../qr.png" alt="掃碼前往 Music Party"></a></template>
+<script>
+  for (const footer of document.querySelectorAll('footer')) {
+    footer.append(document.querySelector('#entry').content.cloneNode(true));
+  }
+  function curve(id, d, stroke, width) {
+    const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+    path.setAttribute('d', d);
+    path.setAttribute('stroke', stroke);
+    path.setAttribute('stroke-width', width);
+    document.querySelector(`#${id} svg`).append(path);
+  }
+  for (let i=0; i<48; i++) {
+    const t=i/47;
+    curve('e', `M-40 ${470+430*t} C${510-490*t} ${290+1050*t} ${740+430*t} ${1480-1320*t} 1280 ${810-430*t}`, '#a895ff', 3.7);
+    curve('e', `M-40 ${1110-380*t} C${730-600*t} ${1040-1080*t} ${490+490*t} ${-15+1420*t} 1280 ${550+410*t}`, '#86f7ee', 3.7);
+  }
+  // Offsetting each bend in opposite directions keeps the stripes parallel.
+  ['#251838','#ee4932','#fff4d9','#14776b','#251838'].forEach((color,i)=>{
+    const a=(i-2)*43, r=141+a, s=141-a;
+    curve('f', `M-45 ${699-a}H910a${r} ${r} 0 0 1 0 ${2*r}H330a${s} ${s} 0 0 0 0 ${2*s}H1300`,color,44);
+  });
+  // Closed cubic loops fan out symmetrically about the heart's axis.
+  for(let i=0;i<46;i++) {
+    const t=i/45;
+    curve('g', `M620 ${1000-465*t} C${575-340*t} ${948-480*t} ${92+320*t} ${684+355*t} ${112+410*t} ${420+50*t} C${131+403*t} ${114-40*t} ${511+108*t} ${98+74*t} 620 ${383+390*t} C${729-108*t} ${98+74*t} ${1109-403*t} ${114-40*t} ${1128-410*t} ${420+50*t} C${1148-320*t} ${684+355*t} ${665+340*t} ${948-480*t} 620 ${1000-465*t}Z`, '#2b0922', 4);
+  }
+</script>
+</html>
