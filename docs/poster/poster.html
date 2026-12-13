@@ -1,0 +1,371 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<title>Music Party — 宣傳海報</title>
+<style>
+  /* ── A4 150dpi ─────────────────────────────────────────────── */
+  :root {
+    --ground: #FAFAF9;
+    --ink: #111827;
+    --ink-2: #4B5563;
+    --ink-3: #6B7280;
+    --rule: #E5E7EB;
+    --rule-2: #D1D5DB;
+    --accent: #F97316;
+    --accent-ink: #C2410C;
+    --band: #F3F4F6;
+    --mono: "DejaVu Sans Mono", "Liberation Mono", monospace;
+    --sans: "Source Han Sans CN", "Noto Sans SC", sans-serif;
+    --heavy: "Source Han Sans CN", "Noto Sans SC", sans-serif;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  @media print { .sheet { transform-origin: top left; transform: scale(0.9983); } }
+  html, body { background: #6B7280; }
+  body { display: flex; justify-content: center; }
+
+  .sheet {
+    position: relative;
+    width: 1240px;
+    height: 1754px;
+    background: var(--ground);
+    color: var(--ink);
+    font-family: var(--sans);
+    overflow: hidden;
+    -webkit-font-smoothing: antialiased;
+  }
+  .sheet::before {
+    content: "";
+    position: absolute; inset: 0;
+    background-image:
+      linear-gradient(to right, rgba(17,24,39,.04) 1px, transparent 1px),
+      linear-gradient(to bottom, rgba(17,24,39,.04) 1px, transparent 1px),
+      linear-gradient(to right, rgba(17,24,39,.07) 1px, transparent 1px),
+      linear-gradient(to bottom, rgba(17,24,39,.07) 1px, transparent 1px);
+    background-size: 24px 24px, 24px 24px, 96px 96px, 96px 96px;
+    pointer-events: none;
+  }
+  .pad { position: relative; padding: 0 88px; }
+
+  header {
+    position: relative;
+    display: grid;
+    grid-template-columns: 1fr auto;
+    align-items: end;
+    padding: 52px 88px 16px;
+    border-bottom: 2px solid var(--ink);
+  }
+  .wordmark { display: flex; align-items: center; gap: 13px; }
+  .wordmark .chip { width: 14px; height: 14px; background: var(--accent); }
+  .wordmark b {
+    font-family: var(--heavy);
+    font-weight: 900;
+    font-size: 27px;
+    letter-spacing: .17em;
+  }
+  .wordmark span {
+    font-family: var(--mono);
+    font-size: 12px;
+    letter-spacing: .2em;
+    color: var(--ink-3);
+    padding-left: 13px;
+    border-left: 1px solid var(--rule-2);
+  }
+  .masthead {
+    text-align: right;
+    font-family: var(--mono);
+    font-size: 12px;
+    line-height: 1.75;
+    letter-spacing: .14em;
+    color: var(--ink-2);
+    text-transform: uppercase;
+  }
+  .masthead strong { color: var(--ink); font-weight: 700; }
+
+  /* ── 主標 ─────────────────────────────────────────────────── */
+  .hero { padding-top: 30px; }
+  .kicker {
+    font-family: var(--mono);
+    font-size: 12px;
+    letter-spacing: .26em;
+    color: var(--accent-ink);
+    text-transform: uppercase;
+  }
+  .hero h1 {
+    font-family: var(--heavy);
+    font-weight: 900;
+    font-size: 86px;
+    line-height: 1.14;
+    letter-spacing: -.012em;
+    margin-top: 16px;
+  }
+  .hero h1 .o { color: #EA580C; }
+  .hero .sub {
+    margin-top: 20px;
+    max-width: 700px;
+    font-size: 19px;
+    line-height: 1.65;
+    color: var(--ink-2);
+  }
+  .hero .sub b { color: var(--ink); font-weight: 700; }
+
+  .spec {
+    margin-top: 26px;
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    border-top: 1px solid var(--rule-2);
+    border-bottom: 1px solid var(--rule-2);
+  }
+  .spec div { padding: 13px 20px 13px 0; }
+  .spec div + div { padding-left: 20px; border-left: 1px solid var(--rule); }
+  .spec dt {
+    font-family: var(--mono);
+    font-size: 12px;
+    letter-spacing: .2em;
+    color: var(--ink-3);
+    text-transform: uppercase;
+  }
+  .spec dd {
+    margin-top: 5px;
+    font-weight: 900;
+    font-size: 16px;
+    letter-spacing: .01em;
+    white-space: nowrap;
+  }
+
+  /* ── 出血規格帶 ───────────────────────────────────────────── */
+  .band {
+    position: relative;
+    margin-top: 34px;
+    height: 520px;
+    padding: 0;
+    background: var(--band);
+    border-top: 1px solid var(--rule-2);
+    border-bottom: 1px solid var(--rule-2);
+    overflow: hidden;
+  }
+  .band .bleed {
+    position: absolute;
+    left: -26px;
+    top: 96px;
+    font-family: var(--heavy);
+    font-weight: 900;
+    font-size: 214px;
+    line-height: .9;
+    letter-spacing: -.05em;
+    color: #EA580C;
+    filter: blur(6px);
+    opacity: .62;
+    white-space: nowrap;
+    mix-blend-mode: multiply;
+  }
+  .band .bleed i { font-style: normal; display: block; }
+  .rings { position: absolute; inset: 0; }
+  .rings svg { position: absolute; right: -250px; top: 50%; transform: translateY(-50%); }
+
+  .band .tick {
+    position: absolute;
+    left: 88px; top: 20px;
+    font-family: var(--mono);
+    font-size: 12px;
+    letter-spacing: .18em;
+    color: var(--ink-2);
+  }
+  .band .tick b { color: var(--accent-ink); }
+
+  /* ── 三欄 ─────────────────────────────────────────────────── */
+  .cols {
+    margin-top: 30px;
+    display: grid;
+    grid-template-columns: 1fr 1fr 1fr;
+    gap: 40px;
+  }
+  .col h2 {
+    font-family: var(--mono);
+    font-size: 12px;
+    letter-spacing: .24em;
+    text-transform: uppercase;
+    padding-bottom: 9px;
+    border-bottom: 2px solid var(--ink);
+    display: flex;
+    justify-content: space-between;
+  }
+  .col h2 span { color: var(--accent-ink); }
+  .col ul { list-style: none; margin-top: 4px; }
+  .col li {
+    padding: 9px 0 10px;
+    border-bottom: 1px solid var(--rule);
+    font-size: 15px;
+    line-height: 1.5;
+  }
+  .col li b { font-weight: 700; }
+  .col li small {
+    display: block;
+    margin-top: 2px;
+    font-size: 13px;
+    color: var(--ink-2);
+    line-height: 1.5;
+  }
+
+  /* ── 行動 ─────────────────────────────────────────────────── */
+  .act {
+    margin-top: 28px;
+    display: grid;
+    grid-template-columns: 1fr 236px;
+    gap: 52px;
+    align-items: start;
+    padding-top: 28px;
+    border-top: 2px solid var(--ink);
+  }
+  .steps { display: flex; }
+  .steps div { flex: 1; padding-right: 18px; }
+  .steps div + div { padding-left: 18px; border-left: 1px solid var(--rule-2); }
+  .steps .k {
+    font-family: var(--mono);
+    font-size: 12px;
+    letter-spacing: .2em;
+    color: var(--accent-ink);
+    text-transform: uppercase;
+  }
+  .steps .t { margin-top: 7px; font-size: 14.5px; line-height: 1.55; }
+  .steps .t b { font-weight: 700; display: block; }
+  .steps .close {
+    margin-top: 16px;
+    padding-top: 14px;
+    border-top: 1px solid var(--rule);
+    font-size: 13px;
+    line-height: 1.7;
+    color: var(--ink-2);
+    text-wrap: balance;
+  }
+  .steps .close b { color: var(--ink); font-weight: 700; }
+
+  .qr { text-align: center; margin-top: -6px; }
+  .qr img { width: 172px; height: 172px; display: block; margin: 0 auto; image-rendering: pixelated; }
+  .qr .cap {
+    margin-top: 10px;
+    font-family: var(--mono);
+    font-size: 12px;
+    line-height: 1.7;
+    letter-spacing: .02em;
+    color: var(--ink-2);
+  }
+  .qr .cap b { color: var(--ink); letter-spacing: .14em; }
+
+  footer {
+    position: absolute;
+    left: 88px; right: 88px; bottom: 40px;
+    display: grid;
+    grid-template-columns: 1fr auto;
+    align-items: end;
+    padding-top: 12px;
+    border-top: 1px solid var(--rule-2);
+    font-family: var(--mono);
+    font-size: 12px;
+    letter-spacing: .13em;
+    color: var(--ink-3);
+    text-transform: uppercase;
+  }
+  footer b { color: var(--ink); }
+  footer .url { font-size: 12px; letter-spacing: .04em; color: var(--ink); text-transform: none; }
+</style>
+</head>
+<body>
+<div class="sheet">
+
+  <header>
+    <div class="wordmark">
+      <div class="chip"></div>
+      <b>MUSIC PARTY</b>
+      <span>SELF-HOSTED</span>
+    </div>
+    <div class="masthead">
+      <strong>同一個房間，同一秒</strong><br>
+      MULTI-ROOM · NET.EASE / BILIBILI<br>
+      30 Hz—16 kHz · REV. 2026.12
+    </div>
+  </header>
+
+  <div class="pad hero">
+    <div class="kicker">私有部署 · 多人實時聽歌</div>
+    <h1>把耳機摘下來，<br><span class="o">一起聽。</span></h1>
+    <p class="sub">一個房間，幾個人，一條隊列。<b>誰點的、誰在唱、輪到誰</b>，<br>全都寫在同一塊畫面上。你部署，朋友開連結就進來。</p>
+
+    <dl class="spec">
+      <div><dt>同步精度</dt><dd>同一秒</dd></div>
+      <div><dt>音源</dt><dd>網易雲 / B 站</dd></div>
+      <div><dt>隊列</dt><dd>嚴格輪轉</dd></div>
+      <div><dt>部署</dt><dd>Docker 一條指令</dd></div>
+    </dl>
+  </div>
+
+  <div class="band">
+    <div class="bleed"><i>MUSIC</i><i>PARTY</i></div>
+    <div class="rings">
+      <svg width="820" height="820" viewBox="0 0 700 700" fill="none">
+        <g stroke="#C2410C" stroke-width="1.5">
+          <circle cx="350" cy="350" r="104" stroke-opacity=".55"/>
+          <circle cx="350" cy="350" r="158" stroke-opacity=".4"/>
+          <circle cx="350" cy="350" r="212" stroke-opacity=".28"/>
+          <circle cx="350" cy="350" r="266" stroke-opacity=".18"/>
+        </g>
+        <g stroke="#111827" stroke-opacity=".28" stroke-width="1">
+          <line x1="350" y1="350" x2="700" y2="350" stroke-dasharray="3 7"/>
+          <line x1="350" y1="196" x2="350" y2="216"/>
+          <line x1="350" y1="504" x2="350" y2="484"/>
+        </g>
+      </svg>
+    </div>
+    <div class="tick">WAVEFRONT <b>36 Hz</b> · 被動輻射器雙自由度 · 調諧點以上 12 dB/OCT</div>
+  </div>
+
+  <div class="pad">
+    <div class="cols">
+      <div class="col">
+        <h2>房間 <span>01</span></h2>
+        <ul>
+          <li><b>多房間</b><small>8 位房間碼就是邀請，一人可開多間。</small></li>
+          <li><b>公開或私密</b><small>公開房上目錄；私密房只給拿到連結與密碼的人。</small></li>
+          <li><b>房間密碼</b><small>PBKDF2 加鹽，落盤不存明文。</small></li>
+        </ul>
+      </div>
+      <div class="col">
+        <h2>一起聽 <span>02</span></h2>
+        <ul>
+          <li><b>進度同步</b><small>播放、暫停、拖動，所有人落在同一秒。</small></li>
+          <li><b>嚴格輪轉</b><small>按人輪，不按首數。沒人霸榜，也沒人輪不到。</small></li>
+          <li><b>歌詞同步</b><small>逐字歌詞、翻譯、時間偏移；前奏與純音樂另作處理。</small></li>
+        </ul>
+      </div>
+      <div class="col">
+        <h2>看得見 <span>03</span></h2>
+        <ul>
+          <li><b>聲學波前</b><small>次低頻驅動的雙自由度振膜模型，調諧、衝程、氣壓照物理走。</small></li>
+          <li><b>沉浸模式</b><small>只留封面、歌詞與半截圓弧，其餘退場。</small></li>
+          <li><b>遙測與燈光</b><small>頻帶、波峰因數、削波即時可見。</small></li>
+        </ul>
+      </div>
+    </div>
+
+    <div class="act">
+      <div class="steps">
+        <div><div class="k">STEP 1</div><div class="t"><b>一台機器</b>Docker 起服務</div></div>
+        <div><div class="k">STEP 2</div><div class="t"><b>開一間房</b>命名、設密碼</div></div>
+        <div><div class="k">STEP 3</div><div class="t"><b>丟出連結</b>人齊了就開場</div></div>
+        <div class="close">沒有帳號、廣告，也沒有 App 商店。<b>只有你和你的歌。</b></div>
+      </div>
+      <div class="qr">
+        <img src="qr.png" alt="掃碼開房">
+        <div class="cap"><b>SCAN TO OPEN</b><br>手機開相機，掃碼直接進房</div>
+      </div>
+    </div>
+  </div>
+
+  <footer>
+    <div><b>MUSIC PARTY</b> · 開源 · 自架 · 無帳號</div>
+    <div class="url">https://ajdgsu.online:50820</div>
+  </footer>
+
+</div>
+</body>
+</html>
