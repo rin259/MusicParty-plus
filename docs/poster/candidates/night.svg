@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1240" height="898" viewBox="0 0 1240 898">
+ <defs>
+  <linearGradient id="sky" x2="0" y2="1"><stop stop-color="#091d3f"/><stop offset=".53" stop-color="#37579b"/><stop offset=".88" stop-color="#ff9875"/><stop offset="1" stop-color="#ffc997"/></linearGradient>
+  <pattern id="stars" width="275" height="166" patternUnits="userSpaceOnUse" fill="#ffeec9"><circle cx="40" cy="72" r="2"/><circle cx="187" cy="28" r="1.4"/><circle cx="208" cy="121" r="2.4"/><circle cx="75" cy="104" r="1"/></pattern>
+  <pattern id="lit" width="61" height="90" patternUnits="userSpaceOnUse" fill="#ffc789"><path d="M6 9h10v16H6zm20 0h10v16H26zm20 32h10v16H46zM6 67h10v15H6z"/></pattern>
+  <path id="town" d="M0 438h94v111h34V321h58v-54h7v54h32v276h83v-69h84v139h60v62h67v65h55v108H0ZM1240 355h-68v138h-62V385h-60v-37h-6v37h-44v170h-70v-61h-70v171h-83v80h-77v45h-90v112h630Z"/>
+  <g id="cup"><rect x="241" y="474" width="126" height="243" rx="62" fill="#ffae71"/><rect x="312" y="451" width="76" height="291" rx="38" fill="#fff0c9"/><path d="M281 523v111" stroke="#d35e49" stroke-linecap="round" stroke-width="14"/></g>
+ </defs>
+ <path fill="url(#sky)" d="M0 0h1240v898H0z"/><path fill="url(#stars)" d="M0 0h1240v635H0z"/>
+ <circle cx="620" cy="462" r="166" fill="#ffda9c"/>
+ <path fill="#ffbc92" d="M336 520l282-8 226 8-312 5zm367-124 295-9 95 10zM0 230l282-7 97 8z"/>
+ <path fill="#534572" d="M0 690l282-147 140 125 102-29 85 60 220-120 112 43 299-95v373H0Z"/>
+ <path fill="#ffc09a" d="M360 735h500v163H360z"/>
+ <path fill="#bc626c" d="M410 768l264 5-176 6zm195 28 203 7-151 4zm-110 34 194 6-250 3z"/>
+ <use href="#town" fill="#182749"/><use href="#town" fill="url(#lit)" opacity=".75"/>
+ <path d="M272 555V466a348 348 0 0 1 696 0v89" fill="none" stroke="#fff0c9" stroke-width="42"/>
+ <path d="M269 312a383 383 0 0 1 702 0" fill="none" stroke="#ffae71" stroke-width="11"/>
+ <use href="#cup" transform="rotate(-12 316 600)"/><use href="#cup" transform="translate(1240 0) scale(-1 1) rotate(-12 316 600)"/>
+ <path fill="#07171f" d="M0 690h170v88h84v-42h57v77h132v32h58v29h219v-24h109v-65h89v-43h85v18h115v-84h122v228H0Z"/>
+</svg>
