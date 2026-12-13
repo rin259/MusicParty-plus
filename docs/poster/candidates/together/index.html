@@ -1,0 +1,138 @@
+<!doctype html>
+<html lang="zh-Hant">
+<meta charset="utf-8">
+<title>Music Party · 並肩聽歌</title>
+<style>
+  * { margin:0; box-sizing:border-box }
+  body { background:#ddd; font-family:'Noto Sans CJK TC',sans-serif }
+  article { width:1240px; height:1754px; margin:0 auto 28px; padding:70px 84px; position:relative; overflow:hidden }
+  header { font:bold 42px 'DejaVu Sans',sans-serif }
+  h1 { font:900 114px/1.3 'Noto Serif CJK TC',serif; margin-top:40px }
+  svg { display:block; width:100%; overflow:visible }
+  .people { position:absolute; width:1240px; left:0; top:320px }
+  footer { position:absolute; bottom:72px; left:84px; right:84px; display:flex; align-items:center; justify-content:space-between }
+  p { font-size:43px; line-height:1.65; font-weight:500 }
+  img { display:block; background:white; width:217px; image-rendering:pixelated }
+  #i { background:#13263a; color:#ffedc9; text-align:center }
+  #i p { text-align:left }
+  #j { background:#fff3d9; color:#1e2729 }
+  #j h1 { color:#ac2e1d; font-family:'Noto Sans CJK TC',sans-serif }
+  #j use[href="#scarf"] { transform:translateY(53px) }
+  #i .people, #k .people { top:374px }
+  #k { background:#f7b5a3; color:#2b1322 }
+  #k h1 { font-family:'Noto Sans CJK TC',sans-serif }
+  #l { background:#fff8e9; color:#171d39; text-align:center }
+  #l p { text-align:left }
+  #l svg { width:984px; margin:62px auto 0; overflow:hidden }
+  @page { size:A4; margin:0 }
+  @media print { body { background:white; print-color-adjust:exact } article { margin:0; zoom:.639; break-after:page } }
+</style>
+<svg width="0" height="0" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <g id="note">
+      <ellipse rx="31" ry="24" transform="rotate(-22)"/>
+      <path d="M19 0V-110h12c3 24 43 24 36 64-10-19-23-19-36-26V0Z"/>
+    </g>
+    <g id="hair">
+      <path d="M-79 85C-111 36-137-95-30-110C82-133 130-55 93 40L62 109H-58Z"/>
+      <circle cx="-75" cy="-91" r="53"/>
+    </g>
+    <path id="crop" d="M-66 106C-80 62-121 15-96-57Q-87-85-51-97L-65-121Q-29-100 5-116C85-145 143-52 95 40L71 106Z"/>
+    <path id="bench" d="M85 692h1070v36H85zM170 728h28l-21 240h-31zM1042 728h28l24 240h-31z"/>
+    <path id="wrap" d="M294 353C273 279 316 249 417 255Q610 274 785 230C880 207 954 216 951 289"/>
+    <g id="scarf" fill="none" stroke-linecap="round">
+      <use href="#wrap" stroke="var(--cloth)" stroke-width="110"/>
+      <g stroke="var(--stripe)" stroke-width="7">
+        <use href="#wrap" y="-40"/><use href="#wrap" y="-20"/><use href="#wrap"/><use href="#wrap" y="20"/><use href="#wrap" y="40"/>
+      </g>
+    </g>
+    <g id="sunset">
+      <rect width="1000" height="1000" fill="#ff7241"/>
+      <circle cx="500" cy="500" r="356" fill="#ffe4a6"/>
+      <path fill="#b43142" d="M0 396Q190 395 347 535T700 566L1000 378V1000H0Z"/>
+      <path fill="#371d47" d="M0 830Q249 627 500 614T1000 795V1000H0Z"/>
+      <path fill="#ffad55" d="M500 614Q700 672 500 731Q192 830 367 1000H729Q370 820 500 787Q817 690 500 614Z"/>
+      <path stroke="#371d47" stroke-width="9" fill="none" d="M130 174q30-8 49 17 11-35 44-38M228 103q19-4 36 13 8-24 31-27"/>
+    </g>
+    <g id="night">
+      <rect width="1000" height="1000" fill="#171d39"/>
+      <circle cx="500" cy="500" r="356" fill="#91dccc"/>
+      <path fill="#4763ba" d="M0 478L246 317 500 614 764 365 1000 515V1000H0Z"/>
+      <path fill="#212d68" d="M0 683L385 537 500 614 700 668 1000 481V1000H0Z"/>
+      <path fill="#91dccc" d="M500 614L667 670 500 731 310 817 367 1000H729L478 810 500 787 801 665Z"/>
+      <path fill="#ffe4a6" d="M838 85q1 66 50 70-49 2-50 70-4-68-50-70 46-4 50-70M700 54l7 24 23 7-23 7-7 24-7-24-23-7 23-7Z"/>
+    </g>
+    <clipPath id="west"><path d="M0 0H500V1000H0Z"/></clipPath>
+    <clipPath id="east"><path d="M500 0H1000V1000H500Z"/></clipPath>
+  </defs>
+</svg>
+<article id="i">
+  <header>MUSIC PARTY</header><h1>今晚一起聽歌嗎？</h1>
+  <svg class="people" viewBox="0 0 1240 1060" aria-label="並肩坐在海邊長椅上的兩個背影">
+    <circle cx="620" cy="449" r="436" fill="#ffbd77"/>
+    <path fill="#f28a5d" d="M184 449H1056A436 436 0 0 1 184 449"/>
+    <g fill="#081523">
+      <use href="#bench"/>
+      <path d="M296 702C254 659 290 581 326 494L235 661Q202 706 155 681L197 653 295 377Q318 301 432 258L559 267Q627 296 652 390L695 695Z"/>
+      <path d="M562 682L593 334Q602 273 704 214L828 210Q950 241 966 371L1032 639 1104 683Q1017 713 982 667L903 486 955 692Z"/>
+      <use href="#hair" transform="translate(476 185) rotate(21)"/>
+      <use href="#crop" transform="translate(736 141) rotate(-10)"/>
+      <path d="M341 708h92l-46 226q-30 32-108 14l51-41zM469 708h78l39 229q-2 25-53 12l-18-34zM675 706h94l-21 248h-90l27-43zM792 706h89l48 199 68 42h-104z"/>
+    </g>
+    <path d="M611 345Q652 461 617 688" fill="none" stroke="#344454" stroke-width="9"/>
+    <use href="#scarf" style="--cloth:#cf4129;--stripe:#ffdf9c"/>
+    <g fill="#ffdf9c"><use href="#note" x="396" y="164"/><use href="#note" transform="translate(815 126) scale(-1 1)"/></g>
+  </svg>
+</article>
+<article id="j">
+  <header>MUSIC PARTY</header><h1>分你一邊耳機</h1>
+  <svg class="people" viewBox="0 0 1240 1060" aria-label="兩人靠肩閉眼聽歌，共圍一條五線譜圍巾">
+    <use href="#bench" fill="#914531"/>
+    <g fill="#182c31">
+      <path d="M317 589Q334 500 545 523L577 667 533 922 440 904 456 691H388L330 907 236 890Z"/>
+      <path d="M614 546Q727 500 935 556L1001 894 901 914 808 675H754L704 938 600 917Z"/>
+      <path d="M261 868l79 16-13 56-152-9q-6-31 86-63M471 884l70 32-25 53h-131q-7-38 86-85M613 908l92 12 40 48H592zM911 901l87-24q102 18 81 56H926Z"/>
+    </g>
+    <path fill="#357268" d="M260 606Q226 303 408 257L533 261Q640 302 652 550L571 609Q518 545 441 614Q330 551 260 606Z"/>
+    <path fill="#355593" d="M586 564Q555 275 708 201L832 204Q990 225 981 591Q874 527 804 608Q670 539 586 626Z"/>
+    <path d="M345 419Q279 514 400 545M906 389Q955 475 854 511" fill="none" stroke="#182c31" stroke-width="7" stroke-linecap="round"/>
+    <path stroke="#fff3d9" stroke-width="8" d="M190 908l135 9M409 949h107M602 949h121M930 912h136"/>
+    <g fill="#19282b"><use href="#hair" transform="translate(493 177) rotate(21)"/><use href="#crop" transform="translate(718 145) rotate(-9)"/></g>
+    <g id="smile" transform="translate(504 195) rotate(23)">
+      <path fill="#f0ae78" d="M-75 2L-69-48Q-19-38 12-84Q29-44 73-51C89 95-69 111-75 2Z"/>
+      <path d="M-47-12q13 12 26 0M21-12q13 12 26 0M-12 26q12 9 25 0" stroke="#19282b" stroke-width="6" fill="none" stroke-linecap="round"/>
+    </g>
+    <g transform="translate(714 161) rotate(-10) scale(-1.06 1.06)"><use href="#smile" transform="rotate(-23) translate(-504 -195)"/></g>
+    <use href="#scarf" style="--cloth:#cb3520;--stripe:#fff1c7"/>
+    <g fill="#cf3921" stroke="#fff3d9" stroke-width="4"><use href="#note" x="403" y="156"/><use href="#note" transform="translate(819 142) scale(-1 1)"/></g>
+    <path fill="#f0ae78" d="M375 535q73-16 106 37-57 20-106-37M780 529q29-56 101-33-40 52-101 33"/>
+  </svg>
+</article>
+<article id="k">
+  <header>MUSIC PARTY</header><h1>這首想跟你一起聽</h1>
+  <svg class="people" viewBox="0 0 1240 1060" aria-label="剪紙風格的雙人背影，一人靠在另一人的肩頭">
+    <g fill="#2b1322">
+      <path d="M0 729Q261 654 608 707T1240 703V842H0Z"/>
+      <path d="M349 706l92-21-96 267-132 16 7-39 68-28zM464 687l86 8-1 255-135 21 5-39 51-26zM671 674h98l-4 233 61 41-5 25H680zM815 675l97-5 45 222 85 41-4 32H884Z"/>
+      <path d="M307 717L352 478 237 715 124 726 192 672 318 348 476 244 610 295 695 719Z"/>
+      <use href="#hair" transform="translate(505 184) rotate(34) scale(1.16)"/>
+    </g>
+    <g fill="#324884">
+      <path d="M592 706Q620 586 586 319L708 193 839 205 968 300 1042 653 1135 700 978 719 896 458 929 722Z"/>
+      <use href="#crop" transform="translate(745 148) rotate(-7) scale(1.1)"/>
+    </g>
+    <use href="#scarf" style="--cloth:#ffe9b3;--stripe:#b52d2e"/>
+    <g fill="#ffe9b3"><use href="#note" x="417" y="161"/><use href="#note" transform="translate(842 138) scale(-1 1)"/></g>
+  </svg>
+</article>
+<article id="l">
+  <header>MUSIC PARTY</header><h1>你一首，我一首</h1>
+  <svg viewBox="0 0 1000 1000" aria-label="夕陽和月亮各取一半，拼成同一輪日月與一條河">
+    <use href="#sunset" clip-path="url(#west)"/><use href="#night" clip-path="url(#east)"/>
+  </svg>
+</article>
+<template><footer><p>掃碼開個聽歌房，把連結傳給朋友。<br>你們可以輪流點歌，進度自動同步。</p><a href="https://ajdgsu.online:50820/"><img src="../../qr.png" alt="掃碼進入 Music Party"></a></footer></template>
+<script>
+  for (const poster of document.querySelectorAll('article')) poster.append(document.querySelector('template').content.cloneNode(true));
+</script>
+</html>
