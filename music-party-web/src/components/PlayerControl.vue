@@ -63,7 +63,7 @@
     <button
         type="button"
         @click="toggleMute"
-        class="flex h-9 w-7 shrink-0 items-center justify-start text-medical-600 transition-colors hover:text-accent-text"
+        class="flex h-11 w-11 shrink-0 items-center justify-start text-medical-600 transition-colors hover:text-accent-text"
         :aria-label="ui.volume > 0 ? '静音' : '取消静音'"
     >
       <Volume2 v-if="ui.volume > 0.5" class="h-4 w-4" />
@@ -143,7 +143,7 @@
       <!-- 进度条 -->
       <div
           ref="progressTrackRef"
-          class="group/progress -my-1 h-6 w-full md:my-0 md:h-8 relative flex items-center cursor-pointer touch-none select-none"
+          class="group/progress -my-1 h-6 w-full md:my-0 md:h-8 relative flex items-center cursor-pointer touch-none select-none before:absolute before:inset-x-0 before:top-1/2 before:h-11 before:-translate-y-1/2"
           role="slider"
           aria-label="播放进度"
           :aria-valuemin="0"

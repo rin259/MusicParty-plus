@@ -132,7 +132,7 @@
       <div class="mx-auto my-auto flex w-full max-w-md flex-col gap-2.5 px-4 pb-20 pt-3 md:pb-6">
 
         <!-- 封面 + 点赞 -->
-        <div class="mobile-cover mx-auto w-full max-w-[min(52vw,min(11rem,26vh))]">
+        <div class="mobile-cover relative mx-auto w-full max-w-[min(52vw,min(11rem,26vh))]">
           <button
               id="tutorial-like"
               type="button"
@@ -152,6 +152,15 @@
               {{ !player.nowPlaying ? 'IDLE' : player.isPaused ? 'PAUSED' : 'PLAYING' }}
             </div>
             <div v-if="isBursting" class="pointer-events-none absolute inset-0 z-30 border-2 border-accent bg-accent/20 animate-ping"></div>
+          </button>
+
+          <button
+              v-if="player.audioBlocked && !wallpaper.active && !uiStore.isLiteMode"
+              type="button"
+              class="absolute left-1/2 top-1/2 z-30 flex min-h-11 -translate-x-1/2 -translate-y-1/2 items-center gap-2 whitespace-nowrap border border-accent bg-accent px-3 font-mono text-[11px] font-bold text-accent-fg shadow-lg"
+              @click.stop="$emit('resume-audio')"
+          >
+            <VolumeX class="h-4 w-4" />点击开启声音
           </button>
 
           <!-- 点赞收到封面右下角：一处就够，不再在底部重复一行 -->
@@ -362,7 +371,7 @@
           class="console-telemetry select-none font-mono text-[10px] text-medical-500 pointer-events-none"
           :class="isBedside
               ? 'bedside-telemetry relative w-[min(196px,32vw)]'
-              : 'absolute bottom-8 right-8 z-20 w-[240px]'"
+              : 'absolute bottom-8 right-16 xl:right-8 z-20 w-[220px] xl:w-[240px]'"
           :style="isBedside && bedsideTelemetryScale < 0.995
               ? { transform: `scale(${bedsideTelemetryScale.toFixed(4)})`, transformOrigin: 'bottom right' }
               : undefined"
@@ -451,9 +460,9 @@ import SignalRail from './SignalRail.vue';
 import { useBedsideMode } from '../composables/useBedsideMode.js';
 import { computeBedsideRingLayout } from '../logic/bedsideMode.js';
 import { formatDuration, PLATFORM_LABEL } from '../logic/searchMerge.js';
-import { Maximize2, Zap } from 'lucide-vue-next';
+import { Maximize2, VolumeX, Zap } from 'lucide-vue-next';
 
-defineEmits(['search']);
+defineEmits(['search', 'resume-audio']);
 
 const userStore = useUserStore();
 const player = usePlayerStore();

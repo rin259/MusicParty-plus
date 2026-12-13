@@ -27,7 +27,7 @@
                 type="button"
                 @click="refresh"
                 :disabled="roomStore.loading"
-                class="flex h-9 w-9 items-center justify-center border border-medical-200 bg-surface-1 text-medical-600 transition-colors hover:border-accent hover:text-accent-text disabled:opacity-50"
+                class="flex h-11 w-11 items-center justify-center border border-medical-200 bg-surface-1 text-medical-600 transition-colors hover:border-accent hover:text-accent-text disabled:opacity-50"
                 aria-label="刷新房间列表"
             >
               <RefreshCw class="h-3.5 w-3.5" :class="{ 'animate-spin': roomStore.loading }" />
@@ -136,7 +136,7 @@
 
     <!-- 房主编辑房间 -->
     <div v-if="editTarget" class="fixed inset-x-0 top-[var(--inset-top)] bottom-[var(--inset-bottom)] z-[150] flex items-center justify-center bg-scrim/80 p-4 backdrop-blur-sm">
-      <div role="dialog" aria-modal="true" aria-labelledby="room-edit-title" class="w-[calc(100vw-2rem)] max-w-sm max-h-[calc(100dvh-2rem)] overflow-y-auto border border-medical-200 bg-surface-1 p-6 shadow-2xl chamfer-br mp-scroll">
+      <div ref="editDialog" @keydown.esc.stop="editTarget = null" role="dialog" aria-modal="true" aria-labelledby="room-edit-title" class="w-[calc(100vw-2rem)] max-w-sm max-h-[calc(100dvh-2rem)] overflow-y-auto border border-medical-200 bg-surface-1 p-6 shadow-2xl chamfer-br mp-scroll">
         <h2 id="room-edit-title" class="m-0 text-xl font-bold tracking-tighter text-medical-900">ROOM SETTINGS</h2>
         <p class="mb-4 mt-1 font-mono text-[10px] tracking-[0.14em] text-medical-500">{{ editTarget.id }}</p>
 
@@ -175,7 +175,7 @@
 
     <!-- 房主关闭房间确认 -->
     <div v-if="deleteTarget" class="fixed inset-x-0 top-[var(--inset-top)] bottom-[var(--inset-bottom)] z-[150] flex items-center justify-center bg-scrim/80 p-4 backdrop-blur-sm">
-      <div role="dialog" aria-modal="true" aria-labelledby="room-delete-title" class="w-[calc(100vw-2rem)] max-w-sm border border-medical-200 bg-surface-1 p-6 shadow-2xl chamfer-br">
+      <div ref="deleteDialog" @keydown.esc.stop="deleteTarget = null" role="dialog" aria-modal="true" aria-labelledby="room-delete-title" class="w-[calc(100vw-2rem)] max-w-sm max-h-full overflow-y-auto border border-medical-200 bg-surface-1 p-6 shadow-2xl chamfer-br">
         <h2 id="room-delete-title" class="m-0 text-xl font-bold tracking-tighter text-medical-900">CLOSE ROOM</h2>
         <p class="mb-3 mt-1 font-mono text-[10px] tracking-[0.14em] text-medical-500">
           {{ deleteTarget.name }} · {{ deleteTarget.id }}
@@ -197,7 +197,7 @@
 
     <!-- 密码弹层 -->
     <div v-if="pendingRoom" class="fixed inset-x-0 top-[var(--inset-top)] bottom-[var(--inset-bottom)] z-[140] flex items-center justify-center bg-scrim/80 p-4 backdrop-blur-sm">
-      <div role="dialog" aria-modal="true" aria-labelledby="room-pass-title" class="w-[calc(100vw-2rem)] max-w-sm max-h-[calc(100dvh-2rem)] overflow-y-auto border border-medical-200 bg-surface-1 p-6 shadow-2xl chamfer-br mp-scroll">
+      <div ref="passwordDialog" @keydown.esc.stop="cancelPassword" role="dialog" aria-modal="true" aria-labelledby="room-pass-title" class="w-[calc(100vw-2rem)] max-w-sm max-h-[calc(100dvh-2rem)] overflow-y-auto border border-medical-200 bg-surface-1 p-6 shadow-2xl chamfer-br mp-scroll">
         <h2 id="room-pass-title" class="m-0 text-xl font-bold tracking-tighter text-medical-900">ROOM LOCKED</h2>
         <p class="mb-4 mt-1 font-mono text-[10px] tracking-[0.14em] text-medical-500">
           {{ pendingRoom.name }} · {{ pendingRoom.id }}
@@ -210,7 +210,6 @@
             aria-label="房间密码" @focus="revealOnFocus"
             @keyup.enter="confirmPassword"
             class="mb-2 min-h-11 w-full border border-medical-200 bg-medical-50 p-3 text-center font-mono text-lg tracking-widest text-medical-900 outline-none placeholder:text-medical-500 focus:border-accent"
-            autofocus
         />
         <div v-if="passwordError" role="alert" class="mb-2 font-mono text-[10px] text-danger">> {{ passwordError }}</div>
         <div class="flex gap-2">
@@ -224,12 +223,19 @@
   </div>
 </template>
 
+<style scoped>
+@media (pointer: coarse), (max-width: 767px) {
+  input.text-sm, select.text-sm { font-size: 16px; }
+}
+</style>
+
 <script setup>
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue';
 import { ArrowRight, Plus, RefreshCw, Palette, CircleHelp } from 'lucide-vue-next';
 import { useRoomStore } from '../stores/room';
 import { useWallpaperStore } from '../stores/wallpaper.js';
 import { useToast } from '../composables/useToast';
+import { useFocusTrap } from '../composables/useFocusTrap';
 import RoomDirectory from './RoomDirectory.vue';
 import { useUserStore } from '../stores/user';
 import { STORAGE_KEYS } from '../constants/keys';
@@ -267,6 +273,12 @@ const editPassword = ref('');
 const editClearPassword = ref(false);
 const editSaving = ref(false);
 const editError = ref('');
+const editDialog = ref(null);
+const deleteDialog = ref(null);
+const passwordDialog = ref(null);
+useFocusTrap(editTarget, editDialog);
+useFocusTrap(deleteTarget, deleteDialog);
+useFocusTrap(pendingRoom, passwordDialog);
 
 const hasName = computed(() => !!profileName.value && !isGuestName(profileName.value));
 const canCreate = computed(() => hasName.value);

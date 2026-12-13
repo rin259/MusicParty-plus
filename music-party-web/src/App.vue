@@ -28,7 +28,7 @@
 
       <!-- 自动播放被浏览器拦截时，必须在真实点击手势里重新 play()；放这里以便精简模式也能看到 -->
       <button
-          v-if="player.audioBlocked"
+          v-if="player.audioBlocked && (uiStore.isLiteMode || wallpaper.active || !hasStarted || !portraitScreen)"
           type="button"
           @click="resumeAudio"
           class="fixed left-1/2 z-[75] flex min-h-11 -translate-x-1/2 items-center gap-2 border border-accent bg-accent px-4 font-mono text-[11px] font-bold text-accent-fg shadow-2xl"
@@ -43,7 +43,7 @@
 
       <!-- 主界面 -->
       <MainLayout v-if="hasStarted" @search="handleSearchClick" @switch-room="showRoomSwitcher = true" @open-about="showAbout = true">
-        <CenterConsole @search="handleSearchClick" />
+        <CenterConsole @search="handleSearchClick" @resume-audio="resumeAudio" />
         <template #player>
           <PlayerControl />
         </template>
@@ -64,7 +64,7 @@
 <script setup>
 import { onUnmounted, ref, watch, nextTick } from 'vue';
 import { VolumeX } from 'lucide-vue-next';
-import { useEventListener } from '@vueuse/core';
+import { useEventListener, useMediaQuery } from '@vueuse/core';
 import { usePlayerStore } from './stores/player';
 import { useUserStore } from './stores/user';
 import { useUiStore } from './stores/ui';
@@ -224,7 +224,7 @@ useEventListener(window, 'keydown', (e) => {
 // Cmd/Ctrl+K：随处唤起搜索（房间内、无更高层浮层时）
 useEventListener(window, 'keydown', (e) => {
   if (!(e.metaKey || e.ctrlKey) || e.key.toLowerCase() !== 'k') return;
-  if (appearanceStore.isOpen) return;
+  if (appearanceStore.isOpen || document.querySelector('[aria-modal="true"], dialog[open]')) return;
   if (!hasStarted.value || showRoomSwitcher.value || adminStore.showAuthModal || adminStore.showDashboard || userStore.showNameModal) return;
   e.preventDefault();
   showSearch.value = true;
@@ -251,6 +251,7 @@ watch(() => roomStore.entered ? roomStore.roomId : null, async (id, previousId) 
   }
 });
 
+const portraitScreen = useMediaQuery('(max-width: 767px)');
 const resumeAudio = () => window.dispatchEvent(new CustomEvent('music-party:resume-audio'));
 
 const handleSearchClick = () => {

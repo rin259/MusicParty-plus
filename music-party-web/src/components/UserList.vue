@@ -93,7 +93,7 @@
 
     <!-- 直播流人数 -->
     <div v-if="playerStore.streamListenerCount > 0" class="mt-4 pt-3 border-t border-medical-200 border-dashed">
-      <div class="flex items-center gap-3 p-2 -mx-2 opacity-60">
+      <div class="flex items-center gap-3 p-2 -mx-2">
         <div class="w-8 h-8 flex items-center justify-center bg-medical-200 text-medical-700 font-bold text-[10px] rounded-none">
           LIVE
         </div>

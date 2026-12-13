@@ -12,6 +12,7 @@ import { usePlayerStore } from '../../stores/player';
 import { useRoomStore } from '../../stores/room';
 import { useChatStore } from '../../stores/chat';
 import { useToast } from '../../composables/useToast';
+import { useFocusTrap } from '../../composables/useFocusTrap';
 import { useAdminStore } from '../../stores/admin';
 import { roomMailApi } from '../../api/rooms';
 import { useAppearanceStore } from '../../stores/appearance';
@@ -33,7 +34,7 @@ const adminStore = useAdminStore();
 const appearanceStore = useAppearanceStore();
 const { success } = useToast();
 const wallpaper = useWallpaperStore();
-const { isBedside, exitFullscreen } = useBedsideMode();
+const { isBedside, exitFullscreen, width } = useBedsideMode();
 const showLite = computed(() => uiStore.isLiteMode && !wallpaper.active);
 const layout = ref(null);
 const wallpaperButton = ref(null);
@@ -121,6 +122,11 @@ onMounted(() => {
 const mobileUserOpen = ref(false);
 const mobileMenuOpen = ref(false);
 const mobileMenuButton = ref(null);
+const mobileMenuPanel = ref(null);
+useFocusTrap(mobileMenuOpen, mobileMenuPanel);
+watch([showLite, width], ([lite, viewportWidth]) => {
+  if (lite || viewportWidth >= 1280) mobileMenuOpen.value = false;
+});
 
 const mobileQueueOpen = computed({
   get: () => uiStore.mobileQueueOpen,
@@ -281,7 +287,7 @@ const handleSearchClick = () => {
           <Palette class="w-4 h-4" />
         </button>
 
-        <button id="tutorial-search" @click="handleSearchClick" class="flex items-center justify-center h-11 px-4 max-xl:px-0 max-xl:w-11 border border-accent bg-accent hover:bg-accent-hover font-bold text-sm text-accent-fg transition-all rounded-sm gap-2">
+        <button id="tutorial-search" aria-label="添加歌曲" @click="handleSearchClick" class="flex items-center justify-center h-11 px-4 max-xl:px-0 max-xl:w-11 border border-accent bg-accent hover:bg-accent-hover font-bold text-sm text-accent-fg transition-colors rounded-sm gap-2">
           <Search class="w-4 h-4" />
           <span class="hidden xl:inline">添加歌曲</span>
         </button>
@@ -350,6 +356,8 @@ const handleSearchClick = () => {
       <aside
           v-if="!showLite && mobileMenuOpen"
           id="mobile-menu"
+          ref="mobileMenuPanel"
+          @keydown.esc.stop="mobileMenuOpen = false"
           role="dialog"
           aria-modal="true"
           aria-label="菜单"

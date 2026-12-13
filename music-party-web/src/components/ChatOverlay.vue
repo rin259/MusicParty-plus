@@ -207,6 +207,7 @@ import { useDraggable, useEventListener, useWindowSize } from '@vueuse/core';
 import { autoUpdate, flip, offset, shift, size, useFloating } from '@floating-ui/vue';
 import { ChevronDown, Loader2, MessageSquare, Send, Terminal, X, Zap } from 'lucide-vue-next';
 import { useVisualViewport } from '../composables/useVisualViewport';
+import { useFocusTrap } from '../composables/useFocusTrap';
 import { buildChatRows } from '../logic/chatRows.js';
 import dayjs from 'dayjs';
 
@@ -226,6 +227,7 @@ const inputContent = ref('');
 const msgListRef = ref(null);
 const launcherRef = ref(null);
 const panelRef = ref(null);
+useFocusTrap(computed(() => isMobile.value && chatStore.isOpen), panelRef);
 
 const activeTab = ref('CHAT'); // 'CHAT' | 'SYSTEM'
 
@@ -356,6 +358,7 @@ const panelStyle = computed(() => {
 
 // === 4. 焦点与外部点击 ===
 watch(() => chatStore.isOpen, async (open) => {
+  if (isMobile.value) return;
   await nextTick();
   if (open) {
     panelRef.value?.focus({ preventScroll: true });
@@ -367,7 +370,7 @@ watch(() => chatStore.isOpen, async (open) => {
 useEventListener(document, 'pointerdown', (event) => {
   if (!chatStore.isOpen) return;
   const target = event.target;
-  if (panelRef.value?.contains(target) || launcherRef.value?.contains(target)) return;
+  if (panelRef.value?.contains(target) || launcherRef.value?.contains(target) || target.closest('#tutorial-chat-mobile')) return;
   chatStore.toggleChat();
 }, true);
 

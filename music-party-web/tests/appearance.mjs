@@ -104,7 +104,7 @@ try {
     await other.getByRole('dialog', { name: '外观与主题' }).getByRole('button', { name: '海洋蓝', exact: true }).click();
     await other.getByRole('button', { name: '保存设置', exact: true }).click();
     await page.waitForFunction(() => document.documentElement.style.getPropertyValue('--accent') === '37 99 235');
-    assert.ok(await dialog.getByText('另一个标签页更新了主题，已载入最新设置。', { exact: true }).isVisible());
+    await dialog.getByText('另一个标签页改过主题，这里已经跟上了。', { exact: true }).waitFor();
     await dialog.getByRole('button', { name: '取消', exact: true }).click(); await other.close();
     // Import rejects bad JSON, previews valid schemas, and exports exactly that schema.
     await page.getByRole('button', { name: '自定义主题', exact: true }).click();
@@ -140,14 +140,17 @@ try {
     // Responsive screen checks cover real landing, room and the native settings dialog.
     for (const width of [320, 390, 768, 1200]) {
         await page.setViewportSize({ width, height: 850 });
-        await page.waitForFunction(width => {
-            const mobileLayout = document.querySelector('.max-w-\\[min\\(60vw\\,14rem\\)\\]');
-            return width >= 768 || !!mobileLayout;
-        }, width);
+        await page.locator('main .mobile-cover').waitFor({ state: width < 768 ? 'visible' : 'hidden' });
         await page.waitForFunction(() => window.appearanceFixture && document.querySelector('header'));
         if (width < 1280) {
             await page.getByRole('button', { name: '打开菜单', exact: true }).click();
-            await page.getByRole('button', { name: '关闭菜单', exact: true }).first().waitFor();
+            const menu = page.getByRole('dialog', { name: '菜单', exact: true });
+            await menu.getByRole('button', { name: '关闭菜单' }).waitFor();
+            await page.waitForFunction(() => document.activeElement.closest('#mobile-menu'));
+            await page.keyboard.press('Shift+Tab');
+            assert.ok(await menu.evaluate(el => el.contains(document.activeElement)), 'reverse Tab stays in menu');
+            await page.keyboard.press('Tab');
+            assert.ok(await menu.evaluate(el => el.contains(document.activeElement)), 'Tab stays in menu');
         }
         if (output) await page.screenshot({ path: `${output}/before-settings-${width}.png` });
         await page.getByRole('button', { name: '自定义主题', exact: true }).click();
