@@ -1,0 +1,106 @@
+<!doctype html>
+<html lang="zh-Hant">
+<meta charset="utf-8">
+<title>Music Party · 這首歌，還缺你。</title>
+<style>
+  @font-face { font-family:Geist; src:url(../signal/geist-latin-wght-normal.woff2); font-weight:100 900 }
+  @font-face { font-family:Mono; src:url(../signal/geist-mono-latin-wght-normal.woff2) }
+  * { margin:0; box-sizing:border-box }
+  body { background:#ddd; font-family:Geist,'Noto Sans CJK TC',sans-serif }
+  article { width:1240px; height:1754px; margin:auto; overflow:hidden; position:relative; background:#fff; color:#101010; --orange:#f97316 }
+  header,footer { position:absolute; left:90px; right:90px; display:flex; align-items:center; justify-content:space-between }
+  header { top:0; height:180px; font:650 58px Geist; letter-spacing:-.055em }
+  header::before { content:''; background:var(--orange); width:52px; height:52px; clip-path:polygon(0 0,100% 0,100% 72.2222%,72.2222% 100%,0 100%); margin-right:15px }
+  header a { margin-left:auto; color:inherit; text-decoration:none; font:400 29px Mono; letter-spacing:0 }
+  footer { bottom:0; height:332px }
+  p { font-size:42px; line-height:1.62; font-weight:500 }
+  img { width:217px; background:white; display:block; image-rendering:pixelated }
+  svg { position:absolute; inset:0; width:100%; fill:none; stroke:currentColor }
+  h1 { position:absolute; font-size:126px; line-height:1.12; letter-spacing:-.035em; font-weight:700 }
+  .grid { position:absolute; inset:180px 0 332px; border-block:2px solid #8886 }
+  #s1 h1 { left:195px; top:357px; font-size:198px; font-weight:900 }
+  #s1 h1 span { position:absolute; top:817px; left:818px; color:white; font-size:89px }
+  #s2 { background:#101012; color:#fffaf0 }
+  #s2 h1 { top:1175px; left:88px }
+  #s3 h1 { left:0; right:0; top:260px; text-align:center; text-indent:.9em }
+  #s4 { background:#f4f0e7 }
+  #s4 h1 { top:332px; left:164px; font-size:205px; font-weight:850 }
+  #s4 footer { left:90px; right:90px; bottom:66px; height:260px }
+  #s4 .grid { display:none }
+  #s4 p::before { content:'Music Party'; display:block; font:650 48px Geist; letter-spacing:-.05em; margin-bottom:8px }
+  @page { size:A4; margin:0 }
+  @media print { body { print-color-adjust:exact; background:white } article { zoom:.639; break-after:page } }
+</style>
+<article id="s1">
+  <svg viewBox="0 0 1240 1754" aria-label="這首歌還缺的最後一個字，落在剛好能補上缺口的三角形裡">
+    <path d="M122 280h936v676l-260 260H122Z" fill="#f97316" stroke="none"/>
+    <path d="M1058 956v260H798M1058 956l82 82M798 1216l82 82M1058 1216l82 82" stroke-width="2" stroke-dasharray="8 8"/>
+    <path d="M1140 1038v260H880Z" fill="currentColor"/>
+    <path d="M122 180V1422M1058 180V956M0 280H1240M0 1216H798" opacity=".2" stroke-width="2"/>
+  </svg>
+  <h1>這首歌，<br>還缺<span>你</span></h1>
+  <p>掃碼開個聽歌房，把連結傳給朋友。<br>你們就能同步聽歌。</p>
+</article>
+<article id="s2">
+  <svg viewBox="0 0 1240 1754" aria-label="橙色唱片封套露出一張黑膠唱片，缺角上延續著唱片的圓弧">
+    <defs>
+      <linearGradient id="vinyl" x1=".1" y1="0" x2=".85" y2="1"><stop stop-color="#141414"/><stop offset=".31" stop-color="#626268"/><stop offset=".48" stop-color="#151516"/><stop offset=".67" stop-color="#080808"/><stop offset=".87" stop-color="#4c4c50"/><stop offset="1" stop-color="#191919"/></linearGradient>
+      <clipPath id="sleeve"><path d="M0 0H720V520L520 720H0Z"/></clipPath>
+      <clipPath id="tip"><path d="M720 520V720H520Z"/></clipPath>
+      <g id="cover">
+        <path fill="#f97316" stroke="none" d="M0 0H720V720H0Z"/>
+        <circle cx="419" cy="419" r="337" stroke="#161616" stroke-width="12"/>
+        <circle cx="419" cy="419" r="310" stroke="#161616" stroke-width="4"/>
+        <circle cx="419" cy="419" r="100" fill="#101012" stroke="none"/>
+        <circle cx="419" cy="419" r="13" fill="#fffaf0" stroke="none"/>
+      </g>
+    </defs>
+    <g transform="translate(109 355) rotate(-7 360 360)">
+      <g transform="translate(722 344)">
+        <circle r="347" fill="url(#vinyl)" stroke-width="2"/>
+        <g opacity=".45" stroke-width="2"><circle r="325"/><circle r="178"/></g>
+        <circle r="108" fill="#fffaf0"/><circle r="13" fill="#101012"/>
+      </g>
+      <use href="#cover" clip-path="url(#sleeve)"/>
+      <g transform="translate(76 76)"><use href="#cover" clip-path="url(#tip)"/></g>
+    </g>
+  </svg>
+  <h1>這首歌，還缺你。</h1>
+  <p>掃碼開房，邀朋友輪流點歌。<br>就算相隔兩地也能同步聽。</p>
+</article>
+<article id="s3">
+  <svg viewBox="0 0 1240 1754" aria-label="缺角旋轉四十五度，成了向右的播放鍵">
+    <path stroke-width="2" stroke-dasharray="9 9" opacity=".36" d="M0 555H1240M0 1275H1240M108 180V1422M828 452V1422M0 1075H1240M628 470V1422M481 1422L1210 693"/>
+    <path fill="#f97316" stroke="none" d="M108 555h720v520l-200 200H108Z"/>
+    <path stroke-width="3" stroke-dasharray="8 10" d="M828 1075v200H628"/>
+    <path fill="currentColor" d="M971 933.58L1112.42 1075 971 1216.42Z"/>
+    <path d="M846 1248Q962 1240 983 1132" stroke-width="3" stroke-dasharray="6 9"/>
+    <g stroke-width="3"><path d="M90 555h36m-18-18v36M810 555h36m-18-18v36M90 1275h36m-18-18v36M810 1075h36m-18-18v36M610 1275h36m-18-18v36"/></g>
+    <path d="M60 0V1754M1180 0V1754" opacity=".22" stroke-width="2"/>
+  </svg>
+  <h1>這首歌，還缺你。</h1>
+  <p>掃碼開個房間，把連結傳給朋友。<br>你按播放，大家一起聽。</p>
+</article>
+<article id="s4">
+  <svg viewBox="0 0 1240 1754" aria-label="帶有斜切缺角的橙色邀請票和沿虛線撕取的聽歌票根">
+    <path fill="#f97316" stroke="none" d="M80 224h1080v780l-300 300H80Z"/>
+    <path fill="#141414" d="M1184 1028v300H884Z"/>
+    <path d="M0 1390H1240" stroke-width="3" stroke-dasharray="16 14"/>
+    <path d="M162 1073H804" stroke-width="3"/>
+    <text x="162" y="1170" font-size="50" font-family="Noto Sans CJK TC" fill="currentColor" stroke="none">今晚一起聽歌嗎？</text>
+  </svg>
+  <h1>這首歌，<br>還缺你。</h1>
+  <p>掃碼開房，把連結傳給朋友。<br>你們就能同步聽歌。</p>
+</article>
+<template>
+  <div class="grid"></div>
+  <header>Music Party<a href="https://ajdgsu.online:50820/">ajdgsu.online:50820</a></header>
+  <footer><a href="https://ajdgsu.online:50820/"><img src="../../qr.png" alt="掃碼進入 Music Party"></a></footer>
+</template>
+<script>
+  for(const poster of document.querySelectorAll('article')) {
+    poster.append(document.querySelector('template').content.cloneNode(true));
+    poster.querySelector('footer').prepend(poster.querySelector('p'));
+  }
+</script>
+</html>
