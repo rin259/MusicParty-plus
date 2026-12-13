@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="zh-Hant">
+<meta charset="utf-8">
+<title>Music Party · M–P</title>
+<style>
+  * { margin:0; box-sizing:border-box }
+  body { background:#ddd; font-family:'Noto Sans CJK TC',sans-serif; color:#19191c }
+  article { width:1240px; height:1754px; position:relative; margin:auto; overflow:hidden; background:#fff; padding:85px 90px; text-align:center }
+  header { font:700 47px/1.2 'DejaVu Sans',sans-serif; letter-spacing:-.035em }
+  h1 { font-size:116px; font-weight:700; line-height:1.22; letter-spacing:-.03em }
+  svg { display:block; width:100%; overflow:visible }
+  footer { position:absolute; bottom:76px; left:94px; right:94px; display:flex; justify-content:space-between; align-items:center; text-align:left }
+  p { font-weight:500; font-size:43px; line-height:1.6 }
+  img { width:217px; display:block; image-rendering:pixelated; background:white }
+  #m svg { margin:160px auto 90px }
+  #n { background:#060608; color:#fafafd }
+  #n h1 { margin:122px auto 78px; font-size:98px; text-indent:.85em }
+  #o { background:#f4f5f7; text-align:left }
+  #o h1 { margin:85px 0 0 -6px; font-size:130px }
+  #o svg { margin-top:66px }
+  #p { background:#fff6f3 }
+  #p svg { margin:74px auto 55px }
+  @page { size:A4; margin:0 }
+  @media print { body { background:white; print-color-adjust:exact } article { zoom:.639; break-after:page } }
+</style>
+<article id="m">
+  <header>Music Party</header>
+  <svg viewBox="0 0 1060 690" role="img" aria-label="兩個圓交會的地方出現播放鍵">
+    <defs>
+      <radialGradient id="coral" cx=".16" cy=".1" r="1"><stop stop-color="#ffcc79"/><stop offset=".56" stop-color="#ff6945"/><stop offset="1" stop-color="#ed195a"/></radialGradient>
+      <radialGradient id="lilac" cx=".89" cy=".89" r="1"><stop stop-color="#8ceaff"/><stop offset=".55" stop-color="#7875f6"/><stop offset="1" stop-color="#6728e9"/></radialGradient>
+      <clipPath id="left"><circle cx="337" cy="345" r="326"/></clipPath>
+    </defs>
+    <circle cx="337" cy="345" r="326" fill="url(#coral)"/>
+    <circle cx="723" cy="345" r="326" fill="url(#lilac)"/>
+    <circle cx="723" cy="345" r="326" fill="#571149" clip-path="url(#left)"/>
+    <path fill="white" d="M482 281Q482 256 504 269L613 332Q635 345 613 358L504 421Q482 434 482 409Z"/>
+  </svg>
+  <h1>這首，一起聽。</h1>
+  <footer><p>掃碼開個房間，把連結傳給朋友。<br>朋友加入後就能和你同步聽歌。</p></footer>
+</article>
+<article id="n">
+  <header>Music Party</header>
+  <h1>兩座城，同一段副歌。</h1>
+  <svg viewBox="0 0 1060 880" role="img" aria-label="藍色和紫色的光環相扣">
+    <defs>
+      <linearGradient id="ice" x1="0" y1="1" x2=".86" y2="0"><stop stop-color="#1137a5"/><stop offset=".34" stop-color="#417bf8"/><stop offset=".64" stop-color="#e3fcff"/><stop offset=".84" stop-color="#49e2ff"/><stop offset="1" stop-color="#163c9c"/></linearGradient>
+      <linearGradient id="iris" x1=".1" y1="0" x2=".92" y2="1"><stop stop-color="#4e168c"/><stop offset=".3" stop-color="#9745ff"/><stop offset=".6" stop-color="#f4ceff"/><stop offset=".8" stop-color="#e583ff"/><stop offset="1" stop-color="#6b24fb"/></linearGradient>
+      <g id="ring" fill="none"><ellipse rx="348" ry="215" stroke-width="66"/><ellipse rx="379" ry="246" stroke="white" stroke-width="3" opacity=".54"/><ellipse rx="317" ry="184" stroke="white" stroke-width="2" opacity=".54"/></g>
+      <clipPath id="cross"><path d="M0 0H1060V440H0Z"/></clipPath>
+    </defs>
+    <use id="blue" href="#ring" transform="translate(354 451) rotate(-42)" stroke="url(#ice)"/>
+    <use href="#ring" transform="translate(706 451) rotate(-42)" stroke="url(#iris)"/>
+    <g clip-path="url(#cross)"><use href="#blue"/></g>
+  </svg>
+  <footer><p>掃碼邀朋友進房聽歌。<br>不管相隔多遠，播放進度都會同步。</p></footer>
+</article>
+<article id="o">
+  <header>Music Party</header>
+  <h1>下一首換你點。</h1>
+  <svg viewBox="0 0 1060 900" role="img" aria-label="兩張錯開的幾何專輯封面">
+    <defs>
+      <linearGradient id="sky" x2="0" y2="1"><stop stop-color="#1144c6"/><stop offset="1" stop-color="#97eaf7"/></linearGradient>
+      <linearGradient id="pink" x2=".8" y2="1"><stop stop-color="#ffad63"/><stop offset="1" stop-color="#ff3062"/></linearGradient>
+      <clipPath id="cover"><rect width="590" height="590" rx="30"/></clipPath>
+      <filter id="lift" x="-30%" y="-30%" width="160%" height="180%"><feDropShadow dx="4" dy="26" stdDeviation="26" flood-color="#141535" flood-opacity=".22"/></filter>
+    </defs>
+    <g transform="translate(32 167) rotate(-11 295 295)" filter="url(#lift)">
+      <g clip-path="url(#cover)"><rect width="590" height="590" fill="url(#sky)"/><circle cx="245" cy="266" r="158" fill="#d9faff"/><path fill="#1238ae" d="M-10 480 216 244 580 611H-10Z"/><path fill="#091568" d="M-10 590 454 280 640 594Z"/></g>
+    </g>
+    <g transform="translate(444 150) rotate(11 295 295)" filter="url(#lift)">
+      <g clip-path="url(#cover)"><rect width="590" height="590" fill="url(#pink)"/><circle cx="295" cy="295" r="186" fill="#fff2ca"/><path fill="#c52656" d="M0 295H590V590H0Z"/><path fill="#ff7651" d="M109 295a186 186 0 0 0 372 0Z"/></g>
+    </g>
+  </svg>
+  <footer><p>掃碼開房，把連結傳給朋友。<br>朋友點開就能和你一起聽歌。</p></footer>
+</article>
+<article id="p">
+  <header>Music Party</header>
+  <svg viewBox="0 0 1060 842" role="img" aria-label="兩個不同顏色的音符共用一條連桿">
+    <defs>
+      <linearGradient id="duo" x1=".08" y1=".74" x2=".97" y2=".3"><stop stop-color="#fb4b1c"/><stop offset=".28" stop-color="#ff7952"/><stop offset=".55" stop-color="#ff3062"/><stop offset="1" stop-color="#a92acb"/></linearGradient>
+    </defs>
+    <path fill="url(#duo)" d="M390 555V222Q390 174 436 163L843 61Q900 46 900 105V517C900 697 613 735 613 569C613 476 736 420 817 452V227L473 313V622C473 805 182 844 182 673C182 584 303 530 390 555Z"/>
+  </svg>
+  <h1>想跟你一起聽歌。</h1>
+  <footer><p>掃碼開個聽歌房。<br>朋友點開連結就能和你同步聽。</p></footer>
+</article>
+<template><a href="https://ajdgsu.online:50820/"><img src="../../qr.png" alt="掃碼進入 Music Party"></a></template>
+<script>
+  for (const footer of document.querySelectorAll('footer')) footer.append(document.querySelector('template').content.cloneNode(true));
+</script>
+</html>
