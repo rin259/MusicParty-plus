@@ -1,0 +1,120 @@
+<!doctype html>
+<html lang="zh-Hant">
+<meta charset="utf-8">
+<title>Music Party · Q–T</title>
+<style>
+  @font-face { font-family:Geist; src:url(geist-latin-wght-normal.woff2); font-weight:100 900 }
+  @font-face { font-family:Mono; src:url(geist-mono-latin-wght-normal.woff2) }
+  * { margin:0; box-sizing:border-box }
+  body { background:#ccc; font-family:Geist,'Source Han Sans CN',sans-serif }
+  article { --paper:#fff; --ink:#101010; background:var(--paper); color:var(--ink); width:1240px; height:1754px; position:relative; margin:auto; overflow:hidden }
+  .dark { --paper:#050505; --ink:#fff }
+  svg { width:100%; display:block; position:absolute; fill:none; stroke:currentColor }
+  header,footer { position:absolute; left:112px; right:112px; display:flex; align-items:center; justify-content:space-between }
+  header { top:0; height:180px; font:650 60px Geist; letter-spacing:-.055em }
+  header::before { content:''; background:#f97316; width:54px; height:54px; clip-path:polygon(0 0,100% 0,100% 72.2222%,72.2222% 100%,0 100%); margin-right:18px }
+  header a { margin-left:auto }
+  a { color:inherit; text-decoration:none; font:400 29px Mono }
+  footer { bottom:0; height:330px }
+  p { font-size:42px; line-height:1.6; font-weight:500 }
+  img { display:block; width:217px; background:white; image-rendering:pixelated }
+  h1 { position:absolute; left:106px; top:262px; font-weight:700; font-size:123px; line-height:1.15; letter-spacing:-.035em }
+  #r h1 { top:1028px; font-size:128px }
+  #s h1 { left:0; width:100%; text-align:center; font-size:111px; top:258px }
+  #t h1 { top:260px; font-size:120px }
+  text { font:400 36px Mono; stroke:none; fill:currentColor }
+  @page { size:A4; margin:0 }
+  @media print { body { print-color-adjust:exact; background:white } article { zoom:.639; break-after:page } }
+</style>
+<article id="q">
+  <svg viewBox="0 0 1240 1754" aria-label="兩段錯開的旋律在播放線上合成同一條藍色曲線">
+    <defs>
+      <linearGradient id="sync"><stop stop-color="#0c0c0c"/><stop offset=".65" stop-color="#0c0c0c"/><stop offset="1" stop-color="#0064ff"/></linearGradient>
+    </defs>
+    <path opacity=".3" stroke-width="2" stroke-dasharray="9 9" d="M0 730H620M0 1170H620M620 950H1240"/>
+    <path stroke="#0064ff" stroke-width="3" d="M620 625V1270"/>
+    <g stroke-width="13" stroke="url(#sync)">
+      <path d="M-10 730C60 730 70 574 145 574S230 886 315 886 416 668 470 668 530 950 620 950"/>
+      <path d="M-10 1170C57 1170 69 1018 144 1018S226 1325 315 1325 391 1134 461 1134 534 950 620 950"/>
+    </g>
+    <path stroke="#0064ff" stroke-width="15" d="M620 950C725 950 690 654 786 654S886 1246 990 1246 1087 808 1170 808Q1224 808 1260 950"/>
+    <path d="M584 914h72v52l-20 20h-52z" fill="#f97316" stroke="white" stroke-width="7"/>
+    <text x="620" y="1330" text-anchor="middle">01:26</text>
+  </svg>
+  <h1>在不同的城市<br>聽到同一句。</h1>
+  <p>掃碼開房，邀朋友一起聽歌。<br>播放進度自動同步。</p>
+</article>
+<article id="r" class="dark">
+  <svg viewBox="0 0 1240 1754" aria-label="來自兩端的光束匯入播放鍵，從尖端散出光譜">
+    <defs>
+      <linearGradient id="glass" x1="0" y1="0" x2=".68" y2="1"><stop stop-color="#717171"/><stop offset=".3" stop-color="#202020"/><stop offset=".75" stop-color="#070707"/><stop offset="1" stop-color="#414141"/></linearGradient>
+      <radialGradient id="burst"><stop stop-color="white"/><stop offset=".12" stop-color="#a4b6ff" stop-opacity=".8"/><stop offset="1" stop-color="#3a51ff" stop-opacity="0"/></radialGradient>
+    </defs>
+    <path opacity=".32" stroke-width="2" stroke-dasharray="8 10" d="M428 180V978M0 586H1240M0 33L1240 749M0 1139L1240 423"/>
+    <path fill="url(#glass)" stroke-width="4" d="M428 280L958 586 428 892Z"/>
+    <path d="M-20 399L428 509 958 586 428 663 -20 773" stroke-width="6"/>
+    <g id="rays"></g>
+    <circle cx="958" cy="586" r="130" stroke="none" fill="url(#burst)"/>
+  </svg>
+  <h1>你按播放，<br>大家一起聽。</h1>
+  <p>掃碼開個聽歌房，把連結傳給朋友。<br>朋友加入後也能點歌。</p>
+</article>
+<article id="s">
+  <svg viewBox="0 0 1240 1754" aria-label="Music Party 的橙色缺角方塊和剛好能補上缺口的黑色三角形">
+    <g stroke-width="2" opacity=".28" stroke-dasharray="9 10">
+      <path d="M0 516H1240M0 1236H1240M218 438V1424M938 438V1424M550 1424L1240 734"/>
+      <path d="M938 1236l98 98M738 1236l98 98M938 1036l98 98"/>
+    </g>
+    <path d="M218 516h720v520l-200 200H218Z" fill="#f97316" stroke="none"/>
+    <path d="M1036 1134v200H836Z" fill="currentColor" stroke="none"/>
+    <path d="M938 1036v200H738" stroke-width="3" stroke-dasharray="9 10"/>
+  </svg>
+  <h1>這首歌，還缺你。</h1>
+  <p>掃碼開房，把連結傳給朋友。<br>一起聽歌，輪流點下一首。</p>
+</article>
+<article id="t" class="dark">
+  <svg viewBox="0 0 1240 1754" aria-label="一條綠色曲線穿過兩張分開的黑膠唱片">
+    <defs>
+      <linearGradient id="vinyl" x1="0" x2="1" y1=".4" y2=".6"><stop stop-color="#141414"/><stop offset=".32" stop-color="#404040"/><stop offset=".55" stop-color="#0a0a0a"/><stop offset="1" stop-color="#1d1d1d"/></linearGradient>
+      <g id="disc" transform="rotate(-19)">
+        <ellipse rx="418" ry="166" cy="13" fill="black" stroke-width="3"/>
+        <ellipse rx="418" ry="166" fill="url(#vinyl)" stroke-width="3"/>
+        <ellipse rx="377" ry="150" opacity=".35" stroke-width="2"/>
+        <ellipse rx="165" ry="66" opacity=".45" stroke-width="2"/>
+        <ellipse rx="135" ry="53" fill="white"/>
+        <ellipse rx="25" ry="10" fill="black"/>
+      </g>
+    </defs>
+    <path stroke-dasharray="10 10" opacity=".4" stroke-width="2" d="M416 180V1424M824 180V1424M0 1294L1240 867M0 866L1240 439"/>
+    <path d="M-30 571C162 437 416 462 416 716" stroke="#a4ff3f" stroke-width="10"/>
+    <use href="#disc" x="824" y="1110"/>
+    <use href="#disc" x="416" y="723"/>
+    <path d="M416 723C416 1102 824 720 824 1110" stroke="#a4ff3f" stroke-width="11"/>
+    <path d="M824 1110C824 1372 1082 1392 1275 1210" stroke="#a4ff3f" stroke-width="11"/>
+  </svg>
+  <h1>下一首換你點。</h1>
+  <p>掃碼開房，把連結發給朋友。<br>進了房間就能一起聽歌。</p>
+</article>
+<template>
+  <header>Music Party<a href="https://ajdgsu.online:50820/">ajdgsu.online:50820</a></header>
+  <footer><a href="https://ajdgsu.online:50820/"><img src="../../qr.png" alt="掃碼進入 Music Party"></a></footer>
+</template>
+<script>
+  function draw(parent,tag,attributes,behind=false) {
+    const shape=document.createElementNS('http://www.w3.org/2000/svg',tag);
+    for(const [name,value] of Object.entries(attributes)) shape.setAttribute(name,value);
+    if(behind) parent.prepend(shape); else parent.append(shape);
+    return shape;
+  }
+  for(const poster of document.querySelectorAll('article')) {
+    const svg=poster.querySelector('svg');
+    draw(svg,'path',{d:'M68 0V1754M1172 0V1754M0 180H1240M0 1424H1240',opacity:.22,'stroke-width':2},true);
+    for(const x of [68,1172]) for(const y of [180,1424]) draw(svg,'path',{d:`M${x-14} ${y}h28m-14 -14v28`,'stroke-width':3});
+    poster.append(document.querySelector('template').content.cloneNode(true));
+    poster.querySelector('footer').prepend(poster.querySelector('p'));
+  }
+  ['#ff3457','#ff8e33','#fff352','#36ff91','#10eaff','#4086ff','#af50ff'].forEach((stroke,i)=>{
+    draw(document.querySelector('#rays'),'path',{d:`M958 586L1280 ${220+i*122}`,stroke,'stroke-width':10});
+  });
+</script>
+</html>
