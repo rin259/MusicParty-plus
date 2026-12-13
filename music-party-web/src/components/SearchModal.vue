@@ -32,7 +32,7 @@
               :aria-selected="platform === p.id"
               @click="switchPlatform(p.id)"
               :disabled="!isPlatformEnabled(p.id)"
-              class="min-w-0 min-h-9 md:min-h-11 px-2 md:px-4 py-1.5 text-[11px] md:text-xs font-bold uppercase transition-all"
+              class="min-w-0 min-h-11 px-2 md:px-4 py-1.5 text-[11px] md:text-xs font-bold uppercase transition-colors"
               :class="[
                 platform === p.id ? 'bg-ink text-ink-fg clip-tab' : 'bg-medical-200 text-medical-700 hover:bg-medical-300',
                 !isPlatformEnabled(p.id) ? 'opacity-40 cursor-not-allowed grayscale' : ''
@@ -1009,11 +1009,14 @@ watch(() => props.isOpen, async (val) => {
  * 它们相对视窗，会比父层高出一截、顶到状态栏下面。
  */
 .search-sheet {
+  animation: search-arrive 250ms var(--mp-settle);
+  --search-start: translateY(38px);
   height: 100%;
   border-radius: 1rem 1rem 0 0;
 }
 @media (min-width: 768px) {
   .search-sheet {
+    --search-start: translateY(12px) scale(.975);
     height: 80%;
     max-height: 80%;
     border-radius: 0;
@@ -1021,5 +1024,8 @@ watch(() => props.isOpen, async (val) => {
 }
 
 
+@keyframes search-arrive {
+  from { opacity: .35; transform: var(--search-start); }
+}
 .clip-tab { clip-path: polygon(0 0, 100% 0, 90% 100%, 0 100%); }
 </style>

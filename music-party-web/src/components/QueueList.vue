@@ -32,7 +32,8 @@
          结果只要有歌在播，整个队列就被替换掉了。 -->
     <div
         v-if="player.nowPlaying"
-        class="now-playing-strip flex shrink-0 items-center gap-2 border-b border-medical-200 bg-accent/5 px-2 py-2"
+        :key="player.nowPlaying.music.id"
+        class="now-playing-strip mp-track-label flex shrink-0 items-center gap-2 border-b border-medical-200 bg-accent/5 px-2 py-2"
         aria-current="true"
     >
       <span class="w-1 self-stretch flex-shrink-0 bg-accent" aria-hidden="true"></span>
@@ -114,13 +115,8 @@
     </div>
 
     <!-- Normal Mode: Fixed-height native list avoids virtual-scroll range churn on queue sync. -->
-    <div v-else-if="queue.length > 0" class="flex-1 min-h-0 overflow-y-auto p-2">
-      <QueueItem
-          v-for="(item, index) in queue"
-          :key="item.queueId"
-          :item="item"
-          :index="index"
-      />
+    <div v-else class="relative flex-1 min-h-0 overflow-y-auto p-2">
+      <QueueRows :items="queue" />
     </div>
 
     <!-- 最近播放：队列播空后仍能回看刚才放过什么。默认收起，不抢待播列表的空间。 -->
@@ -175,6 +171,7 @@ import { Shuffle, ChevronDown, ChevronRight, User, X, History, ExternalLink } fr
 import { formatDuration } from '../utils/format';
 import { useUserStore } from '../stores/user';
 import QueueItem from './QueueItem.vue';
+import QueueRows from './QueueRows.vue';
 import { corruptOnce, globalGate } from '../logic/Glitch.js';
 import { sourceUrlFor } from '../logic/sourceUrl';
 

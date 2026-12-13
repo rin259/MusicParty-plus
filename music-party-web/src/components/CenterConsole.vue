@@ -142,7 +142,7 @@
               class="relative block aspect-square w-full overflow-hidden border border-surface-1 bg-medical-50 shadow-2xl chamfer-br"
               @click="handleCoverClick"
           >
-            <CoverImage v-if="currentCover" :src="currentCover" class="h-full w-full" />
+            <TrackArtwork v-if="currentCover" :src="currentCover" />
             <div v-else class="absolute inset-0 flex flex-col items-center justify-center text-medical-500">
               <div class="mb-2 h-12 w-12 rotate-45 border-2 border-medical-300"></div>
               <span class="font-mono text-[10px] tracking-widest">NO MEDIA</span>
@@ -151,7 +151,7 @@
             <div class="absolute left-0 top-0 z-20 bg-scrim/80 px-2 py-0.5 font-mono text-[10px] font-bold text-white">
               {{ !player.nowPlaying ? 'IDLE' : player.isPaused ? 'PAUSED' : 'PLAYING' }}
             </div>
-            <div v-if="isBursting" class="pointer-events-none absolute inset-0 z-30 border-2 border-accent bg-accent/20 animate-ping"></div>
+            <div v-if="isBursting" class="mp-like-wave absolute inset-1/4 z-30"></div>
           </button>
 
           <button
@@ -175,7 +175,7 @@
                 @click="confirmLike"
             >
               <Zap class="h-4 w-4" :class="hasLiked ? 'fill-accent text-accent' : ''" />
-              <span v-if="likeCount" class="ml-0.5 font-mono text-[10px] font-bold">{{ likeCount }}</span>
+              <span v-if="likeCount" :key="likeCount" class="mp-count ml-0.5 font-mono text-[10px] font-bold">{{ likeCount }}</span>
             </button>
           </div>
         </div>
@@ -193,7 +193,7 @@
         </div>
 
         <!-- 曲目 -->
-        <div class="text-center">
+        <div :key="player.nowPlaying?.music.id" class="mp-track-label text-center">
           <h2 class="m-0 line-clamp-2 text-xl font-bold leading-tight tracking-tight text-medical-900">
             {{ player.nowPlaying?.music.name || '系统待机' }}
           </h2>
@@ -375,6 +375,7 @@
           :style="isBedside && bedsideTelemetryScale < 0.995
               ? { transform: `scale(${bedsideTelemetryScale.toFixed(4)})`, transformOrigin: 'bottom right' }
               : undefined"
+          role="group"
           aria-label="音量计"
       >
         <div
@@ -449,10 +450,10 @@ import { fidelity } from '../logic/Fidelity.js';
 import { AudioTelemetry } from '../logic/AudioTelemetry.js';
 import { PointLights } from '../logic/PointLights.js';
 import { useUiStore } from '../stores/ui';
-import CoverImage from './CoverImage.vue';
 import BedsideLyrics from './BedsideLyrics.vue';
 import BedsideMarquee from './BedsideMarquee.vue';
 import StudioCover from './StudioCover.vue';
+import TrackArtwork from './TrackArtwork.vue';
 import PlayerControl from './PlayerControl.vue';
 import LyricStage from './LyricStage.vue';
 import SignalLight from './SignalLight.vue';

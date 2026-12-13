@@ -125,7 +125,9 @@ const mobileMenuButton = ref(null);
 const mobileMenuPanel = ref(null);
 useFocusTrap(mobileMenuOpen, mobileMenuPanel);
 watch([showLite, width], ([lite, viewportWidth]) => {
-  if (lite || viewportWidth >= 1280) mobileMenuOpen.value = false;
+  if (lite || viewportWidth >= 1280) {
+    mobileMenuOpen.value = mobileQueueOpen.value = mobileUserOpen.value = false;
+  }
 });
 
 const mobileQueueOpen = computed({
@@ -191,7 +193,7 @@ const handleSearchClick = () => {
         :inert="edgeHidden('top')"
         class="min-h-[4.25rem] pt-[0.375rem] pb-[0.375rem] bg-surface-1 border-b border-medical-200 flex justify-between items-center gap-3 px-3 md:px-6 flex-shrink-0 relative z-50">
       <div class="room-header-identity flex min-w-0 items-center gap-2">
-        <div class="w-2.5 h-2.5 md:w-3 md:h-3 bg-accent flex-shrink-0"></div>
+        <div class="mp-mark w-2.5 h-2.5 md:w-3 md:h-3 bg-accent flex-shrink-0"></div>
 
         <!-- 手机：整个房名就是一个换房按钮，省掉「MP」与额外的切换键 -->
         <button
@@ -694,8 +696,8 @@ const handleSearchClick = () => {
   .room-header-action:hover { --room-header-label-zh: 1; }
 }
 
-.slide-fade-enter-active, .slide-fade-leave-active { transition: all 0.3s ease; }
-.slide-fade-enter-from, .slide-fade-leave-to { transform: translateY(10px); opacity: 0; }
-.drawer-enter-active, .drawer-leave-active { transition: transform 0.25s ease, opacity 0.25s ease; }
+.slide-fade-enter-active, .drawer-enter-active { transition: transform 280ms var(--mp-settle), opacity 170ms ease-out; }
+.slide-fade-leave-active, .drawer-leave-active { transition: transform 160ms ease-in, opacity 140ms ease-in; pointer-events: none; }
+.slide-fade-enter-from, .slide-fade-leave-to { transform: translateY(28px); opacity: 0; }
 .drawer-enter-from, .drawer-leave-to { transform: translateX(100%); opacity: 0; }
 </style>

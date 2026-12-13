@@ -6,13 +6,13 @@
     <div v-if="index !== undefined" class="w-6 text-center font-mono text-xs text-medical-500">{{ String(index + 1).padStart(2, '0') }}</div>
     <div v-else class="w-6 text-center font-mono text-xs text-medical-500">#</div>
 
-    <div class="flex-1 min-w-0 pr-[6.5rem] md:pr-0">
-      <div class="text-sm font-bold text-medical-800 truncate">{{ item.music.name }}</div>
-      <div class="flex justify-between items-center">
+    <div class="flex-1 min-w-0" :class="{ 'queue-details pr-[6.5rem] md:pr-0': !userStore.isGuest }">
+      <div class="text-sm font-bold text-medical-800 truncate" :title="item.music.name">{{ item.music.name }}</div>
+      <div class="flex justify-between items-center gap-1.5">
         <div v-if="!item.status || item.status === 'READY'" class="flex min-w-0 items-center gap-1.5">
           <span class="truncate text-xs text-medical-500">{{ item.music.artists[0] }}</span>
           <span class="flex-shrink-0 border border-medical-200 bg-medical-50 px-1 font-mono text-[9px] leading-4 text-medical-500">{{ platformLabel }}</span>
-          <span class="flex-shrink-0 font-mono text-[9px] tabular-nums text-medical-500">{{ durationLabel }}</span>
+          <span class="max-[359px]:hidden flex-shrink-0 font-mono text-[9px] tabular-nums text-medical-500">{{ durationLabel }}</span>
         </div>
 
         <div v-else-if="item.status === 'DOWNLOADING' || item.status === 'PENDING'" class="flex min-w-0 items-center gap-1.5 font-mono font-bold" :class="preparing ? 'text-accent-text' : 'text-medical-500'">
@@ -22,10 +22,10 @@
         </div>
 
         <!-- 失败状态 -->
-        <div v-else-if="item.status === 'FAILED'" class="text-xs font-mono font-bold text-danger">
+        <div v-else-if="item.status === 'FAILED'" class="truncate text-xs font-mono font-bold text-danger">
           SOURCE UNAVAILABLE
         </div>
-        <div class="text-[11px] text-medical-500 bg-medical-50 px-1 border border-medical-200">
+        <div class="max-w-[40%] shrink-0 truncate text-[11px] text-medical-500 bg-medical-50 px-1 border border-medical-200">
           {{ userStore.resolveName(item.enqueuedBy.token, item.enqueuedBy.name) }}
         </div>
       </div>
@@ -78,6 +78,7 @@ const durationLabel = computed(() => {
 /* 触屏设备没有 hover：队列操作必须常显，否则置顶/移除根本不可达 */
 @media (hover: none) {
   .queue-actions { opacity: 1 !important; }
+  .queue-details { padding-right: 6.5rem; }
 }
 
 </style>

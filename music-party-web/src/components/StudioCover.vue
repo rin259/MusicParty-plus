@@ -4,7 +4,7 @@
       ref="buttonRef"
       type="button"
       :data-bedside-interactive="interactiveAttr ? '' : undefined"
-      class="studio-cover relative bg-medical-50 chamfer-br flex items-center justify-center overflow-hidden transition-all duration-500 cursor-pointer border border-surface-1 shadow-2xl"
+      class="studio-cover relative bg-medical-50 chamfer-br flex items-center justify-center overflow-hidden transition-[transform,filter] duration-500 cursor-pointer border border-surface-1 shadow-2xl"
       :class="[
           coverClass,
           player.isPaused ? 'scale-95 grayscale' : 'scale-100'
@@ -27,10 +27,10 @@
 
     <!-- 交互遮罩层：全息HUD风格 -->
     <Transition
-        enter-active-class="transition-all duration-300 ease-out"
+        enter-active-class="transition-[opacity,transform] duration-200 ease-out"
         enter-from-class="opacity-0 scale-90"
         enter-to-class="opacity-100 scale-100"
-        leave-active-class="transition-all duration-300 ease-in"
+        leave-active-class="transition-[opacity,transform] duration-150 ease-in"
         leave-from-class="opacity-100 scale-100"
         leave-to-class="opacity-0 scale-95"
     >
@@ -51,7 +51,7 @@
         <!-- 3. 中央核心交互区 -->
         <div class="relative flex flex-col items-center justify-center gap-2 group">
           <!-- 爆发动画：方形扩散 -->
-          <div v-if="isBursting" class="absolute -inset-6 border border-accent bg-accent/20 animate-ping duration-700 z-0"></div>
+          <div v-if="isBursting" class="mp-like-wave absolute -inset-6 z-0"></div>
 
           <!-- 图标逻辑: 闪电 -->
           <div
@@ -80,13 +80,7 @@
       </div>
     </Transition>
 
-    <img
-        v-if="currentCover"
-        :src="currentCover"
-        alt=""
-        class="absolute inset-0 w-full h-full object-cover opacity-80"
-        :class="player.isPaused ? '' : 'animate-[pulse_4s_ease-in-out_infinite]'"
-    />
+    <TrackArtwork v-if="currentCover" :src="currentCover" :pulse="!player.isPaused" />
     <div v-else class="flex flex-col items-center text-medical-500">
       <div class="w-16 h-16 border-2 border-medical-300 mb-2 rotate-45"></div>
       <span class="font-mono text-xs tracking-widest">NO MEDIA</span>
@@ -102,6 +96,7 @@
 
 <script setup>
 import { computed, ref } from 'vue';
+import TrackArtwork from './TrackArtwork.vue';
 import { Activity, Zap } from 'lucide-vue-next';
 import { usePlayerStore } from '../stores/player';
 import SignalLight from './SignalLight.vue';

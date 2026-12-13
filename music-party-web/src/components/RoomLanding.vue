@@ -4,7 +4,7 @@
       <header class="flex items-start justify-between gap-3 border-b border-medical-200 pb-4">
         <div class="min-w-0">
           <div class="flex items-center gap-2.5">
-            <div class="h-3.5 w-3.5 bg-accent"></div>
+            <div class="mp-mark h-3.5 w-3.5 bg-accent"></div>
             <h1 class="m-0 text-2xl font-bold tracking-tighter md:text-3xl">MUSIC PARTY</h1>
           </div>
         </div>

@@ -155,6 +155,7 @@
           @pointermove="moveSeek"
           @pointerup="commitSeek"
           @pointercancel="cancelSeek"
+          @lostpointercapture="cancelSeek"
           @keydown.left.prevent="seekByKeyboard(-5000)"
           @keydown.right.prevent="seekByKeyboard(5000)"
       >
@@ -173,17 +174,20 @@
         </div>
 
         <div
-            class="h-full transition-all duration-300 ease-linear relative"
-            :class="player.isErrorState ? 'bg-danger' : 'bg-accent'"
-            :style="{ width: progressPercent + '%' }"
-        >
+            class="absolute inset-0 origin-left"
+            :class="[player.isErrorState ? 'bg-danger' : 'bg-accent', { 'transition-transform duration-[250ms] ease-linear': !isSeeking }]"
+            :style="{ transform: `scaleX(${progressPercent / 100})` }"
+        ></div>
+        <div class="absolute inset-0 pointer-events-none overflow-clip [overflow-clip-margin:12px]">
+          <div class="absolute inset-0" :class="{ 'transition-transform duration-[250ms] ease-linear': !isSeeking }" :style="{ transform: `translateX(${progressPercent}%)` }">
           <div
               v-if="!player.isErrorState"
-              class="absolute right-0 top-1/2 -translate-y-1/2 w-2 h-2 rotate-45 transition-all duration-150 bg-accent group-hover/progress:scale-150"
+              class="absolute -left-1 top-1/2 -translate-y-1/2 w-2 h-2 rotate-45 transition-[transform,box-shadow] duration-150 bg-accent group-hover/progress:scale-150"
               :class="isSeeking ? 'scale-150 shadow-[0_0_8px_rgb(var(--accent)/0.65)]' : ''"
           ></div>
+          </div>
         </div>
-        <div v-if="isSeeking" class="absolute bottom-full mb-1 -translate-x-1/2 rounded-sm bg-scrim px-2 py-1 font-mono text-[11px] text-white shadow-lg" :style="{ left: progressPercent + '%' }">
+        <div v-if="isSeeking" class="absolute bottom-full mb-1 -translate-x-1/2 rounded-sm bg-scrim px-2 py-1 font-mono text-[11px] text-white shadow-lg" :style="{ left: `clamp(2.5rem, ${progressPercent}%, 100% - 2.5rem)` }">
           {{ formatDuration(seekPreview) }}
         </div>
         </div>

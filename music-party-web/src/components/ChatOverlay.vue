@@ -176,13 +176,13 @@
       id="tutorial-chat"
       ref="launcherRef"
       type="button"
-      v-show="!isMobile && !wallpaper.active"
+      v-show="!isMobile && !wallpaper.active && !uiStore.mobileOverlayOpen"
       @pointerdown="handlePointerDown"
       @click="handleClick"
       :aria-label="chatStore.unreadCount > 0 ? `打开聊天，${chatStore.unreadCount} 条未读` : '打开聊天'"
       :aria-expanded="chatStore.isOpen"
       :style="launcherStyle"
-      class="fixed left-0 top-0 z-[72] flex h-11 w-11 touch-none select-none items-center justify-center overflow-hidden rounded-sm border transition-all cursor-move"
+      class="fixed left-0 top-0 z-[72] flex h-11 w-11 touch-none select-none items-center justify-center overflow-hidden rounded-sm border transition-[color,background-color,border-color,box-shadow,transform] cursor-move"
       :class="chatStore.unreadCount > 0
           ? 'bg-accent border-accent text-accent-fg shadow-[0_0_15px_rgb(var(--accent)/0.6)] scale-110'
           : 'bg-surface-1 border-medical-200 text-medical-500 shadow-lg hover:text-medical-900 hover:border-medical-300'"

@@ -227,6 +227,38 @@ html.theme-transition *::after {
 }
 
 /* 切角效果 (Chamfer) - 核心设计元素 */
+:root { --mp-settle: cubic-bezier(.18,.82,.22,1); }
+.mp-mark { clip-path: polygon(0 0,100% 0,100% 72.22%,72.22% 100%,0 100%); }
+.mp-like-wave {
+  pointer-events: none;
+  border: 2px solid rgb(var(--accent));
+  border-radius: 50%;
+  animation: mp-wave 480ms var(--mp-settle) both;
+}
+.mp-like-wave::after {
+  content: '';
+  position: absolute;
+  inset: 12%;
+  border-radius: inherit;
+  border: 1px solid rgb(var(--accent));
+}
+@keyframes mp-wave {
+  from { transform: scale(.35); opacity: 1; }
+  to { transform: scale(2.5); opacity: 0; }
+}
+.mp-count { animation: toast-bump 240ms var(--mp-settle); }
+.mp-track-label { animation: mp-track-in 310ms var(--mp-settle); }
+@keyframes mp-track-in {
+  from { opacity: .4; transform: translateY(7px); }
+}
+.queue-row-move { transition: transform 260ms var(--mp-settle); }
+.queue-row-enter-active { animation: mp-queued 320ms var(--mp-settle); }
+.queue-row-leave-active { position: absolute; inset-inline: .5rem; pointer-events: none; transition: opacity 120ms, transform 120ms ease-in; }
+.queue-row-leave-to { opacity: 0; transform: translateX(-14px); }
+@keyframes mp-queued {
+  from { transform: translateX(22px); opacity: 0; }
+  45% { background-color: rgb(var(--accent) / .14); }
+}
 .chamfer-br {
   clip-path: polygon(0 0, 100% 0, 100% calc(100% - 10px), calc(100% - 10px) 100%, 0 100%);
 }
