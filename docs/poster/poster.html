@@ -1,279 +1,66 @@
 <!doctype html>
 <html lang="zh-Hant">
-<head>
 <meta charset="utf-8">
-<title>Music Party — 宣傳海報</title>
+<title>Music Party｜相隔兩地也能一起聽歌</title>
 <style>
-  /* ── A4 150dpi ─────────────────────────────────────────────── */
-  :root {
-    --ground: #FAFAF9;
-    --ink: #111827;
-    --ink-2: #4B5563;
-    --ink-3: #6B7280;
-    --rule: #E5E7EB;
-    --rule-2: #D1D5DB;
-    --accent: #F97316;
-    --accent-ink: #C2410C;
-    --band: #F3F4F6;
-    --mono: "DejaVu Sans Mono", "Liberation Mono", monospace;
-    --sans: "Source Han Sans CN", "Noto Sans SC", sans-serif;
-    --heavy: "Source Han Sans CN", "Noto Sans SC", sans-serif;
+  * { box-sizing: border-box; margin: 0; }
+  :root { --ink: #111827; --orange: #ff701e; --paper: #fafaf9; }
+  body { color: var(--ink); background: var(--paper); font-family: 'Noto Sans CJK TC', sans-serif; }
+  main { width: 1240px; height: 1754px; overflow: hidden; }
+  article { background: var(--orange); height: 1370px; padding: 54px 76px 0; }
+  header { display: flex; align-items: center; gap: 14px; font: bold 43px 'DejaVu Sans'; }
+  h1 { font-weight: 900; font-size: 182px; line-height: 1.08; letter-spacing: -.035em; margin: 46px 0 0 -9px; }
+  p { font-size: 43px; line-height: 1.5; font-weight: 500; }
+  article p { margin-top: 38px; font-size: 49px; }
+  .records { width: 1240px; display: block; margin: 42px -76px 0; }
+  footer { height: 384px; display: flex; align-items: center; justify-content: space-between; padding: 0 60px 0 76px; }
+  h2 { font-size: 68px; line-height: 1.3; font-weight: 900; }
+  footer p { margin: 12px 0 30px; font-size: 39px; }
+  a { color: inherit; text-decoration: none; font: 30px 'DejaVu Sans Mono', monospace; }
+  img { display: block; image-rendering: pixelated; }
+  @page { size: A4; margin: 0; }
+  @media print {
+    body { print-color-adjust: exact; }
+    main { zoom: .639; width: 100%; }
   }
-  * { box-sizing: border-box; margin: 0; padding: 0; }
-  @media print { .sheet { transform-origin: top left; transform: scale(0.9983); } }
-  html, body { background: #6B7280; }
-  body { display: flex; justify-content: center; }
-
-  .sheet {
-    position: relative;
-    width: 1240px;
-    height: 1754px;
-    background: var(--ground);
-    color: var(--ink);
-    font-family: var(--sans);
-    overflow: hidden;
-    -webkit-font-smoothing: antialiased;
-  }
-  .sheet::before {
-    content: "";
-    position: absolute; inset: 0;
-    background-image:
-      linear-gradient(to right, rgba(17,24,39,.04) 1px, transparent 1px),
-      linear-gradient(to bottom, rgba(17,24,39,.04) 1px, transparent 1px),
-      linear-gradient(to right, rgba(17,24,39,.07) 1px, transparent 1px),
-      linear-gradient(to bottom, rgba(17,24,39,.07) 1px, transparent 1px);
-    background-size: 24px 24px, 24px 24px, 96px 96px, 96px 96px;
-    pointer-events: none;
-  }
-  .pad { position: relative; padding: 0 88px; }
-
-  header {
-    position: relative;
-    display: grid;
-    grid-template-columns: 1fr auto;
-    align-items: end;
-    padding: 52px 88px 16px;
-    border-bottom: 2px solid var(--ink);
-  }
-  .wordmark { display: flex; align-items: center; gap: 13px; }
-  .wordmark .chip { width: 14px; height: 14px; background: var(--accent); }
-  .wordmark b {
-    font-family: var(--heavy);
-    font-weight: 900;
-    font-size: 27px;
-    letter-spacing: .17em;
-  }
-  .wordmark span {
-    font-family: var(--mono);
-    font-size: 12px;
-    letter-spacing: .2em;
-    color: var(--ink-3);
-    padding-left: 13px;
-    border-left: 1px solid var(--rule-2);
-  }
-  .masthead {
-    font-family: var(--mono);
-    font-size: 12px;
-    letter-spacing: .12em;
-    color: var(--ink-2);
-  }
-
-  /* ── 主標 ─────────────────────────────────────────────────── */
-  .hero { padding-top: 30px; }
-  .kicker {
-    font-family: var(--mono);
-    font-size: 12px;
-    letter-spacing: .26em;
-    color: var(--accent-ink);
-    text-transform: uppercase;
-  }
-  .hero h1 {
-    font-family: var(--heavy);
-    font-weight: 900;
-    font-size: 86px;
-    line-height: 1.14;
-    letter-spacing: -.012em;
-    margin-top: 16px;
-  }
-  .hero h1 .o { color: #EA580C; }
-  .hero .sub {
-    margin-top: 20px;
-    max-width: 700px;
-    font-size: 19px;
-    line-height: 1.65;
-    color: var(--ink-2);
-  }
-  .hero .sub b { color: var(--ink); font-weight: 700; }
-
-
-
-  /* ── 出血規格帶 ───────────────────────────────────────────── */
-  .band {
-    position: relative;
-    margin-top: 34px;
-    height: 470px;
-    padding: 0;
-    background: var(--band);
-    border-top: 1px solid var(--rule-2);
-    border-bottom: 1px solid var(--rule-2);
-    overflow: hidden;
-  }
-  .band .bleed {
-    position: absolute;
-    left: -26px;
-    top: 96px;
-    font-family: var(--heavy);
-    font-weight: 900;
-    font-size: 214px;
-    line-height: .9;
-    letter-spacing: -.05em;
-    color: #EA580C;
-    filter: blur(6px);
-    opacity: .62;
-    white-space: nowrap;
-    mix-blend-mode: multiply;
-  }
-  .band .bleed i { font-style: normal; display: block; }
-  .rings { position: absolute; inset: 0; }
-  .rings svg { position: absolute; right: -250px; top: 50%; transform: translateY(-50%); }
-
-  .band .tick {
-    position: absolute;
-    left: 88px; top: 20px;
-    font-family: var(--mono);
-    font-size: 12px;
-    letter-spacing: .18em;
-    color: var(--ink-2);
-  }
-  .band .tick b { color: var(--accent-ink); }
-
-  /* ── 三欄 ─────────────────────────────────────────────────── */
-  .manifest {
-    margin-top: 28px;
-    padding-top: 26px;
-    border-top: 2px solid var(--ink);
-    display: grid;
-    gap: 22px;
-    max-width: 1040px;
-  }
-  .manifest p {
-    font-size: 46px;
-    font-weight: 900;
-    line-height: 1.28;
-    letter-spacing: -.015em;
-  }
-  .manifest .o { color: #EA580C; }
-
-  /* ── 行動 ─────────────────────────────────────────────────── */
-  .act {
-    margin-top: 16px;
-    display: grid;
-    grid-template-columns: 1fr 196px;
-    gap: 56px;
-    align-items: center;
-  }
-  .act-copy h2 {
-    font-size: 30px;
-    font-weight: 900;
-    letter-spacing: -.01em;
-  }
-  .act-copy p {
-    margin-top: 12px;
-    font-size: 17px;
-    line-height: 1.7;
-    color: var(--ink-2);
-    max-width: 700px;
-  }
-  .qr { text-align: center; }
-  .qr img { width: 150px; height: 150px; display: block; margin: 0 auto; image-rendering: pixelated; }
-  .qr .cap {
-    margin-top: 10px;
-    font-size: 12.5px;
-    color: var(--ink-2);
-    margin-bottom: 6px;
-  }
-
-  footer {
-    position: absolute;
-    left: 88px; right: 88px; bottom: 30px;
-    display: grid;
-    grid-template-columns: 1fr auto;
-    align-items: end;
-    padding-top: 12px;
-    border-top: 1px solid var(--rule-2);
-    font-family: var(--mono);
-    font-size: 12px;
-    letter-spacing: .13em;
-    color: var(--ink-3);
-    text-transform: uppercase;
-  }
-  footer b { color: var(--ink); }
-  footer .url { font-size: 12px; letter-spacing: .04em; color: var(--ink); text-transform: none; }
 </style>
-</head>
-<body>
-<div class="sheet">
-
-  <header>
-    <div class="wordmark">
-      <div class="chip"></div>
-      <b>MUSIC PARTY</b>
-      <span>SELF-HOSTED</span>
-    </div>
-    <div class="masthead">網易雲 / B 站 · 開源 · 自架</div>
-  </header>
-
-  <div class="pad hero">
-    <div class="kicker">多人實時聽歌</div>
-    <h1>把耳機摘下來，<br><span class="o">一起聽。</span></h1>
-    <p class="sub">誰點的、輪到誰<br>全寫在同一塊畫面上。</p>
-  </div>
-
-  <div class="band">
-    <div class="bleed"><i>MUSIC</i><i>PARTY</i></div>
-    <div class="rings">
-      <svg width="820" height="820" viewBox="0 0 700 700" fill="none">
-        <g stroke="#C2410C" stroke-width="1.5">
-          <circle cx="350" cy="350" r="104" stroke-opacity=".55"/>
-          <circle cx="350" cy="350" r="158" stroke-opacity=".4"/>
-          <circle cx="350" cy="350" r="212" stroke-opacity=".28"/>
-          <circle cx="350" cy="350" r="266" stroke-opacity=".18"/>
-        </g>
-        <g stroke="#111827" stroke-opacity=".28" stroke-width="1">
-          <line x1="350" y1="350" x2="700" y2="350" stroke-dasharray="3 7"/>
-          <line x1="350" y1="196" x2="350" y2="216"/>
-          <line x1="350" y1="504" x2="350" y2="484"/>
-        </g>
+<main>
+  <article>
+    <header>
+      <svg width="60" height="46" viewBox="0 0 60 46" aria-hidden="true">
+        <path fill="currentColor" d="M0 1 30 23 0 45ZM30 1 60 23 30 45Z"/>
       </svg>
-    </div>
-    <div class="tick">波前 <b>36 Hz</b> · 被動輻射器</div>
-  </div>
-
-  <div class="pad">
-    <div class="manifest">
-      <p>誰點的歌，<br>整間都看得見。</p>
-      <p>輪流點，沒人霸麥。</p>
-      <p>按下播放，<br>所有人都在<span class="o">同一秒</span>。</p>
-      <p>歌詞一句不落跟著唱，<br>還有翻譯。</p>
-    </div>
-
-    <div class="act">
-      <div class="act-copy">
-        <h2>今晚就開一間。</h2>
-        <p>把連結丟給朋友。<br>他們點進來，就在一起了。</p>
-      </div>
-      <div class="qr">
-        <img src="qr.png" alt="掃碼進站">
-        <div class="cap">掃碼直接進站</div>
-      </div>
-    </div>
-  </div>
-
+      MUSIC PARTY
+    </header>
+    <h1>相隔兩地<br>也能一起聽歌</h1>
+    <p>和朋友輪流點歌，播放進度自動同步。</p>
+    <svg class="records" viewBox="0 0 1240 700" role="img" aria-label="兩張唱片都播到一分二十六秒">
+      <defs>
+        <g id="grooves" fill="none" stroke="#fafaf9" stroke-opacity=".32" stroke-width="1.6">
+          <circle r="176"/><circle r="182"/><circle r="188"/><circle r="194"/>
+          <circle r="200"/><circle r="206"/><circle r="212"/><circle r="218"/>
+        </g>
+        <g id="record">
+          <circle r="345" fill="#111827"/>
+          <use href="#grooves"/><use href="#grooves" transform="scale(1.295)"/>
+          <use href="#grooves" transform="scale(1.51)"/>
+          <circle r="153" fill="#fafaf9"/>
+          <circle r="11" fill="#111827"/>
+          <path fill="#111827" d="M-12 -107 31 -79 -12 -51Z"/>
+          <text y="86" text-anchor="middle" fill="#111827" font-family="DejaVu Sans Mono" font-size="65" font-weight="bold">01:26</text>
+        </g>
+      </defs>
+      <use href="#record" x="248" y="355"/>
+      <use href="#record" x="992" y="355"/>
+    </svg>
+  </article>
   <footer>
-    <div><b>MUSIC PARTY</b> · 開源</div>
-    <div class="url">https://ajdgsu.online:50820</div>
+    <div>
+      <h2>掃碼開一間聽歌房</h2>
+      <p>把房間連結傳給朋友，點開就能加入。</p>
+      <a href="https://ajdgsu.online:50820/">ajdgsu.online:50820</a>
+    </div>
+    <a href="https://ajdgsu.online:50820/"><img src="qr.png" width="279" height="279" alt="掃碼前往 Music Party"></a>
   </footer>
-
-</div>
-</body>
+</main>
 </html>
