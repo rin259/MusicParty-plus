@@ -7,7 +7,7 @@
     <!-- 我们使用一个绝对定位的高亮框来框住目标元素 -->
     <div
         v-if="targetRect"
-        class="absolute border-2 border-accent shadow-[0_0_20px_rgb(var(--accent))] transition-all duration-300 ease-out pointer-events-none"
+        class="absolute border-2 border-accent shadow-[0_0_20px_rgb(var(--accent))] transition-[top,left,width,height] duration-300 ease-blend pointer-events-none"
         :style="{
           top: targetRect.top - 4 + 'px',
           left: targetRect.left - 4 + 'px',
@@ -31,7 +31,7 @@
         aria-modal="true"
         aria-label="新手引导"
         tabindex="-1"
-        class="absolute bg-surface-1 border border-medical-200 p-4 shadow-xl transition-all duration-300 chamfer-br flex flex-col gap-3 focus:outline-none"
+        class="absolute bg-surface-1 border border-medical-200 p-4 shadow-xl transition-[top,left,opacity] duration-300 ease-blend chamfer-br flex flex-col gap-3 focus:outline-none"
         :class="positioned ? 'opacity-100' : 'opacity-0'"
         :style="tooltipStyle"
     >

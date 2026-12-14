@@ -195,8 +195,8 @@ function titleFor(id) {
   height: 5px;
   flex: none;
   background: rgb(var(--medical-300));
-  transition: background-color 300ms cubic-bezier(0.22, 1, 0.36, 1),
-              box-shadow 300ms cubic-bezier(0.22, 1, 0.36, 1);
+  transition: background-color 300ms var(--mp-settle),
+              box-shadow 300ms var(--mp-settle);
 }
 .bus-dot.is-ok { background: rgb(var(--accent)); }
 .bus-dot.is-loading { background: rgb(var(--accent)); }
@@ -211,7 +211,7 @@ function titleFor(id) {
   transform-origin: left center;
   transform: scaleX(0);
   background: rgb(var(--accent) / 0.85);
-  transition: transform 620ms cubic-bezier(0.22, 1, 0.36, 1),
+  transition: transform 380ms var(--mp-settle),
               background-color 300ms linear;
 }
 .bus-fill.is-error { background: rgb(var(--danger) / 0.8); }

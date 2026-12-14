@@ -95,7 +95,11 @@ export default {
         ],
       },
       transitionTimingFunction: {
-        soft: 'cubic-bezier(.22, 1, .36, 1)',
+        DEFAULT: 'var(--mp-touch)',
+        soft: 'var(--mp-settle)',
+        out: 'var(--mp-settle)',
+        in: 'var(--mp-exit)',
+        blend: 'var(--mp-blend)',
       },
     },
   },

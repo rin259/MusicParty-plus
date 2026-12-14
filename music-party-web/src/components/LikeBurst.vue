@@ -9,11 +9,11 @@
 
 <style scoped>
 .like-burst path { stroke: currentColor; stroke-width: 1px; vector-effect: non-scaling-stroke; }
-.ray { transform-box: fill-box; animation: cast 480ms ease-out both; }
-.corner { animation: land 240ms 230ms ease-out both; }
+.ray { transform-box: fill-box; animation: cast 480ms var(--mp-settle) both; }
+.corner { animation: land 260ms 210ms var(--mp-blend) both; }
 @keyframes cast {
   0% { clip-path: inset(100% 0 0 100%) fill-box; }
-  50% { clip-path: inset(0) fill-box; }
+  46% { clip-path: inset(0) fill-box; animation-timing-function:var(--mp-blend); }
   100% { clip-path: inset(0 100% 100% 0) fill-box; }
 }
 @keyframes land {

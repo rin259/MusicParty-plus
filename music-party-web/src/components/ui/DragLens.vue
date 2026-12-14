@@ -53,9 +53,9 @@ defineExpose({ sample });
   inset:0;
   isolation:isolate;
   border-radius:inherit;
-  transition:transform 145ms var(--mp-settle);
+  transition:transform 165ms var(--mp-settle);
 }
-.optic[style*="transform"] { transition-duration:50ms; }
+.optic[style*="transform"] { transition:transform 55ms var(--mp-touch); }
 .mp-seek-lens .optic:not([data-lens-ready]) { background:rgb(var(--surface-1)); }
 .mp-seek-lens::after {
   content:'';
@@ -64,7 +64,7 @@ defineExpose({ sample });
   background:rgb(var(--accent-text));
 }
 .lens-enter-active { transition:transform 160ms var(--mp-settle); }
-.lens-leave-active { transition:transform 115ms cubic-bezier(.52,0,.76,.38); }
+.lens-leave-active { transition:transform 135ms var(--mp-exit), opacity 125ms var(--mp-blend); }
 .lens-enter-from { transform:scale(.32,.65); }
-.lens-leave-to { transform:scale(.12,.32); }
+.lens-leave-to { transform:scale(.48,.58); opacity:0; }
 </style>

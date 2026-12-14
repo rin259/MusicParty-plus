@@ -5,7 +5,7 @@ import { computed, nextTick, ref, onMounted, onUnmounted, watch } from 'vue';
 import { ChevronDown, Search, Users, ListMusic, X, Menu, Minimize2, Maximize2, Volume2, Activity, Moon, Sun, LogOut, Share2, MessageSquare, Mail, BellRing, ArrowLeftRight, Palette, Image as ImageIcon, CircleHelp, Sparkles } from 'lucide-vue-next';
 import UserList from '../UserList.vue';
 import QueueList from '../QueueList.vue';
-import CoverImage from '../CoverImage.vue';
+import TrackArtwork from '../TrackArtwork.vue';
 import SignalRail from '../SignalRail.vue';
 import RoomMailDialog from '../RoomMailDialog.vue';
 import { useUserStore } from '../../stores/user';
@@ -249,7 +249,7 @@ const handleSearchClick = () => {
             ref="wallpaperButton"
             type="button"
             @click="toggleWallpaper"
-            class="flex items-center justify-center w-11 h-11 border transition-all rounded-sm"
+            class="flex items-center justify-center w-11 h-11 border transition-colors rounded-sm"
             :class="wallpaper.active
               ? 'border-accent bg-accent/10 text-accent-text'
               : 'border-medical-200 bg-medical-50 hover:bg-medical-100 text-medical-600'"
@@ -259,14 +259,14 @@ const handleSearchClick = () => {
         >
           <ImageIcon class="w-4 h-4" aria-hidden="true" />
         </button>
-        <button v-if="wallpaper.active" type="button" @click="chatStore.toggleChat" class="flex items-center justify-center w-11 h-11 border border-medical-200 bg-medical-50 hover:bg-medical-100 text-medical-600 transition-all rounded-sm" :aria-expanded="chatStore.isOpen" aria-label="聊天">
+        <button v-if="wallpaper.active" type="button" @click="chatStore.toggleChat" class="flex items-center justify-center w-11 h-11 border border-medical-200 bg-medical-50 hover:bg-medical-100 text-medical-600 transition-colors rounded-sm" :aria-expanded="chatStore.isOpen" aria-label="聊天">
           <MessageSquare class="w-4 h-4" aria-hidden="true" />
         </button>
         <!-- 精简模式按钮 -->
         <button
             v-if="!wallpaper.active"
             @click="uiStore.toggleLiteMode"
-            class="hidden xl:flex flex items-center justify-center w-11 h-11 border border-medical-200 bg-medical-50 hover:bg-medical-100 text-medical-600 transition-all rounded-sm"
+            class="hidden xl:flex flex items-center justify-center w-11 h-11 border border-medical-200 bg-medical-50 hover:bg-medical-100 text-medical-600 transition-colors rounded-sm"
             title="精简模式"
             aria-label="进入精简模式"
         >
@@ -275,20 +275,20 @@ const handleSearchClick = () => {
 
         <button
             @click="uiStore.toggleTheme"
-            class="hidden xl:flex flex items-center justify-center w-11 h-11 border border-medical-200 bg-medical-50 hover:bg-medical-100 text-medical-600 transition-all rounded-sm"
+            class="hidden xl:flex flex items-center justify-center w-11 h-11 border border-medical-200 bg-medical-50 hover:bg-medical-100 text-medical-600 transition-colors rounded-sm"
             :title="uiStore.theme === 'dark' ? '切换浅色模式' : '切换深色模式'"
             :aria-label="uiStore.theme === 'dark' ? '切换浅色模式' : '切换深色模式'"
         >
           <Sun v-if="uiStore.theme === 'dark'" class="w-4 h-4" />
           <Moon v-else class="w-4 h-4" />
         </button>
-        <button @click="replayTutorial" class="hidden xl:flex flex items-center justify-center w-11 h-11 border border-medical-200 bg-medical-50 hover:bg-medical-100 text-medical-600 transition-all rounded-sm" title="重看新手引导" aria-label="重看新手引导">
+        <button @click="replayTutorial" class="hidden xl:flex flex items-center justify-center w-11 h-11 border border-medical-200 bg-medical-50 hover:bg-medical-100 text-medical-600 transition-colors rounded-sm" title="重看新手引导" aria-label="重看新手引导">
           <Sparkles class="w-4 h-4" />
         </button>
-        <button @click="emit('open-about')" class="hidden xl:flex flex items-center justify-center w-11 h-11 border border-medical-200 bg-medical-50 hover:bg-medical-100 text-medical-600 transition-all rounded-sm" title="使用说明" aria-label="使用说明">
+        <button @click="emit('open-about')" class="hidden xl:flex flex items-center justify-center w-11 h-11 border border-medical-200 bg-medical-50 hover:bg-medical-100 text-medical-600 transition-colors rounded-sm" title="使用说明" aria-label="使用说明">
           <CircleHelp class="w-4 h-4" />
         </button>
-        <button @click="appearanceStore.open" class="hidden xl:flex flex items-center justify-center w-11 h-11 border border-medical-200 bg-medical-50 hover:bg-medical-100 text-medical-600 transition-all rounded-sm" title="自定义主题" aria-label="自定义主题">
+        <button @click="appearanceStore.open" class="hidden xl:flex flex items-center justify-center w-11 h-11 border border-medical-200 bg-medical-50 hover:bg-medical-100 text-medical-600 transition-colors rounded-sm" title="自定义主题" aria-label="自定义主题">
           <Palette class="w-4 h-4" />
         </button>
 
@@ -337,7 +337,7 @@ const handleSearchClick = () => {
               class="absolute -right-1 -top-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-accent px-1 font-mono text-[9px] font-bold leading-none text-accent-fg shadow-sm"
           >{{ chatStore.unreadCount > 99 ? '99+' : chatStore.unreadCount }}</span>
         </button>
-        <button id="tutorial-search-mobile" @click="handleSearchClick" class="flex items-center justify-center w-11 h-11 border border-accent bg-accent hover:bg-accent-hover font-bold text-sm text-accent-fg transition-all rounded-sm" aria-label="添加歌曲">
+        <button id="tutorial-search-mobile" @click="handleSearchClick" class="flex items-center justify-center w-11 h-11 border border-accent bg-accent hover:bg-accent-hover font-bold text-sm text-accent-fg transition-colors rounded-sm" aria-label="添加歌曲">
           <Search class="w-5 h-5" />
         </button>
         <button
@@ -493,8 +493,8 @@ const handleSearchClick = () => {
           <div class="flex flex-col md:flex-row items-center gap-8">
             <!-- 封面区 -->
             <div class="relative flex-shrink-0">
-               <div class="w-24 h-24 border-2 border-medical-100 flex items-center justify-center bg-medical-50 shadow-inner overflow-hidden">
-                  <CoverImage :src="playerStore.nowPlaying?.music.coverUrl" class="w-full h-full object-cover" />
+               <div class="relative w-24 h-24 border-2 border-medical-100 flex items-center justify-center bg-medical-50 shadow-inner overflow-hidden">
+                  <TrackArtwork :src="playerStore.nowPlaying?.music.coverUrl" />
                </div>
                <!-- 状态环 -->
                <div v-if="!playerStore.isPaused" class="absolute -inset-2 border border-accent/20 animate-[spin_8s_linear_infinite] rounded-full border-dashed"></div>
@@ -532,7 +532,7 @@ const handleSearchClick = () => {
         <button
             type="button"
             @click="$emit('search')"
-            class="w-full bg-accent text-accent-fg font-bold py-4 flex items-center justify-center gap-3 transition-all hover:bg-accent-hover active:scale-[0.98] shadow-lg"
+            class="w-full bg-accent text-accent-fg font-bold py-4 flex items-center justify-center gap-3 transition hover:bg-accent-hover active:scale-[0.98] shadow-lg"
         >
           <Search class="w-5 h-5" />
           <span class="text-sm tracking-widest">添加歌曲</span>
@@ -541,7 +541,7 @@ const handleSearchClick = () => {
         <button
             type="button"
             @click="switchRoom"
-            class="w-full border border-medical-200 text-medical-600 font-bold py-3 flex items-center justify-center gap-2 transition-all hover:border-accent hover:text-accent-text active:scale-[0.98]"
+            class="w-full border border-medical-200 text-medical-600 font-bold py-3 flex items-center justify-center gap-2 transition hover:border-accent hover:text-accent-text active:scale-[0.98]"
             aria-haspopup="dialog"
         >
           <LogOut class="w-4 h-4" />
@@ -562,7 +562,7 @@ const handleSearchClick = () => {
         <!-- 退出动作（次级） -->
         <button
             @click="uiStore.toggleLiteMode"
-            class="w-full border border-medical-300 text-medical-700 font-bold py-3 flex items-center justify-center gap-3 transition-all hover:border-medical-400 hover:text-medical-900 active:scale-[0.98] group"
+            class="w-full border border-medical-300 text-medical-700 font-bold py-3 flex items-center justify-center gap-3 transition hover:border-medical-400 hover:text-medical-900 active:scale-[0.98] group"
         >
           <Maximize2 class="w-4 h-4 transition-transform group-hover:scale-110" />
           <span class="text-xs tracking-widest uppercase">退出精简模式</span>
@@ -583,7 +583,7 @@ const handleSearchClick = () => {
   position: absolute;
   z-index: 48;
   opacity: 1;
-  transition: transform 220ms cubic-bezier(.2,.75,.25,1), opacity 170ms ease-out, visibility 0s;
+  transition: transform 220ms var(--mp-settle), opacity 170ms var(--mp-blend), visibility 0s;
 }
 .wallpaper-layout [data-wallpaper-edge="top"],
 .wallpaper-layout [data-wallpaper-edge="bottom"] {
@@ -655,6 +655,7 @@ const handleSearchClick = () => {
   pointer-events: none;
   opacity: 0;
   transform: translate(calc(var(--edge-x) * 100%), calc(var(--edge-y) * 100%));
+  transition-timing-function: var(--mp-blend), var(--mp-blend), linear;
   transition-delay: 0s, 0s, 220ms;
 }
 .wallpaper-keyboard-exit {
@@ -695,8 +696,8 @@ const handleSearchClick = () => {
   .room-header-action:hover { --room-header-label-zh: 1; }
 }
 
-.slide-fade-enter-active, .drawer-enter-active { transition: transform 280ms var(--mp-settle), opacity 170ms ease-out; }
-.slide-fade-leave-active, .drawer-leave-active { transition: transform 160ms ease-in, opacity 140ms ease-in; pointer-events: none; }
-.slide-fade-enter-from, .slide-fade-leave-to { transform: translateY(28px); opacity: 0; }
+.slide-fade-enter-active, .drawer-enter-active { transition: transform 280ms var(--mp-settle), opacity 190ms var(--mp-settle); }
+.slide-fade-leave-active, .drawer-leave-active { transition: transform 190ms var(--mp-exit), opacity 170ms var(--mp-blend); pointer-events: none; }
+.slide-fade-enter-from, .slide-fade-leave-to { transform: translateY(18px); opacity: 0; }
 .drawer-enter-from, .drawer-leave-to { transform: translateX(100%); opacity: 0; }
 </style>

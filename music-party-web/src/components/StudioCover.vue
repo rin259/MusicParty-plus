@@ -4,7 +4,7 @@
       ref="buttonRef"
       type="button"
       :data-bedside-interactive="interactiveAttr ? '' : undefined"
-      class="studio-cover relative bg-medical-50 chamfer-br flex items-center justify-center overflow-hidden transition-[transform,filter] duration-500 cursor-pointer border border-surface-1 shadow-2xl"
+      class="studio-cover relative bg-medical-50 chamfer-br flex items-center justify-center overflow-hidden transition-[transform,filter] duration-[420ms] ease-blend cursor-pointer border border-surface-1 shadow-2xl"
       :class="[
           coverClass,
           player.isPaused ? 'scale-95 grayscale' : 'scale-100'
@@ -28,11 +28,11 @@
     <!-- 交互遮罩层：全息HUD风格 -->
     <Transition
         enter-active-class="transition-[opacity,transform] duration-200 ease-out"
-        enter-from-class="opacity-0 scale-90"
+        enter-from-class="opacity-0 scale-[.975]"
         enter-to-class="opacity-100 scale-100"
         leave-active-class="transition-[opacity,transform] duration-150 ease-in"
         leave-from-class="opacity-100 scale-100"
-        leave-to-class="opacity-0 scale-95"
+        leave-to-class="opacity-0 scale-[.985]"
     >
       <div
           v-if="player.nowPlaying && isHovering && !isBursting"
@@ -56,7 +56,7 @@
     </Transition>
     <LikeBurst v-if="isBursting" />
 
-    <TrackArtwork v-if="currentCover" :src="currentCover" :pulse="!player.isPaused" />
+    <TrackArtwork v-if="currentCover" :src="currentCover" />
     <div v-else class="flex flex-col items-center text-medical-500">
       <div class="w-16 h-16 border-2 border-medical-300 mb-2 rotate-45"></div>
       <span class="font-mono text-xs tracking-widest">NO MEDIA</span>

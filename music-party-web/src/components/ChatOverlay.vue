@@ -1,12 +1,12 @@
 <template>
   <Teleport to="body">
     <Transition
-        enter-active-class="transition-all duration-200 ease-out"
-        enter-from-class="opacity-0 scale-95"
+        enter-active-class="transition-[transform,opacity] duration-[240ms] ease-out"
+        enter-from-class="opacity-0 scale-[.98]"
         enter-to-class="opacity-100 scale-100"
-        leave-active-class="transition-all duration-150 ease-in"
+        leave-active-class="transition-[transform,opacity] duration-150 ease-in"
         leave-from-class="opacity-100 scale-100"
-        leave-to-class="opacity-0 scale-95"
+        leave-to-class="opacity-0 scale-[.98]"
         @after-enter="() => scrollToBottom(true)"
     >
       <div

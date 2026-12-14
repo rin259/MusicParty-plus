@@ -509,7 +509,7 @@ onUnmounted(() => {
 .bedside-lyric-row {
   transform-origin: left center;
   will-change: transform, opacity, filter;
-  transition: color 360ms cubic-bezier(0.4, 0.1, 0, 1);
+  transition: color 360ms var(--mp-blend);
 }
 
 .bedside-lyrics-viewport.is-portrait .bedside-lyric-row {
@@ -540,7 +540,7 @@ onUnmounted(() => {
   height: 0.42em;
   border-radius: 9999px;
   background-color: currentColor;
-  transition: box-shadow 360ms cubic-bezier(0.4, 0.1, 0, 1);
+  transition: box-shadow 360ms var(--mp-blend);
 }
 
 .bedside-lyric-row.is-active .bedside-intro-dot {
@@ -550,7 +550,7 @@ onUnmounted(() => {
 }
 
 .bedside-intro-dots.is-breathing .bedside-intro-dot {
-  animation: bedside-intro-dot-breathe 1.8s ease-in-out infinite;
+  animation: bedside-intro-dot-breathe 1.8s var(--mp-breathe) infinite;
   animation-delay: calc(var(--dot-index) * 240ms);
 }
 

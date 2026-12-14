@@ -84,7 +84,7 @@
         title="打开歌曲源页面"
         aria-label="打开歌曲源页面"
     >
-      <CoverImage :src="nowPlaying?.music.coverUrl" class="w-full h-full transition-transform duration-300 group-hover:scale-110 group-hover:opacity-50" />
+      <TrackArtwork :src="nowPlaying?.music.coverUrl" class="transition-[transform,opacity] duration-300 group-hover:scale-105 group-hover:opacity-50" />
 
       <!-- 悬浮时的遮罩和图标 -->
       <div class="absolute inset-0 flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity duration-300 bg-scrim/40">
@@ -362,7 +362,7 @@ import { useUiStore } from '../stores/ui';
 import { useUserStore } from '../stores/user';
 import { formatDuration } from '../utils/format';
 import { Download, ListMusic, ListOrdered, Repeat1, Repeat, Shuffle, SkipForward, Play, Pause, Volume2, Volume1, VolumeX, ExternalLink, Zap, Lock } from 'lucide-vue-next';
-import CoverImage from './CoverImage.vue';
+import TrackArtwork from './TrackArtwork.vue';
 import GlassCue from './ui/GlassCue.vue';
 import GlassLayer from './ui/GlassLayer.vue';
 import DragLens from './ui/DragLens.vue';

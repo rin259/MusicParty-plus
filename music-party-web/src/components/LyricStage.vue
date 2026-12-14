@@ -535,15 +535,15 @@ onUnmounted(() => {
 <style scoped>
 .lyric-stage-row {
   will-change: transform, opacity, filter;
-  transition: color 360ms cubic-bezier(0.4, 0.1, 0, 1);
+  transition: color 360ms var(--mp-blend);
 }
 
 .lyric-bloom-compact-enter-active,
 .lyric-bloom-compact-leave-active {
   transition:
-    transform 300ms cubic-bezier(0.4, 0.1, 0, 1),
-    opacity 280ms cubic-bezier(0.4, 0.1, 0, 1),
-    filter 300ms cubic-bezier(0.4, 0.1, 0, 1);
+    transform 300ms var(--mp-blend),
+    opacity 280ms var(--mp-blend),
+    filter 300ms var(--mp-blend);
 }
 
 .lyric-bloom-compact-enter-from {

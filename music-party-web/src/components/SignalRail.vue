@@ -30,7 +30,7 @@ defineProps({
 .signal-rail__fill {
   background: rgb(var(--accent) / 0.85);
   transform-origin: left center;
-  transition: transform 220ms cubic-bezier(.22, 1, .36, 1);
+  transition: transform 220ms var(--mp-settle);
 }
 /* Mounted only while waiting for real activity. */
 .signal-rail--cells {
@@ -54,7 +54,7 @@ defineProps({
   height: 4px;
   background: rgb(var(--accent));
   opacity: 0.18;
-  animation: signal-cell 920ms ease-in-out infinite both;
+  animation: signal-cell 920ms var(--mp-breathe) infinite both;
 }
 .signal-rail__cells i:nth-child(2) { animation-delay: 110ms; }
 .signal-rail__cells i:nth-child(3) { animation-delay: 220ms; }

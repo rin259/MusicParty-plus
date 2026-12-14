@@ -1,11 +1,9 @@
 <template>
   <div class="track-art absolute inset-0 overflow-hidden bg-medical-100" aria-hidden="true">
-    <Transition name="artwork">
-      <div :key="shown" class="absolute inset-0">
-        <img v-if="shown" :src="shown" alt="" class="h-full w-full object-cover" :class="{ 'animate-[pulse_4s_ease-in-out_infinite] opacity-80': pulse }" @error="onError" />
-        <div v-else class="flex h-full items-center justify-center text-medical-500"><ImageOff class="h-1/3 w-1/3" :stroke-width="1.5" /></div>
-      </div>
-    </Transition>
+    <div ref="plates" class="absolute inset-0"></div>
+    <div v-if="failed" class="artwork-error absolute inset-0 flex items-center justify-center bg-medical-100 text-medical-500">
+      <ImageOff class="h-1/3 w-1/3" :stroke-width="1.5" />
+    </div>
     <SignalRail v-if="pending" active variant="sweep" class="artwork-wait" />
   </div>
 </template>
@@ -15,51 +13,52 @@ import { ref, watch } from 'vue';
 import { ImageOff } from 'lucide-vue-next';
 import SignalRail from './SignalRail.vue';
 
-const props = defineProps({ src: { type: String, required: true }, pulse: Boolean });
-const shown = ref('');
+const props = defineProps({ src: String });
+const plates = ref(null);
 const pending = ref(false);
-// Ignore late loads from skipped tracks. Never hold up audio or lyric updates.
-watch(() => props.src, (src, _, onCleanup) => {
+const failed = ref(false);
+
+// Display the decoded node itself. Keep the previous plate opaque until covered.
+watch([plates, () => props.src], ([root, src], _, onCleanup) => {
+  if (!root) return;
+  failed.value = false;
   pending.value = !!src;
-  if (!src) { shown.value = ''; return; }
+  if (!src) { root.replaceChildren(); return; }
   const image = new Image();
-  const timeout = setTimeout(() => { shown.value = ''; }, 1800);
-  image.onload = () => { clearTimeout(timeout); pending.value = false; shown.value = src; };
-  image.onerror = () => { clearTimeout(timeout); pending.value = false; shown.value = ''; };
+  image.alt = '';
+  image.className = 'absolute inset-0 h-full w-full object-cover';
+  let stale = false;
   onCleanup(() => {
-    clearTimeout(timeout);
+    stale = true;
     image.onload = image.onerror = null;
   });
+  image.onerror = () => {
+    if (stale) return;
+    pending.value = false;
+    failed.value = true;
+    root.replaceChildren();
+  };
+  image.onload = async () => {
+    try { await image.decode?.(); } catch {
+      // Some WebViews reject decode() even for an already loaded image.
+      if (!image.naturalWidth) { image.onerror?.(); return; }
+    }
+    if (stale) return;
+    pending.value = false;
+    const previous = root.lastElementChild;
+    root.append(image);
+    const fade = image.animate([
+      { opacity: 0, transform: 'scale(1.025)' },
+      { opacity: 1, transform: 'scale(1)' }
+    ], { duration: previous ? 520 : 320, easing: 'cubic-bezier(.22,.65,.28,1)' });
+    fade.onfinish = () => previous?.remove();
+  };
   image.src = src;
-}, { immediate: true });
-function onError(event) {
-  if (event.target.getAttribute('src') === shown.value) shown.value = '';
-}
+}, { flush: 'post' });
 </script>
 
 <style scoped>
-.artwork-wait.signal-rail { position: absolute; inset: auto 12% 8%; z-index: 2; animation: wait-reveal 150ms 220ms backwards; }
+.artwork-wait.signal-rail { position: absolute; inset: auto 12% 8%; animation: wait-reveal 150ms 300ms backwards; }
+.artwork-error { animation: wait-reveal 200ms 180ms backwards; }
 @keyframes wait-reveal { from { opacity: 0; } }
-/* Keep the button, its HUD and the canvas anchored while the two plates cross. */
-.artwork-enter-active {
-  z-index: 1;
-  animation: artwork-in 620ms cubic-bezier(.55,0,.16,1);
-}
-.artwork-enter-active::after {
-  content: '';
-  position: absolute;
-  inset: -50%;
-  background: linear-gradient(135deg, transparent 40%, rgb(var(--accent) / .78) 48%, white 49.4% 50%, transparent 50.3%);
-  animation: artwork-scan 620ms cubic-bezier(.55,0,.16,1);
-}
-.artwork-leave-active { animation: artwork-out 620ms ease-out; }
-@keyframes artwork-in {
-  from { clip-path: polygon(0 0,0 0,0 0); }
-  to { clip-path: polygon(0 0,200% 0,0 200%); }
-}
-@keyframes artwork-scan {
-  from { transform: translate(-25%,-25%); }
-  to { transform: translate(25%,25%); }
-}
-@keyframes artwork-out { to { transform: translate(12%,12%) scale(1.26); opacity: .28; } }
 </style>

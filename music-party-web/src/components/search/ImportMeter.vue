@@ -53,7 +53,7 @@ const platformLabel = computed(() => PLATFORM_LABEL[props.job?.platform] || prop
   transform-origin: left center;
   transform: scaleX(0);
   background: rgb(var(--accent) / 0.85);
-  transition: transform 400ms cubic-bezier(0.22, 1, 0.36, 1);
+  transition: transform 400ms var(--mp-settle);
 }
 .meter-fill.is-done { background: rgb(var(--success) / 0.85); }
 .meter-ticks {

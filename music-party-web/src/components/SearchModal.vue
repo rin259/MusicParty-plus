@@ -1,4 +1,5 @@
 <template>
+  <Transition name="search">
   <div v-if="isOpen" class="fixed inset-x-0 top-[var(--inset-top)] bottom-[var(--inset-bottom)] z-[80] bg-scrim/80 flex items-end md:items-center justify-center p-0 md:p-4">
     <div
         ref="dialogRef"
@@ -365,6 +366,7 @@
       </div>
     </div>
   </div>
+  </Transition>
 </template>
 
 <script setup>
@@ -1008,21 +1010,23 @@ watch(() => props.isOpen, async (val) => {
  * 它们相对视窗，会比父层高出一截、顶到状态栏下面。
  */
 .search-sheet {
-  animation: search-arrive 250ms var(--mp-settle);
-  --search-start: translateY(38px);
+  --search-start: translateY(24px);
   height: 100%;
 }
 @media (min-width: 768px) {
   .search-sheet {
-    --search-start: translateY(12px) scale(.975);
+    --search-start: translateY(10px) scale(.985);
     height: 80%;
     max-height: 80%;
   }
 }
 
 
-@keyframes search-arrive {
-  from { opacity: .35; transform: var(--search-start); }
-}
+.search-enter-active { transition: opacity 280ms var(--mp-settle); }
+.search-leave-active { transition: opacity 165ms var(--mp-blend); pointer-events: none; }
+.search-enter-active .search-sheet { transition: transform 280ms var(--mp-settle); }
+.search-leave-active .search-sheet { transition: transform 165ms var(--mp-exit); }
+.search-enter-from, .search-leave-to { opacity: 0; }
+.search-enter-from .search-sheet, .search-leave-to .search-sheet { transform: var(--search-start); }
 .clip-tab { clip-path: polygon(0 0, 100% 0, 90% 100%, 0 100%); }
 </style>

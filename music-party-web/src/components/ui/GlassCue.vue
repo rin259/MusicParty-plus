@@ -59,9 +59,9 @@ onBeforeUnmount(() => {
   z-index:-1;
 }
 .mp-cue:empty { display:none; }
-.cue-enter-active { transition:transform 150ms var(--mp-settle); }
-.cue-enter-from { transform:scale(.91); }
-.cue-leave-active { transition:opacity 95ms ease-out, transform 95ms ease-in; }
+.cue-enter-active { transition:transform 165ms var(--mp-touch), opacity 120ms var(--mp-settle); }
+.cue-enter-from { transform:scale(.93); opacity:0; }
+.cue-leave-active { transition:opacity 140ms var(--mp-blend), transform 140ms var(--mp-exit); }
 .cue-leave-to { opacity:0; transform:scale(.97); }
 .mp-cue.source-cue {
   inset:auto auto 0 0;

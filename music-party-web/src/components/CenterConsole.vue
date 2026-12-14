@@ -1001,7 +1001,7 @@ onUnmounted(() => {
 .readout-head::after {
   content: ''; position: absolute; inset: auto 0 0; height: 1px;
   background: linear-gradient(90deg, transparent, rgb(var(--accent)) 94%, transparent 94%);
-  animation: mp-scan-pass 560ms var(--mp-settle) both;
+  animation: mp-scan-pass 540ms var(--mp-blend) both;
 }
 .telem-bar {
   position: absolute;
@@ -1011,7 +1011,7 @@ onUnmounted(() => {
   background: rgb(var(--accent));
   opacity: 0.85;
   /* 数据 12.5Hz，补齐到下一帧的平滑插值；纯合成层，成本很低 */
-  transition: transform 90ms linear;
+  transition: transform 80ms linear;
 }
 .telem-peak {
   position: absolute;
@@ -1020,7 +1020,7 @@ onUnmounted(() => {
   left: 0;
   width: calc(100% - 1px);
   border-left: 1px solid rgb(var(--medical-900) / .75);
-  transition: transform 90ms linear;
+  transition: transform 80ms linear;
 }
 .spectral-word { display: flex; align-items: center; justify-content: center; }
 .spectral-letter { display: inline-block; transform-origin: center; color: rgb(var(--medical-200)); opacity: .34; }

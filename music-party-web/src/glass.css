@@ -1,9 +1,9 @@
 button:has(> .mp-lens) {
   position:relative;
   isolation:isolate;
-  transition:scale 190ms var(--mp-settle);
+  transition:scale 205ms var(--mp-settle);
 }
-button:has(> .mp-lens):enabled:active { scale:.965; transition-duration:65ms; }
+button:has(> .mp-lens):enabled:active { scale:.965; transition:scale 80ms var(--mp-touch); }
 .appearance-cinder-wall :is(#tutorial-pause,#tutorial-pause-mobile) .mp-lens,
 .appearance-cinder-wall :is(#tutorial-pause,#tutorial-pause-mobile)::before { display:none; }
 .mp-glass-readout {

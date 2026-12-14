@@ -96,12 +96,12 @@
 body {
   @apply bg-medical-50 text-medical-800 font-sans antialiased overflow-hidden;
   -webkit-text-size-adjust: 100%;
-  transition: background-color 380ms cubic-bezier(.22, 1, .36, 1), color 380ms cubic-bezier(.22, 1, .36, 1);
+  transition: background-color 330ms var(--mp-blend), color 330ms var(--mp-blend);
 }
 
 html, #app {
   background: rgb(var(--medical-50));
-  transition: background-color 380ms cubic-bezier(.22, 1, .36, 1), color 380ms cubic-bezier(.22, 1, .36, 1);
+  transition: background-color 330ms var(--mp-blend), color 330ms var(--mp-blend);
 }
 
 html { scrollbar-gutter: stable; }
@@ -181,8 +181,8 @@ html.theme-transition *,
 html.theme-transition *::before,
 html.theme-transition *::after {
   transition-property: background-color, border-color, color, fill, stroke, box-shadow !important;
-  transition-duration: 380ms !important;
-  transition-timing-function: cubic-bezier(.22, 1, .36, 1) !important;
+  transition-duration: 330ms !important;
+  transition-timing-function: var(--mp-blend) !important;
 }
 
 /* 浏览器原生表面也属于设计系统 */
@@ -224,17 +224,23 @@ html.theme-transition *::after {
   100% { transform: scale(1); }
 }
 .toast-bump {
-  animation: toast-bump 240ms cubic-bezier(.22, 1, .36, 1);
+  animation: toast-bump 240ms var(--mp-blend);
 }
 
 /* 切角效果 (Chamfer) - 核心设计元素 */
-:root { --mp-settle: cubic-bezier(.18,.82,.22,1); }
+:root {
+  --mp-settle: cubic-bezier(.2,.74,.24,1);
+  --mp-exit: cubic-bezier(.46,0,.76,.48);
+  --mp-blend: cubic-bezier(.32,0,.24,1);
+  --mp-touch: cubic-bezier(.16,.68,.3,1);
+  --mp-breathe: cubic-bezier(.42,0,.58,1);
+}
 .mp-mark { clip-path: polygon(0 0,100% 0,100% 72.22%,72.22% 100%,0 100%); }
 .mp-panel-heading { min-height: 84px; }
 .mp-panel-heading h2 { display:flex; align-items:center; gap:6px; }
 .mp-panel-heading h2 span { font-variant-numeric: tabular-nums; }
-.mp-count { animation: toast-bump 240ms var(--mp-settle); }
-.mp-track-label { animation: mp-track-in 420ms var(--mp-settle); }
+.mp-count { animation: toast-bump 240ms var(--mp-blend); }
+.mp-track-label { animation: mp-track-in 360ms var(--mp-settle); }
 @keyframes mp-row-in {
   from { opacity: 0; translate: -6px 0; }
 }
@@ -251,7 +257,7 @@ html.theme-transition *::after {
   42% { text-shadow: 2px 0 rgb(var(--accent) / .4); }
   68% { text-shadow: -1px 0 rgb(var(--accent) / .25); }
 }
-.mp-panel-in, .lobby-frame > *, dialog[open] > :first-child, .search-sheet,
+.mp-panel-in, .lobby-frame > *, dialog[open] > :first-child,
 [role="dialog"]:is([aria-labelledby^="room-"], [aria-labelledby="name-modal-title"]),
 [aria-labelledby="room-mail-link-title"] { animation: mp-panel-in 280ms var(--mp-settle) backwards; }
 .lobby-frame > :nth-child(2), .mp-panel-in > section { animation: mp-panel-in 320ms 45ms var(--mp-settle) backwards; }
@@ -260,32 +266,31 @@ html.theme-transition *::after {
 .room-scan { position: absolute; inset: auto 0 0; height: 2px; overflow: hidden; pointer-events: none; }
 .room-scan::before {
   content: ''; display: block; height: 100%; background: linear-gradient(90deg, transparent, rgb(var(--accent)) 72%, transparent 72%);
-  animation: mp-scan-pass 620ms var(--mp-settle) both;
+  animation: mp-scan-pass 600ms var(--mp-blend) both;
 }
 :is(button,label,p)[aria-busy="true"]:not(:has(.signal-rail)) { position: relative; overflow: hidden; }
 :is(button,label,p)[aria-busy="true"]:not(:has(.signal-rail))::after {
   content: ''; position: absolute; inset: auto 0 0; height: 3px; pointer-events: none;
   background: linear-gradient(90deg, transparent 65%, currentColor 95%, transparent 95%);
-  animation: mp-scan-pass 1450ms linear infinite;
+  animation: mp-scan-pass 1280ms cubic-bezier(.35,.14,.57,.98) infinite;
 }
 .mp-flow {
   background: linear-gradient(90deg, transparent, rgb(var(--accent)) 74%, transparent 74% 79%, rgb(var(--accent)) 79% 90%, transparent 90% 94%, rgb(var(--accent)) 94%);
-  animation: mp-flow 1250ms 80ms cubic-bezier(.36,.12,.46,.98) infinite both;
+  animation: mp-flow 1180ms 80ms cubic-bezier(.35,.14,.57,.98) infinite both;
 }
 @keyframes mp-flow {
   from { transform: translateX(-100%); }
   to { transform: translateX(460%); }
 }
 @keyframes mp-track-in {
-  from { opacity: .15; transform: translateY(15px); }
-  65% { opacity: 1; transform: translateY(-1px); }
+  from { opacity: .15; transform: translateY(9px); }
 }
-.queue-row-move { transition: transform 260ms var(--mp-settle); }
+.queue-row-move { transition: transform 280ms var(--mp-blend); }
 .queue-row-enter-active { animation: mp-queued 320ms var(--mp-settle); }
-.queue-row-leave-active { position: absolute; inset-inline: .5rem; pointer-events: none; transition: opacity 120ms, transform 120ms ease-in; }
+.queue-row-leave-active { position: absolute; inset-inline: .5rem; pointer-events: none; transition: opacity 145ms var(--mp-blend), transform 150ms var(--mp-exit); }
 .queue-row-leave-to { opacity: 0; transform: translateX(-14px); }
 @keyframes mp-queued {
-  from { transform: translateX(22px); opacity: 0; }
+  from { transform: translateX(14px); opacity: 0; }
   45% { background-color: rgb(var(--accent) / .14); }
 }
 .chamfer-br {

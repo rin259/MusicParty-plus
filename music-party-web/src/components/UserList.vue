@@ -154,7 +154,7 @@ const isEnqueuerById = (token) => {
   border-radius: 1px;
   /* 使用 transform 性能更好 */
   transform-origin: bottom;
-  animation: level-meter infinite ease-in-out;
+  animation: level-meter infinite var(--mp-breathe);
 }
 
 .bar-1 { animation-duration: 0.6s; height: 60%; }

@@ -131,7 +131,7 @@ onBeforeUnmount(() => {
     display: inline;
     white-space: pre-wrap;
     color: rgb(var(--medical-400));
-    transition: color 260ms ease-out, text-shadow 260ms ease-out;
+    transition: color 220ms var(--mp-settle), text-shadow 220ms var(--mp-settle);
 }
 
 .word-sync-token[data-word-state="lit"] {

@@ -71,8 +71,8 @@ onUnmounted(stopClock);
 </script>
 
 <style scoped>
-.conn-banner-enter-active,
-.conn-banner-leave-active { transition: opacity 180ms ease, transform 180ms ease; }
+.conn-banner-enter-active { transition: opacity 190ms var(--mp-settle), transform 230ms var(--mp-settle); }
+.conn-banner-leave-active { transition: opacity 155ms var(--mp-blend), transform 155ms var(--mp-exit); }
 .conn-banner-enter-from,
 .conn-banner-leave-to { opacity: 0; transform: translateY(-6px); }
 </style>
