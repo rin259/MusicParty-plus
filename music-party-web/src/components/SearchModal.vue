@@ -205,7 +205,7 @@
 
         <!-- 右侧：歌曲列表 -->
         <!-- Desktop shares width with the sidebar; long album text must not set this flex item's minimum width. -->
-        <div data-testid="search-results-pane" class="bg-medical-50 flex-col min-h-0 min-w-0 md:w-auto" :class="[supportsPlaylists ? 'md:flex-1' : 'flex-1', mobileView === 'songs' || !supportsPlaylists ? 'flex w-full h-full' : 'hidden md:flex']">
+        <div data-testid="search-results-pane" class="results-pane bg-medical-50 flex-col min-h-0 min-w-0 md:w-auto" :class="[supportsPlaylists ? 'md:flex-1' : 'flex-1', mobileView === 'songs' || !supportsPlaylists ? 'flex w-full h-full' : 'hidden md:flex']">
           <!-- 移动端返回条 -->
           <div class="md:hidden flex items-center gap-2 p-2 bg-surface-1 border-b border-medical-200 flex-shrink-0">
             <button v-if="supportsPlaylists" @click="mobileView = 'playlists'" class="flex items-center justify-center w-11 h-11 -ml-1 text-medical-500 hover:text-medical-900" aria-label="返回歌单"><ArrowLeft class="w-5 h-5" /></button>
@@ -1010,11 +1010,14 @@ watch(() => props.isOpen, async (val) => {
  * 它们相对视窗，会比父层高出一截、顶到状态栏下面。
  */
 @media (max-width: 767px) {
-  .playlist-pane { --pane-x: -18%; }
-  [data-testid="search-results-pane"] { --pane-x: 24%; }
-  .playlist-pane, [data-testid="search-results-pane"] { animation: pane-arrive 335ms var(--mp-settle); }
+  .playlist-pane { --pane-start: inset(0 68% 0 0); }
+  .results-pane { --pane-start: inset(0 0 0 68%); }
+  .playlist-pane, .results-pane { animation: pane-arrive 335ms var(--mp-settle); }
 }
-@keyframes pane-arrive { from { opacity: .15; transform: translateX(var(--pane-x)); } }
+@keyframes pane-arrive {
+  from { opacity: .25; clip-path: var(--pane-start); }
+  to { clip-path: inset(0); }
+}
 .search-sheet {
   --search-start: translateY(24px);
   height: 100%;
