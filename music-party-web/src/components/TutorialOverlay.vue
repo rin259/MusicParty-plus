@@ -81,13 +81,12 @@ const STORAGE_KEY = 'mp_tutorial_done_v1';
 const steps = [
   {
     targetId: 'tutorial-rename',
-    mobileTargetId: 'tutorial-rename-mobile',
+    mobileTargetId: 'tutorial-more',
     content: '点击这里可以修改你的昵称，输入后按回车确认。',
-    mobileContent: '点击这里打开用户列表，可以修改你的昵称。'
+    mobileContent: '点「更多 → 在线成员」查看同房听众。登录后的昵称可在人像入口的账号设置中修改。'
   },
   {
     targetId: 'tutorial-search',
-    mobileTargetId: 'tutorial-search-mobile',
     content: '点击搜索按钮寻找歌曲。在此处也可以通过搜索用户名来查看平台账号歌单。'
   },
   {
@@ -96,9 +95,10 @@ const steps = [
   },
   {
     targetId: 'tutorial-queue',
-    mobileTargetId: 'tutorial-queue-mobile',
+    mobileTargetId: 'tutorial-queue-bar',
+    compactTargetId: 'tutorial-more',
     content: '这里是播放队列。悬停在歌曲上可以进行置顶或删除操作。',
-    mobileContent: '点击这里查看播放队列。'
+    mobileContent: '点这里查看播放队列。平板上可从「更多 → 播放队列」打开。'
   },
   {
     targetId: 'tutorial-pause',
@@ -168,8 +168,9 @@ const updatePosition = async () => {
   
   // 如果主目标不可见，尝试移动端目标
   if (!isElementVisible(el)) {
-    if (step.mobileTargetId) {
-      const mobileEl = document.getElementById(step.mobileTargetId);
+    const fallback = width.value >= 768 && step.compactTargetId ? step.compactTargetId : step.mobileTargetId;
+    if (fallback) {
+      const mobileEl = document.getElementById(fallback);
       if (isElementVisible(mobileEl)) {
         el = mobileEl;
         isUsingMobileTarget.value = true;

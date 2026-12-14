@@ -11,16 +11,15 @@
       <div class="min-h-0 space-y-6 overflow-y-auto overscroll-contain p-4 md:p-5">
         <p v-if="notice" role="status" class="border border-medical-200 bg-medical-50 p-3 text-xs text-medical-600">{{ notice }}</p>
         <fieldset class="min-w-0">
-          <legend class="mb-2 text-sm font-bold">外观</legend>
-          <div class="grid grid-cols-2 gap-2">
-            <button v-for="item in appearances" :key="item.id" type="button" :aria-pressed="draft.appearance === item.id" class="flex min-h-11 items-center justify-center border px-2 text-xs font-bold" :class="selected(draft.appearance === item.id)" @click="draft.appearance = item.id; preview()">{{ item.label }}</button>
-          </div>
-        </fieldset>
-
-        <fieldset class="min-w-0">
           <legend class="mb-2 text-sm font-bold">显示模式</legend>
           <div class="grid grid-cols-3 gap-2">
             <button v-for="item in modes" :key="item.value" type="button" :aria-pressed="draft.mode === item.value" class="flex min-h-11 items-center justify-center gap-1.5 border px-2 text-xs font-bold" :class="selected(draft.mode === item.value)" @click="draft.mode = item.value; preview()"><component :is="item.icon" class="h-4 w-4 shrink-0" />{{ item.label }}</button>
+          </div>
+        </fieldset>
+        <fieldset class="min-w-0">
+          <legend class="mb-2 text-sm font-bold">主题样式</legend>
+          <div class="grid grid-cols-2 gap-2">
+            <button v-for="item in appearances" :key="item.id" type="button" :aria-pressed="draft.appearance === item.id" class="flex min-h-11 items-center justify-center border px-2 text-xs font-bold" :class="selected(draft.appearance === item.id)" @click="draft.appearance = item.id; preview()">{{ item.label }}</button>
           </div>
         </fieldset>
 

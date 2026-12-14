@@ -2,12 +2,13 @@
 <script setup>
 import VolumeSlider from '../ui/VolumeSlider.vue';
 import { computed, nextTick, ref, onMounted, onUnmounted, watch } from 'vue';
-import { ChevronDown, Search, Users, ListMusic, X, Menu, Minimize2, Maximize2, Volume2, Activity, Moon, Sun, LogOut, Share2, MessageSquare, Mail, BellRing, ArrowLeftRight, Palette, Image as ImageIcon, CircleHelp, Sparkles } from 'lucide-vue-next';
+import { ChevronDown, Search, Users, UserRound, ListMusic, Ellipsis, Maximize2, Volume2, Activity, Share2, MessageSquare, Mail, BellRing, Palette, Image as ImageIcon, CircleHelp, Play, Pause, Lock } from 'lucide-vue-next';
 import UserList from '../UserList.vue';
 import QueueList from '../QueueList.vue';
 import TrackArtwork from '../TrackArtwork.vue';
 import SignalRail from '../SignalRail.vue';
 import RoomMailDialog from '../RoomMailDialog.vue';
+import NavigationPanel from './NavigationPanel.vue';
 import { useUserStore } from '../../stores/user';
 import { useAccountStore } from '../../stores/account';
 import { useUiStore } from '../../stores/ui';
@@ -15,7 +16,6 @@ import { usePlayerStore } from '../../stores/player';
 import { useRoomStore } from '../../stores/room';
 import { useChatStore } from '../../stores/chat';
 import { useToast } from '../../composables/useToast';
-import { useFocusTrap } from '../../composables/useFocusTrap';
 import { useAdminStore } from '../../stores/admin';
 import { roomMailApi } from '../../api/rooms';
 import { useAppearanceStore } from '../../stores/appearance';
@@ -26,8 +26,6 @@ import { WALLPAPER_EDGES } from '../../logic/wallpaper.js';
 
 const emit = defineEmits(['search', 'switch-room', 'open-about']);
 
-// 引导重看：App.vue 负责真正的重放，这里只广播意图
-const replayTutorial = () => window.dispatchEvent(new CustomEvent('music-party:replay-tutorial'));
 const userStore = useUserStore();
 const account = useAccountStore();
 const uiStore = useUiStore();
@@ -41,7 +39,8 @@ const wallpaper = useWallpaperStore();
 const { isBedside, exitFullscreen, width } = useBedsideMode();
 const showLite = computed(() => uiStore.isLiteMode && !wallpaper.active);
 const layout = ref(null);
-const wallpaperButton = ref(null);
+const more = ref(null);
+const invitePanel = ref(null);
 const panels = { top: ref(null), right: ref(null), bottom: ref(null), left: ref(null) };
 const { top: topPanel, right: rightPanel, bottom: bottomPanel, left: leftPanel } = panels;
 const disabledWallpaperEdges = computed(() => (isBedside.value ? ['bottom'] : []));
@@ -52,19 +51,27 @@ const offsets = computed(() => Object.fromEntries(WALLPAPER_EDGES.map(edge => [
   '--wallpaper-' + edge,
   `min(${wallpaper.settings.deadZone.edges[edge]}px, ${edge === 'top' || edge === 'bottom' ? '25dvh' : '25vw'})`
 ])));
-const edgeHidden = edge => wallpaper.active && (!shown[edge] || (edge === 'bottom' && isBedside.value));
+const menuOpen = ref(false);
+const edgeHidden = edge => wallpaper.active && ((!shown[edge] && !(edge === 'top' && menuOpen.value)) || (edge === 'bottom' && isBedside.value));
 
-async function toggleWallpaper(event) {
-  const shouldRestoreFocus = event.detail === 0;
-  const entering = !wallpaper.active;
-  wallpaper.active = entering;
-  if (!entering) {
-    exitFullscreen();
-  }
+const mode = computed(() => wallpaper.active ? 'wallpaper' : showLite.value ? 'lite' : 'standard');
+const modes = [
+  { id: 'standard', label: '标准' },
+  { id: 'lite', label: '精简', action: '进入精简模式' },
+  { id: 'wallpaper', label: '沉浸', action: '进入壁纸模式' }
+];
+
+async function selectMode(next, event) {
+  if (next === mode.value) return;
+  const wasImmersive = wallpaper.active;
+  uiStore.isLiteMode = next === 'lite';
+  wallpaper.active = next === 'wallpaper';
+  if (wasImmersive) exitFullscreen();
   await nextTick();
-  if (!shouldRestoreFocus) return;
-  if (wallpaper.active) layout.value?.focus({ preventScroll: true });
-  else if (wallpaperButton.value?.getClientRects().length) wallpaperButton.value.focus({ preventScroll: true });
+  if (event?.detail === 0) {
+    const target = wallpaper.active ? layout.value : layout.value?.querySelector('[data-more-trigger]');
+    target?.focus({ preventScroll: true });
+  }
 }
 
 const roomMailEnabled = ref(false);
@@ -83,31 +90,25 @@ watch([() => roomStore.roomId, () => adminStore.showDashboard], async ([id, dash
   }
 }, { immediate: true });
 
-const switchRoom = () => {
-  if (mobileMenuOpen.value) {
-    mobileMenuOpen.value = false;
-    mobileMenuButton.value?.focus();
-  }
-  emit('switch-room');
-};
+const switchRoom = () => emit('switch-room');
 
 const inviteLink = computed(() => `${window.location.origin}${window.location.pathname}?room=${roomStore.roomId}`);
 
-/** 房间码就是邀请凭证：优先系统分享，其次复制链接，最后退回手选。 */
-const invite = async () => {
-  mobileMenuOpen.value = false;
+const canShare = typeof navigator.share === 'function';
+const shareInvite = async () => {
   const title = roomStore.currentName || 'MUSIC PARTY';
-  const link = inviteLink.value;
-  if (navigator.share) {
-    try {
-      await navigator.share({ title: `加入「${title}」一起听歌`, text: `房间码 ${roomStore.roomId}`, url: link });
-      return;
-    } catch (e) {
-      if (e?.name === 'AbortError') return;
-    }
+  try {
+    await navigator.share({ title: `加入「${title}」一起听歌`, text: `房间码 ${roomStore.roomId}`, url: inviteLink.value });
+  } catch (e) {
+    if (e?.name !== 'AbortError') await copyInvite();
   }
+};
+
+const copyInvite = async () => {
+  const link = inviteLink.value;
   try {
     await navigator.clipboard.writeText(link);
+    invitePanel.value?.close();
     success(`邀请链接已复制 · 房间码 ${roomStore.roomId}`);
   } catch {
     window.prompt('复制邀请链接', link);
@@ -124,13 +125,9 @@ onMounted(() => {
 
 
 const mobileUserOpen = ref(false);
-const mobileMenuOpen = ref(false);
-const mobileMenuButton = ref(null);
-const mobileMenuPanel = ref(null);
-useFocusTrap(mobileMenuOpen, mobileMenuPanel);
 watch([showLite, width], ([lite, viewportWidth]) => {
   if (lite || viewportWidth >= 1280) {
-    mobileMenuOpen.value = mobileQueueOpen.value = mobileUserOpen.value = false;
+    mobileQueueOpen.value = mobileUserOpen.value = false;
   }
 });
 
@@ -142,21 +139,40 @@ const mobileQueueOpen = computed({
 const toggleMobileQueue = () => {
   mobileQueueOpen.value = !mobileQueueOpen.value;
   if(mobileQueueOpen.value) { mobileUserOpen.value = false; closeChat(); }
-  mobileMenuOpen.value = false;
 };
 
 const toggleMobileUser = () => {
   mobileUserOpen.value = !mobileUserOpen.value;
   if(mobileUserOpen.value) { mobileQueueOpen.value = false; closeChat(); }
-  mobileMenuOpen.value = false;
 };
 
-const toggleMobileMenu = () => {
-  mobileMenuOpen.value = !mobileMenuOpen.value;
-  if (mobileMenuOpen.value) { mobileQueueOpen.value = false; mobileUserOpen.value = false; closeChat(); }
+const openMore = (event) => {
+  mobileQueueOpen.value = mobileUserOpen.value = false;
+  closeChat();
+  more.value.open(event);
 };
 
-watch([mobileMenuOpen, mobileQueueOpen, mobileUserOpen], ([menu, queue, users]) => {
+function openInvite(event) {
+  if (!more.value.close()) event.currentTarget.focus({ preventScroll: true });
+  invitePanel.value.showModal();
+}
+
+function openAccount() {
+  account.open();
+}
+
+function closeNavigation() {
+  if (invitePanel.value?.open) { invitePanel.value.close(); return true; }
+  if (mailDialog.value?.close()) return true;
+  if (more.value?.close()) return true;
+  if (!mobileQueueOpen.value && !mobileUserOpen.value) return false;
+  mobileQueueOpen.value = mobileUserOpen.value = false;
+  return true;
+}
+
+defineExpose({ closeNavigation });
+
+watch([menuOpen, mobileQueueOpen, mobileUserOpen], ([menu, queue, users]) => {
   uiStore.mobileOverlayOpen = !!(menu || queue || users);
 });
 
@@ -165,12 +181,11 @@ onUnmounted(() => {
 });
 
 watch(() => wallpaper.active, () => {
-  mobileMenuOpen.value = mobileQueueOpen.value = mobileUserOpen.value = false;
+  closeNavigation();
   closeChat();
 });
 
 const handleSearchClick = () => {
-  mobileMenuOpen.value = false;
   emit('search');
 }
 </script>
@@ -187,7 +202,7 @@ const handleSearchClick = () => {
       @pointerleave="leave"
       @focusout="focusOut"
   >
-    <button v-if="wallpaper.active" type="button" class="wallpaper-keyboard-exit" @click="toggleWallpaper">退出壁纸模式</button>
+    <button v-if="wallpaper.active" type="button" class="wallpaper-keyboard-exit" @click="selectMode('standard', $event)">退出壁纸模式</button>
     <!-- 1. 顶部栏 Header -->
     <header
         v-if="!showLite"
@@ -220,118 +235,42 @@ const handleSearchClick = () => {
               aria-haspopup="dialog"
               type="button"
               @click="switchRoom"
-              class="flex min-w-0 max-w-[220px] items-center gap-1.5 font-mono text-[11px] text-medical-600 hover:text-accent-text transition-colors"
+              class="flex min-h-11 min-w-0 max-w-[220px] items-center gap-1.5 text-left text-sm font-bold text-medical-700 transition-colors hover:text-accent-text"
+              :aria-label="`当前房间 ${roomStore.currentName}，点击切换`"
               :title="`当前房间 ${roomStore.currentName}，点击切换`"
           >
             <span class="truncate">{{ roomStore.currentName }}</span>
-            <ArrowLeftRight class="h-3 w-3 flex-shrink-0" aria-hidden="true" />
+            <ChevronDown class="h-3.5 w-3.5 flex-shrink-0" aria-hidden="true" />
           </button>
           <button
               type="button"
-              @click="invite"
-              class="room-header-action inline-flex"
-              aria-label="INVITE 邀请"
+              @click="openInvite"
+              class="hidden min-h-11 items-center gap-2 px-2 text-xs font-bold text-medical-600 hover:text-accent-text xl:inline-flex"
+              aria-haspopup="dialog"
           >
-            <Share2 class="h-3 w-3" aria-hidden="true" />
-            <span class="room-header-action-label" aria-hidden="true"><span>INVITE</span><span>邀请</span></span>
-          </button>
-          <button v-if="roomMailEnabled" type="button" class="room-header-action hidden xl:inline-flex" aria-label="SUB 订阅" @click="mailDialog.open('subscribe')">
-            <Mail class="h-3 w-3" aria-hidden="true" />
-            <span class="room-header-action-label" aria-hidden="true"><span>SUB</span><span>订阅</span></span>
-          </button>
-          <button v-if="roomMailEnabled" type="button" class="room-header-action hidden xl:inline-flex" aria-label="CALL 召唤" @click="mailDialog.open('summon')">
-            <BellRing class="h-3 w-3" aria-hidden="true" />
-            <span class="room-header-action-label" aria-hidden="true"><span>CALL</span><span>召唤</span></span>
+            <Share2 class="h-4 w-4" aria-hidden="true" />邀请
           </button>
         </div>
       </div>
 
-      <div class="hidden md:flex items-center gap-2 lg:gap-4 flex-shrink-0">
-        <button
-            ref="wallpaperButton"
-            type="button"
-            @click="toggleWallpaper"
-            class="flex items-center justify-center w-11 h-11 border transition-colors rounded-sm"
-            :class="wallpaper.active
-              ? 'border-accent bg-accent/10 text-accent-text'
-              : 'border-medical-200 bg-medical-50 hover:bg-medical-100 text-medical-600'"
-            :aria-pressed="wallpaper.active"
-            :aria-label="wallpaper.active ? '退出壁纸模式' : '进入壁纸模式'"
-            :title="wallpaper.active ? '退出壁纸模式' : '壁纸模式'"
-        >
-          <ImageIcon class="w-4 h-4" aria-hidden="true" />
-        </button>
-        <button v-if="wallpaper.active" type="button" @click="chatStore.toggleChat" class="flex items-center justify-center w-11 h-11 border border-medical-200 bg-medical-50 hover:bg-medical-100 text-medical-600 transition-colors rounded-sm" :aria-expanded="chatStore.isOpen" aria-label="聊天">
-          <MessageSquare class="w-4 h-4" aria-hidden="true" />
-        </button>
-        <!-- 精简模式按钮 -->
-        <button
-            v-if="!wallpaper.active"
-            @click="uiStore.toggleLiteMode"
-            class="hidden xl:flex flex items-center justify-center w-11 h-11 border border-medical-200 bg-medical-50 hover:bg-medical-100 text-medical-600 transition-colors rounded-sm"
-            title="精简模式"
-            aria-label="进入精简模式"
-        >
-          <Minimize2 class="w-4 h-4" />
-        </button>
-
-        <button
-            @click="uiStore.toggleTheme"
-            class="hidden xl:flex flex items-center justify-center w-11 h-11 border border-medical-200 bg-medical-50 hover:bg-medical-100 text-medical-600 transition-colors rounded-sm"
-            :title="uiStore.theme === 'dark' ? '切换浅色模式' : '切换深色模式'"
-            :aria-label="uiStore.theme === 'dark' ? '切换浅色模式' : '切换深色模式'"
-        >
-          <Sun v-if="uiStore.theme === 'dark'" class="w-4 h-4" />
-          <Moon v-else class="w-4 h-4" />
-        </button>
-        <button @click="replayTutorial" class="hidden xl:flex flex items-center justify-center w-11 h-11 border border-medical-200 bg-medical-50 hover:bg-medical-100 text-medical-600 transition-colors rounded-sm" title="重看新手引导" aria-label="重看新手引导">
-          <Sparkles class="w-4 h-4" />
-        </button>
-        <button type="button" @click="account.open()" class="hidden xl:flex min-h-11 items-center border border-medical-200 bg-medical-50 px-2 text-xs font-bold hover:border-accent hover:text-accent-text">账号</button>
-        <button @click="emit('open-about')" class="hidden xl:flex flex items-center justify-center w-11 h-11 border border-medical-200 bg-medical-50 hover:bg-medical-100 text-medical-600 transition-colors rounded-sm" title="使用说明" aria-label="使用说明">
-          <CircleHelp class="w-4 h-4" />
-        </button>
-        <button @click="appearanceStore.open" class="hidden xl:flex flex items-center justify-center w-11 h-11 border border-medical-200 bg-medical-50 hover:bg-medical-100 text-medical-600 transition-colors rounded-sm" title="自定义主题" aria-label="自定义主题">
-          <Palette class="w-4 h-4" />
-        </button>
-
-        <button id="tutorial-search" aria-label="添加歌曲" @click="handleSearchClick" class="flex items-center justify-center h-11 px-4 max-xl:px-0 max-xl:w-11 border border-accent bg-accent hover:bg-accent-hover font-bold text-sm text-accent-fg transition-colors rounded-sm gap-2">
-          <Search class="w-4 h-4" />
-          <span class="hidden xl:inline">添加歌曲</span>
-        </button>
-        <!-- md~lg：侧栏与菜单都还没常驻，用菜单按钮承接队列 / 在线用户等入口 -->
-        <button
-            type="button"
-            @click="toggleMobileMenu"
-            class="hidden max-xl:flex items-center justify-center w-11 h-11 bg-medical-50 border border-medical-200 text-medical-600 transition-colors rounded-sm"
-            :class="mobileMenuOpen ? 'bg-medical-200 text-medical-900 border-medical-300' : 'hover:bg-medical-100'"
-            :aria-expanded="mobileMenuOpen"
-            aria-controls="mobile-menu"
-            :aria-label="mobileMenuOpen ? '关闭菜单' : '打开菜单'"
-        >
-          <X v-if="mobileMenuOpen" class="w-5 h-5" />
-          <Menu v-else class="w-5 h-5" />
-        </button>
-      </div>
-
-      <div class="room-header-compact flex md:hidden items-center gap-2 flex-shrink-0">
+      <div class="room-header-controls flex shrink-0 items-center gap-2">
         <button
             v-if="wallpaper.active"
             type="button"
-            @click="toggleWallpaper"
-            class="flex items-center justify-center w-11 h-11 bg-accent/10 border border-accent text-accent-text transition-colors rounded-sm"
+            @click="selectMode('standard', $event)"
+            class="toolbar-icon flex border-accent bg-accent/10 text-accent-text"
             aria-label="退出壁纸模式"
             title="退出壁纸模式"
         >
-          <ImageIcon class="w-5 h-5" aria-hidden="true" />
+          <ImageIcon class="h-4 w-4" aria-hidden="true" />
         </button>
-        <!-- 移动端聊天入口放在头部：不再用浮动 launcher，避免它压在歌词/曲目卡片和播放器上 -->
         <button
             id="tutorial-chat-mobile"
+            type="button"
             @click="chatStore.toggleChat"
             :aria-expanded="chatStore.isOpen"
-            class="relative flex items-center justify-center w-11 h-11 bg-medical-50 border border-medical-200 text-medical-600 transition-colors rounded-sm"
-            :class="chatStore.unreadCount > 0 ? 'border-accent text-accent-text' : ''"
+            class="toolbar-icon relative flex border-medical-200 bg-medical-50"
+            :class="[wallpaper.active ? '' : 'md:hidden', chatStore.unreadCount > 0 ? 'border-accent text-accent-text' : 'text-medical-600']"
             aria-label="聊天"
         >
           <MessageSquare class="w-5 h-5" />
@@ -340,99 +279,86 @@ const handleSearchClick = () => {
               class="absolute -right-1 -top-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-accent px-1 font-mono text-[9px] font-bold leading-none text-accent-fg shadow-sm"
           >{{ chatStore.unreadCount > 99 ? '99+' : chatStore.unreadCount }}</span>
         </button>
-        <button id="tutorial-search-mobile" @click="handleSearchClick" class="flex items-center justify-center w-11 h-11 border border-accent bg-accent hover:bg-accent-hover font-bold text-sm text-accent-fg transition-colors rounded-sm" aria-label="添加歌曲">
-          <Search class="w-5 h-5" />
+        <button id="tutorial-search" type="button" aria-label="添加歌曲" @click="handleSearchClick" class="flex h-11 items-center justify-center gap-2 border border-accent bg-accent text-sm font-bold text-accent-fg transition-colors hover:bg-accent-hover max-xl:w-11 xl:px-4">
+          <Search class="h-4 w-4" aria-hidden="true" />
+          <span class="hidden xl:inline">添加歌曲</span>
+        </button>
+        <button type="button" @click="openAccount" class="toolbar-icon hidden border-medical-200 bg-medical-50 text-medical-600 xl:flex" aria-label="账号" title="账号" aria-haspopup="dialog">
+          <UserRound class="h-4 w-4" aria-hidden="true" />
         </button>
         <button
-            ref="mobileMenuButton"
-            @click="toggleMobileMenu"
-            class="flex items-center justify-center w-11 h-11 bg-medical-50 border border-medical-200 text-medical-600 transition-colors rounded-sm"
-            :class="mobileMenuOpen ? 'bg-medical-200 text-medical-900 border-medical-300' : 'hover:bg-medical-100'"
-            :aria-expanded="mobileMenuOpen"
+            id="tutorial-more"
+            type="button"
+            data-more-trigger
+            @click="openMore"
+            class="toolbar-icon flex border-medical-200 bg-medical-50 text-medical-600"
+            :aria-expanded="menuOpen"
+            aria-haspopup="dialog"
             aria-controls="mobile-menu"
-            :aria-label="mobileMenuOpen ? '关闭菜单' : '打开菜单'"
+            aria-label="打开菜单"
+            title="更多"
         >
-          <X v-if="mobileMenuOpen" class="w-5 h-5" />
-          <Menu v-else class="w-5 h-5" />
+          <Ellipsis class="h-5 w-5" aria-hidden="true" />
         </button>
       </div>
     </header>
 
-    <!-- 移动端菜单：放在 header 之外，避免被 header 的 z-50 堆叠上下文压在播放条下面 -->
-    <div v-if="!showLite && mobileMenuOpen" class="xl:hidden fixed inset-x-0 top-[var(--inset-top)] bottom-[var(--inset-bottom)] z-[60] bg-scrim/55" @click="mobileMenuOpen = false"></div>
-    <Transition name="drawer">
-      <aside
-          v-if="!showLite && mobileMenuOpen"
-          id="mobile-menu"
-          ref="mobileMenuPanel"
-          @keydown.esc.stop="mobileMenuOpen = false"
-          role="dialog"
-          aria-modal="true"
-          aria-label="菜单"
-          class="xl:hidden fixed top-[var(--inset-top)] bottom-[var(--inset-bottom)] right-0 z-[70] w-[min(18rem,calc(100vw-1rem))] bg-surface-1 border-l border-medical-200 shadow-2xl p-4 flex flex-col gap-3 overflow-y-auto mp-scroll"
-      >
-        <div class="flex items-center justify-between border-b border-medical-200 pb-3">
-          <span class="mp-lock font-mono text-xs font-bold text-medical-500">MENU</span>
-          <button @click="mobileMenuOpen = false" class="flex items-center justify-center w-11 h-11 -mr-2 text-medical-500 hover:text-medical-900" aria-label="关闭菜单"><X class="w-5 h-5" /></button>
-        </div>
-        <button
-            @click="switchRoom"
-            class="w-full min-h-11 flex items-center justify-between gap-2 p-3 border border-medical-200 bg-medical-50 text-medical-700"
-            aria-haspopup="dialog"
-        >
-          <span class="flex items-center gap-2 text-sm font-bold"><LogOut class="w-4 h-4" /> 切换房间</span>
-          <span class="font-mono text-[10px] text-medical-500 truncate max-w-[7rem]">{{ roomStore.currentName }}</span>
+    <NavigationPanel id="mobile-menu" ref="more" @change="menuOpen = $event">
+      <template #heading>
+        <button v-if="width < 1280 || showLite" type="button" aria-label="账号" aria-haspopup="dialog" class="flex min-h-11 min-w-0 items-center gap-2 px-1 text-sm font-bold hover:text-accent-text" @click="more.close(); openAccount()">
+          <UserRound class="h-4 w-4 shrink-0" aria-hidden="true" />
+          <span class="truncate">{{ account.profile?.name || '登录' }}</span>
         </button>
-        <button
-            @click="invite"
-            class="w-full min-h-11 flex items-center justify-between gap-2 p-3 border border-accent/40 bg-accent/5 text-medical-800"
-        >
-          <span class="flex items-center gap-2 text-sm font-bold"><Share2 class="w-4 h-4" /> 邀请 / 房间码</span>
-          <span class="font-mono text-[10px] text-accent-text truncate max-w-[7rem]">{{ roomStore.roomId }}</span>
-        </button>
-        <button v-if="roomMailEnabled" type="button" class="flex min-h-11 items-center gap-2 border border-medical-200 bg-medical-50 p-3 text-sm font-bold text-medical-700 hover:bg-medical-100" @click="mailDialog.open('subscribe')">
-          <Mail class="h-4 w-4" aria-hidden="true" />订阅房间
-        </button>
-        <button v-if="roomMailEnabled" type="button" class="flex min-h-11 items-center gap-2 border border-medical-200 bg-medical-50 p-3 text-sm font-bold text-medical-700 hover:bg-medical-100" @click="mailDialog.open('summon')">
-          <BellRing class="h-4 w-4" aria-hidden="true" />召唤
-        </button>
-        <button id="tutorial-rename-mobile" @click="toggleMobileUser" class="w-full min-h-11 flex items-center justify-between p-3 border border-medical-200 bg-medical-50 text-medical-700">
-          <span class="flex items-center gap-2 text-sm font-bold"><Users class="w-4 h-4" /> 在线用户</span>
-          <span class="font-mono text-xs text-accent-text">{{ userStore.onlineUsers.length }}</span>
-        </button>
-        <button id="tutorial-queue-mobile" @click="toggleMobileQueue" class="w-full min-h-11 flex items-center justify-between p-3 border border-medical-200 bg-medical-50 text-medical-700">
-          <span class="flex items-center gap-2 text-sm font-bold"><ListMusic class="w-4 h-4" /> 播放队列</span>
-          <span class="font-mono text-xs text-accent-text">{{ playerStore.queue.length }}</span>
-        </button>
-        <div class="mt-auto grid grid-cols-2 gap-2 pt-4 border-t border-medical-200">
-          <button @click="uiStore.toggleTheme" class="flex items-center justify-center gap-2 min-h-11 p-3 border border-medical-200 text-medical-600">
-            <Sun v-if="uiStore.theme === 'dark'" class="w-4 h-4" /><Moon v-else class="w-4 h-4" />
-            <span class="text-xs font-bold">主题</span>
+        <h2 v-else class="text-sm font-bold">更多</h2>
+      </template>
+      <template #default="{ choose }">
+        <section v-if="width < 1280 || showLite || roomMailEnabled" class="navigation-group" aria-label="这个房间">
+          <h3 class="navigation-label">这个房间</h3>
+          <button v-if="width < 1280 || showLite" type="button" class="navigation-row" aria-haspopup="dialog" @click="openInvite">
+            <Share2 class="h-4 w-4 shrink-0" aria-hidden="true" />邀请 / 房间码
+            <span class="ml-auto font-mono text-xs text-medical-600">{{ roomStore.roomId }}</span>
           </button>
-          <button v-if="!wallpaper.active" @click="uiStore.toggleLiteMode" class="flex items-center justify-center gap-2 min-h-11 p-3 border border-medical-200 text-medical-600">
-            <Minimize2 class="w-4 h-4" /><span class="text-xs font-bold">精简</span>
+          <button v-if="width < 1280 && !showLite" type="button" class="navigation-row" @click="choose(toggleMobileUser)">
+            <Users class="h-4 w-4 shrink-0" aria-hidden="true" />在线成员
+            <span class="ml-auto font-mono text-xs tabular-nums text-medical-600">{{ userStore.onlineUsers.length }}</span>
           </button>
-          <button
-              type="button"
-              @click="toggleWallpaper"
-              class="flex items-center justify-center gap-2 min-h-11 p-3 border text-xs font-bold transition-colors"
-              :class="wallpaper.active
-                ? 'border-accent bg-accent/10 text-accent-text'
-                : 'col-span-2 border-medical-200 text-medical-600 hover:border-accent hover:text-accent-text'"
-              :aria-pressed="wallpaper.active"
-              :aria-label="wallpaper.active ? '退出壁纸模式' : '进入壁纸模式'"
-              :title="wallpaper.active ? '退出壁纸模式' : '壁纸模式'"
-          >
-            <ImageIcon class="w-4 h-4" aria-hidden="true" />
-            <span>{{ wallpaper.active ? '退出沉浸' : '沉浸壁纸' }}</span>
+          <button v-if="width >= 768 && width < 1280 && !showLite" type="button" class="navigation-row" @click="choose(toggleMobileQueue)">
+            <ListMusic class="h-4 w-4 shrink-0" aria-hidden="true" />播放队列
+            <span class="ml-auto font-mono text-xs tabular-nums text-medical-600">{{ playerStore.queue.length }}</span>
           </button>
-          <button type="button" @click="account.open()" class="flex items-center justify-center min-h-11 p-3 border border-medical-200 text-xs font-bold text-medical-600">账号</button>
-          <button type="button" @click="emit('open-about')" class="flex items-center justify-center gap-2 min-h-11 p-3 border border-medical-200 text-medical-600"><CircleHelp class="w-4 h-4" /><span class="text-xs font-bold">使用说明</span></button>
-          <button type="button" @click="replayTutorial" class="col-span-2 flex items-center justify-center gap-2 min-h-11 p-3 border border-medical-200 text-medical-600"><Sparkles class="h-4 w-4" /><span class="text-xs font-bold">重看新手引导</span></button>
-          <button @click="appearanceStore.open" class="col-span-2 flex items-center justify-center gap-2 min-h-11 p-3 border border-accent/40 bg-accent/5 text-accent-text"><Palette class="w-4 h-4" /><span class="text-xs font-bold">自定义主题</span></button>
-        </div>
-      </aside>
-    </Transition>
+          <button v-if="roomMailEnabled" type="button" class="navigation-row" @click="choose(() => mailDialog.open('subscribe'))">
+            <Mail class="h-4 w-4 shrink-0" aria-hidden="true" />订阅房间
+          </button>
+          <button v-if="roomMailEnabled" type="button" class="navigation-row" @click="choose(() => mailDialog.open('summon'))">
+            <BellRing class="h-4 w-4 shrink-0" aria-hidden="true" />召唤订阅者
+          </button>
+        </section>
+        <section class="navigation-group" aria-labelledby="playback-view-heading">
+          <h3 id="playback-view-heading" class="navigation-label">播放画面</h3>
+          <div class="mx-1 mb-2 grid grid-cols-3 divide-x divide-medical-200 border border-medical-200" role="group" aria-labelledby="playback-view-heading">
+            <button v-for="item in modes" :key="item.id" type="button" class="view-choice min-h-11 text-xs font-bold" :aria-pressed="mode === item.id" :aria-label="item.action || item.label" @click="choose(() => selectMode(item.id, $event))">{{ item.label }}</button>
+          </div>
+        </section>
+        <section class="navigation-group" aria-label="设置与帮助">
+          <button type="button" class="navigation-row" aria-haspopup="dialog" @click="choose(appearanceStore.open)"><Palette class="h-4 w-4" aria-hidden="true" />外观</button>
+          <button type="button" class="navigation-row" aria-haspopup="dialog" @click="choose(() => emit('open-about'))"><CircleHelp class="h-4 w-4" aria-hidden="true" />使用说明</button>
+        </section>
+      </template>
+    </NavigationPanel>
+
+    <dialog ref="invitePanel" class="invite-panel border border-medical-200 bg-surface-1 p-4 text-medical-900 shadow-xl" aria-labelledby="invite-title" @keydown.esc.stop>
+      <div class="flex items-start justify-between gap-3">
+        <div class="min-w-0"><h2 id="invite-title" class="text-base font-bold">邀请</h2><p class="truncate text-sm text-medical-600">{{ roomStore.currentName }}</p></div>
+        <button type="button" class="min-h-11 px-2 text-xs text-medical-600 hover:text-accent-text" @click="invitePanel.close()">关闭</button>
+      </div>
+      <div class="my-3 flex items-baseline justify-between gap-2 border-y border-medical-200 py-3">
+        <span class="text-sm text-medical-600">房间码</span><code class="select-all font-mono text-sm text-accent-text">{{ roomStore.roomId }}</code>
+      </div>
+      <div class="flex flex-wrap gap-2">
+        <button type="button" class="min-h-11 flex-1 border border-medical-200 px-3 text-sm font-bold hover:border-accent" @click="copyInvite">复制链接</button>
+        <button v-if="canShare" type="button" class="min-h-11 flex-1 bg-accent px-3 text-sm font-bold text-accent-fg hover:bg-accent-hover" @click="shareInvite">分享</button>
+      </div>
+    </dialog>
 
     <RoomMailDialog
       ref="mailDialog"
@@ -524,7 +450,12 @@ const handleSearchClick = () => {
               <span>音量</span>
               <span class="text-medical-900 font-bold">{{ Math.round(uiStore.volume * 100) }}%</span>
            </div>
-           <div class="flex items-center gap-3">
+            <div class="flex items-center gap-3">
+              <button type="button" class="toolbar-icon flex shrink-0 border-medical-200" :aria-label="playerStore.isPaused ? '播放' : '暂停'" :disabled="playerStore.isPauseLocked && !playerStore.isPaused" @click="playerStore.togglePause">
+                <Lock v-if="playerStore.isPauseLocked && !playerStore.isPaused" class="h-4 w-4" aria-hidden="true" />
+                <Play v-else-if="playerStore.isPaused" class="h-4 w-4" aria-hidden="true" />
+                <Pause v-else class="h-4 w-4" aria-hidden="true" />
+              </button>
               <Volume2 class="w-4 h-4 text-medical-500 flex-shrink-0" aria-hidden="true" />
               <div class="flex-1 flex items-center h-11">
                  <VolumeSlider v-model="uiStore.volume" class="w-full" />
@@ -542,36 +473,17 @@ const handleSearchClick = () => {
           <span class="text-sm tracking-widest">添加歌曲</span>
         </button>
 
-        <button
-            type="button"
-            @click="switchRoom"
-            class="w-full border border-medical-200 text-medical-600 font-bold py-3 flex items-center justify-center gap-2 transition hover:border-accent hover:text-accent-text active:scale-[0.98]"
-            aria-haspopup="dialog"
-        >
-          <LogOut class="w-4 h-4" />
-          <span class="text-xs tracking-widest uppercase">切换房间 · {{ roomStore.currentName }}</span>
-        </button>
-
-        <button type="button" @click="account.open()" class="flex w-full min-h-11 items-center justify-center border border-medical-200 text-xs font-bold text-medical-600 hover:border-accent hover:text-accent-text">账号</button>
-        <button type="button" @click="emit('open-about')" class="flex w-full min-h-11 items-center justify-center gap-2 border border-medical-200 text-xs font-bold text-medical-600 hover:border-accent hover:text-accent-text"><CircleHelp class="h-4 w-4" />使用说明</button>
-
-        <button type="button" @click="replayTutorial" class="flex w-full min-h-11 items-center justify-center gap-2 border border-medical-200 text-xs font-bold text-medical-600 hover:border-accent hover:text-accent-text"><Sparkles class="h-4 w-4" />重看新手引导</button>
-
-        <button type="button" @click="appearanceStore.open" class="flex w-full min-h-11 items-center justify-center gap-2 border border-medical-200 text-xs font-bold text-medical-600 hover:border-accent hover:text-accent-text"><Palette class="h-4 w-4" />自定义主题</button>
-
-        <button type="button" @click="toggleWallpaper" class="flex w-full min-h-11 items-center justify-center gap-2 border border-medical-200 text-xs font-bold text-medical-600 hover:border-accent hover:text-accent-text" aria-label="进入壁纸模式" title="壁纸模式">
-          <ImageIcon class="h-4 w-4" aria-hidden="true" />
-          沉浸壁纸模式
-        </button>
-
-        <!-- 退出动作（次级） -->
-        <button
-            @click="uiStore.toggleLiteMode"
-            class="w-full border border-medical-300 text-medical-700 font-bold py-3 flex items-center justify-center gap-3 transition hover:border-medical-400 hover:text-medical-900 active:scale-[0.98] group"
-        >
-          <Maximize2 class="w-4 h-4 transition-transform group-hover:scale-110" />
-          <span class="text-xs tracking-widest uppercase">退出精简模式</span>
-        </button>
+        <div class="flex w-full items-center gap-2 border-t border-medical-200 pt-2 text-medical-700">
+          <button type="button" @click="switchRoom" class="flex min-h-11 min-w-0 flex-1 items-center gap-2 px-2 text-left text-sm font-bold hover:text-accent-text" aria-haspopup="dialog" :aria-label="`当前房间 ${roomStore.currentName}，点击切换`">
+            <span class="truncate">{{ roomStore.currentName }}</span><ChevronDown class="h-4 w-4 shrink-0" aria-hidden="true" />
+          </button>
+          <button type="button" class="toolbar-icon flex border-medical-200" aria-label="退出精简模式" title="退出精简模式" @click="selectMode('standard', $event)">
+            <Maximize2 class="h-4 w-4" aria-hidden="true" />
+          </button>
+          <button type="button" class="toolbar-icon flex border-medical-200" data-more-trigger aria-label="打开菜单" title="更多" aria-haspopup="dialog" aria-controls="mobile-menu" :aria-expanded="menuOpen" @click="openMore">
+            <Ellipsis class="h-5 w-5" aria-hidden="true" />
+          </button>
+        </div>
       </div>
     </div>
 
@@ -687,33 +599,25 @@ const handleSearchClick = () => {
 }
 .wallpaper-keyboard-exit:not(:focus-visible) { clip-path: inset(50%); pointer-events: none; }
 
-.room-header-action {
-  @apply min-h-11 shrink-0 items-center gap-1 border border-medical-200 bg-medical-50 px-1.5 font-mono text-[9px] tracking-[0.12em] text-medical-500 transition-colors hover:border-accent hover:text-accent-text;
+.toolbar-icon { @apply h-11 w-11 items-center justify-center border transition-colors hover:border-accent hover:text-accent-text disabled:opacity-50; }
+.view-choice:hover { background: rgb(var(--medical-100)); }
+.view-choice[aria-pressed='true'] {
+  color: rgb(var(--accent-text));
+  background: rgb(var(--accent) / .08);
+  box-shadow: inset 0 -2px rgb(var(--accent));
 }
-
-.room-header-action-label {
-  @apply grid whitespace-nowrap text-center;
+.invite-panel {
+  width: min(24rem, calc(100vw - var(--inset-left) - var(--inset-right) - 1.5rem));
+  inset-block: var(--inset-top) var(--inset-bottom);
+  max-height: calc(100dvh - var(--inset-top) - var(--inset-bottom) - 1.5rem);
 }
-
-.room-header-action-label > span { grid-area: 1 / 1; }
-.room-header-action-label > :first-child { opacity: calc(1 - var(--room-header-label-zh, 0)); }
-.room-header-action-label > :last-child { opacity: var(--room-header-label-zh, 0); }
-.room-header-action:focus-visible { --room-header-label-zh: 1; }
-
-@container wallpaper-bar (max-width: 40rem) {
-  .room-header-action-label { display: none; }
-}
+.invite-panel::backdrop { background: rgb(var(--scrim) / .44); }
 @container wallpaper-bar (max-width: 14rem) {
   .room-header-identity { display: none; }
-  .room-header-compact { width: 100%; justify-content: space-between; gap: 0; }
+  .room-header-controls { width: 100%; justify-content: space-between; gap: 0; }
 }
 
-@media (hover: hover) {
-  .room-header-action:hover { --room-header-label-zh: 1; }
-}
-
-.slide-fade-enter-active, .drawer-enter-active { transition: transform 280ms var(--mp-settle), opacity 190ms var(--mp-settle); }
-.slide-fade-leave-active, .drawer-leave-active { transition: transform 190ms var(--mp-exit), opacity 170ms var(--mp-blend); pointer-events: none; }
+.slide-fade-enter-active { transition: transform 280ms var(--mp-settle), opacity 190ms var(--mp-settle); }
+.slide-fade-leave-active { transition: transform 190ms var(--mp-exit), opacity 170ms var(--mp-blend); pointer-events: none; }
 .slide-fade-enter-from, .slide-fade-leave-to { transform: translateY(18px); opacity: 0; }
-.drawer-enter-from, .drawer-leave-to { transform: translateX(100%); opacity: 0; }
 </style>

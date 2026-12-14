@@ -75,6 +75,7 @@ try {
     assert.equal(normalIntro.activeText, '· · ·', `Normal mode must activate "· · ·" during intro, got ${JSON.stringify(normalIntro)}`);
     assert.equal(normalIntro.allTexts.includes('总是在追逐什么'), false, 'Line 0 must not appear before its timestamp in normal mode');
 
+    await page.getByRole('button', { name: '打开菜单' }).click();
     await page.getByRole('button', { name: '进入壁纸模式' }).click();
     await page.waitForSelector('.bedside-stage');
     await page.waitForSelector('.bedside-lyric-row.is-active', { timeout: 10000 });
@@ -134,9 +135,13 @@ try {
     // Scenario B: Pure instrumental LRC without AMLL TTML -> treated as NO LYRIC (shows TRACK_DATA · NO LYRIC)
     activePayload = { lrc: INSTRUMENTAL_LRC, tlyric: '', yrc: '', ytlrc: '', ttml: '' };
     await page.goto(`${origin}/?room=bedside-demo`);
-    await page.waitForFunction(() => document.body.innerText.includes('TRACK_DATA · NO LYRIC'), { timeout: 10000 });
+    await page.waitForFunction(() => {
+        const title = document.querySelector('.track-readout .console-lyrics-head');
+        return title?.innerText.includes('TRACK_DATA') && title.innerText.includes('NO LYRIC');
+    }, null, { timeout: 10000 });
     assert.equal(await page.locator('.lyric-stage-row').count(), 0, 'Instrumental LRC must not render lyric rows in normal mode');
 
+    await page.getByRole('button', { name: '打开菜单' }).click();
     await page.getByRole('button', { name: '进入壁纸模式' }).click();
     await page.waitForSelector('.bedside-stage');
     await page.waitForFunction(() => document.body.innerText.includes('TRACK_DATA · NO LYRIC'), { timeout: 10000 });

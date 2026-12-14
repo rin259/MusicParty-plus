@@ -20,7 +20,6 @@
             :manage="manage"
             @select="$emit('select', room)"
             @edit="$emit('edit', room)"
-            @delete="$emit('delete', room)"
         />
       </div>
 
@@ -41,7 +40,7 @@ defineProps({
   manage: Boolean,
   currentRoomId: String
 });
-defineEmits(['select', 'edit', 'delete']);
+defineEmits(['select', 'edit']);
 
 const roomStore = useRoomStore();
 

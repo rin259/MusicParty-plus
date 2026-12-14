@@ -58,8 +58,12 @@ try {
     const url = `${origin}/tests/fixtures/appearance.html`;
     const accent = () => page.evaluate(() => document.documentElement.style.getPropertyValue('--accent'));
     const pref = () => page.evaluate(() => JSON.parse(localStorage.getItem('mp_appearance_v1') || 'null'));
+    const openAppearance = async (target) => {
+        await target.getByRole('button', { name: '打开菜单', exact: true }).click();
+        await target.getByRole('button', { name: '外观', exact: true }).click();
+    };
     await page.goto(url);
-    await page.getByRole('button', { name: '自定义主题', exact: true }).click();
+    await openAppearance(page);
     const dialog = page.getByRole('dialog', { name: '外观与主题' });
     await dialog.waitFor();
     const glass = dialog.getByRole('slider', { name: '玻璃透明度' });
@@ -90,8 +94,8 @@ try {
     await page.keyboard.press('Escape');
     await dialog.waitFor({ state: 'hidden' }); assert.equal(await accent(), '249 115 22');
     assert.equal(await face(), '0.8');
-    assert.equal(await page.getByRole('button', { name: '自定义主题', exact: true }).evaluate(el => document.activeElement === el), true, 'focus returns to launcher');
-    await page.getByRole('button', { name: '自定义主题', exact: true }).click();
+    assert.equal(await page.getByRole('button', { name: '打开菜单', exact: true }).evaluate(el => document.activeElement === el), true, 'focus returns to launcher');
+    await openAppearance(page);
     await dialog.getByLabel('自定义强调色', { exact: true }).fill('#1122zz');
     await dialog.getByRole('button', { name: '保存设置', exact: true }).click();
     assert.ok(await dialog.isVisible()); assert.equal(await pref(), null);
@@ -106,16 +110,16 @@ try {
     assert.equal(await page.locator('html').getAttribute('data-theme'), 'dark');
     // Cross-tab sync including an open, unsaved draft.
     const other = await context.newPage(); await other.goto(url);
-    await page.getByRole('button', { name: '自定义主题', exact: true }).click();
+    await openAppearance(page);
     await dialog.getByRole('button', { name: '玫瑰红', exact: true }).click();
-    await other.getByRole('button', { name: '自定义主题', exact: true }).click();
+    await openAppearance(other);
     await other.getByRole('dialog', { name: '外观与主题' }).getByRole('button', { name: '海洋蓝', exact: true }).click();
     await other.getByRole('button', { name: '保存设置', exact: true }).click();
     await page.waitForFunction(() => document.documentElement.style.getPropertyValue('--accent') === '37 99 235');
     await dialog.getByText('另一个标签页改过主题，这里已经跟上了。', { exact: true }).waitFor();
     await dialog.getByRole('button', { name: '取消', exact: true }).click(); await other.close();
     // Import rejects bad JSON, previews valid schemas, and exports exactly that schema.
-    await page.getByRole('button', { name: '自定义主题', exact: true }).click();
+    await openAppearance(page);
     await dialog.locator('summary').click();
     await dialog.getByLabel('主题 JSON', { exact: true }).fill('{bad');
     await dialog.getByRole('button', { name: '预览导入', exact: true }).click();
@@ -130,7 +134,7 @@ try {
     assert.equal(JSON.parse(await dialog.getByLabel('主题 JSON', { exact: true }).inputValue()).accent, '#059669');
     await dialog.getByRole('button', { name: '保存设置', exact: true }).click();
     // System live mode; Monet is an independent source, not a brightness mode.
-    await page.getByRole('button', { name: '自定义主题', exact: true }).click();
+    await openAppearance(page);
     await dialog.getByRole('button', { name: '系统', exact: true }).click();
     await page.emulateMedia({ colorScheme: 'dark' });
     await page.waitForFunction(() => document.documentElement.dataset.theme === 'dark');
@@ -144,24 +148,22 @@ try {
     await page.waitForFunction(() => window.appearanceFixture.appearance.snapshot.monetAccent === null);
     await dialog.getByRole('button', { name: '保存设置', exact: true }).click();
     await page.evaluate(() => { const f = window.appearanceFixture; f.room.info = { id: 'main', name: '主题测试房间' }; f.room.roomId = 'main'; f.room.entered = true; });
-    await page.waitForFunction(() => document.querySelector('header button[aria-label="自定义主题"]'));
+    await page.waitForFunction(() => document.querySelector('header button[data-more-trigger]'));
     // Responsive screen checks cover real landing, room and the native settings dialog.
     for (const width of [320, 390, 768, 1200]) {
         await page.setViewportSize({ width, height: 850 });
         await page.locator('main .mobile-cover').waitFor({ state: width < 768 ? 'visible' : 'hidden' });
         await page.waitForFunction(() => window.appearanceFixture && document.querySelector('header'));
-        if (width < 1280) {
-            await page.getByRole('button', { name: '打开菜单', exact: true }).click();
-            const menu = page.getByRole('dialog', { name: '菜单', exact: true });
-            await menu.getByRole('button', { name: '关闭菜单' }).waitFor();
-            await page.waitForFunction(() => document.activeElement.closest('#mobile-menu'));
-            await page.keyboard.press('Shift+Tab');
-            assert.ok(await menu.evaluate(el => el.contains(document.activeElement)), 'reverse Tab stays in menu');
-            await page.keyboard.press('Tab');
-            assert.ok(await menu.evaluate(el => el.contains(document.activeElement)), 'Tab stays in menu');
-        }
+        await page.getByRole('button', { name: '打开菜单', exact: true }).click();
+        const menu = page.getByRole('dialog', { name: '菜单', exact: true });
+        await menu.getByRole('button', { name: '关闭菜单' }).waitFor();
+        await page.waitForFunction(() => document.activeElement.closest('#mobile-menu'));
+        await page.keyboard.press('Shift+Tab');
+        assert.ok(await menu.evaluate(el => el.contains(document.activeElement)), 'reverse Tab stays in menu');
+        await page.keyboard.press('Tab');
+        assert.ok(await menu.evaluate(el => el.contains(document.activeElement)), 'Tab stays in menu');
         if (output) await page.screenshot({ path: `${output}/before-settings-${width}.png` });
-        await page.getByRole('button', { name: '自定义主题', exact: true }).click();
+        await menu.getByRole('button', { name: '外观', exact: true }).click();
         await dialog.getByRole('button', { name: '手动配色', exact: true }).click();
         await dialog.getByRole('button', { name: '湖水青', exact: true }).click();
         const boxes = await dialog.evaluate(el => {
@@ -175,16 +177,14 @@ try {
         for (let i = 0; i < 25; i++) { await page.keyboard.press('Tab'); assert.ok(await dialog.evaluate(el => el.contains(document.activeElement))); }
         if (output) await page.screenshot({ path: `${output}/settings-${width}.png` });
         await dialog.getByRole('button', { name: '保存设置', exact: true }).click();
-        if (width < 1280) {
-            await page.getByRole('button', { name: '关闭菜单', exact: true }).last().click();
-            await page.locator('#mobile-menu').waitFor({ state: 'hidden' });
-        }
+        await page.locator('#mobile-menu').waitFor({ state: 'hidden' });
         if (output) await page.screenshot({ path: `${output}/room-${width}.png` });
         assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth), false);
     }
     // Lite mode still has a discoverable appearance launcher.
     await page.evaluate(() => { window.appearanceFixture.ui.isLiteMode = true; });
-    await page.getByRole('button', { name: '自定义主题', exact: true }).click();
+    await page.getByRole('button', { name: '打开菜单', exact: true }).click();
+    await page.getByRole('button', { name: '外观', exact: true }).click();
     // 字体栏每个槽位也有「恢复默认」，用 footer 定位整体重置。
     await dialog.getByRole('contentinfo').getByRole('button', { name: '恢复默认', exact: true }).click();
     await dialog.getByRole('button', { name: '取消', exact: true }).click();
@@ -214,7 +214,8 @@ try {
     await page.getByRole('dialog', { name: '管理终端', exact: true }).waitFor({ state: 'hidden' });
     if (output) await page.screenshot({ path: `${output}/chat-1200.png` });
     await page.evaluate(() => { const f = window.appearanceFixture; f.chat.isOpen = false; f.room.entered = false; });
-    await page.getByRole('button', { name: '自定义主题', exact: true }).click();
+    await page.getByRole('button', { name: '打开菜单', exact: true }).click();
+    await page.getByRole('button', { name: '外观', exact: true }).click();
     await dialog.getByRole('button', { name: '浅色', exact: true }).click();
     await dialog.getByRole('button', { name: '保存设置', exact: true }).click();
     for (const width of [390, 1200]) {

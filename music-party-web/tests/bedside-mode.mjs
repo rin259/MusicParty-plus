@@ -74,6 +74,7 @@ try {
             userAgent: DESKTOP_UA,
             viewport: { width: 1440, height: 900 }
         });
+        await page.getByRole('button', { name: '打开菜单' }).click();
         await page.getByRole('button', { name: '进入壁纸模式' }).click();
         await page.waitForSelector('.bedside-stage');
         await page.waitForSelector('.bedside-lyric-row');
@@ -399,6 +400,7 @@ try {
             viewport: { width: 852, height: 393 },
             stubFullscreen: 'unsupported'
         });
+        await page.getByRole('button', { name: '打开菜单' }).click();
         await page.getByRole('button', { name: '进入壁纸模式' }).click();
         await page.waitForSelector('.bedside-stage');
         await page.waitForTimeout(200);

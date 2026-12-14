@@ -7,7 +7,9 @@ import { createMockRoomPlugin } from '../scripts/bedside-preview.mjs';
 async function checkBackdrop(card) {
   await card.evaluate(async el => {
     for (let node = el; node; node = node.parentElement) {
-      await Promise.all(node.getAnimations().filter(a => a.animationName === 'mp-panel-in').map(a => a.finished));
+      await Promise.all(node.getAnimations().filter(animation =>
+        ['mp-panel-in', 'stage-restore', 'stage-expand'].includes(animation.animationName)
+      ).map(animation => animation.finished));
     }
   });
   await card.evaluate(el => {

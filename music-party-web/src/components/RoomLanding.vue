@@ -9,9 +9,8 @@
           </div>
         </div>
         <div class="flex items-center gap-2">
-          <button type="button" class="flex h-11 w-11 items-center justify-center border border-medical-200 bg-surface-1 text-medical-600 hover:border-accent hover:text-accent-text" aria-label="账号" title="账号" @click="account.open()"><UserRound class="h-4 w-4" /></button>
-          <button type="button" class="flex h-11 w-11 items-center justify-center border border-medical-200 bg-surface-1 text-medical-600 hover:border-accent hover:text-accent-text" aria-label="使用说明" title="使用说明" @click="$emit('open-about')"><CircleHelp class="h-4 w-4" /></button>
-          <button type="button" class="flex h-11 w-11 items-center justify-center border border-medical-200 bg-surface-1 text-medical-600 hover:border-accent hover:text-accent-text" aria-label="自定义主题" title="自定义主题" @click="appearanceStore.open"><Palette class="h-4 w-4" /></button>
+          <button type="button" class="flex h-11 w-11 items-center justify-center border border-medical-200 bg-surface-1 text-medical-600 hover:border-accent hover:text-accent-text" aria-label="账号" title="账号" @click="account.open()"><UserRound class="h-4 w-4" aria-hidden="true" /></button>
+          <button type="button" class="flex h-11 w-11 items-center justify-center border border-medical-200 bg-surface-1 text-medical-600 hover:border-accent hover:text-accent-text" aria-label="打开菜单" title="更多" aria-haspopup="dialog" aria-controls="lobby-menu" :aria-expanded="menuOpen" @click="more.open($event)"><Ellipsis class="h-5 w-5" aria-hidden="true" /></button>
         </div>
       </header>
 
@@ -36,7 +35,7 @@
           </div>
 
           <SignalRail v-if="roomStore.loading || (busy && !creating && !pendingRoom)" active variant="sweep" />
-          <RoomDirectory manage :busy="busy" @select="selectRoom" @edit="openEdit" @delete="askDelete" />
+          <RoomDirectory manage :busy="busy" @select="selectRoom" @edit="openEdit" />
         </section>
 
         <!-- 创建 / 加入 -->
@@ -118,10 +117,16 @@
         </aside>
       </div>
 
-      <footer class="mt-10 border-t border-medical-200 pt-3 font-mono text-[10px] leading-relaxed tracking-[0.12em] text-medical-500">
-        <button type="button" class="font-mono text-[10px] tracking-[0.12em] text-accent-text hover:underline" @click="$emit('open-about')">使用说明 / ABOUT</button>
-      </footer>
     </div>
+
+    <NavigationPanel id="lobby-menu" ref="more" @change="menuOpen = $event">
+      <template #default="{ choose }">
+        <section class="navigation-group" aria-label="设置与帮助">
+          <button type="button" class="navigation-row" aria-haspopup="dialog" @click="choose(appearanceStore.open)"><Palette class="h-4 w-4" aria-hidden="true" />外观</button>
+          <button type="button" class="navigation-row" aria-haspopup="dialog" @click="choose(() => $emit('open-about'))"><CircleHelp class="h-4 w-4" aria-hidden="true" />使用说明</button>
+        </section>
+      </template>
+    </NavigationPanel>
 
     <!-- 房主编辑房间 -->
     <div v-if="editTarget" class="fixed inset-x-0 top-[var(--inset-top)] bottom-[var(--inset-bottom)] z-[150] flex items-center justify-center bg-scrim/80 p-4">
@@ -154,6 +159,9 @@
         <div class="flex gap-2">
           <button type="button" @click="editTarget = null" class="min-h-11 flex-1 border border-medical-200 px-3 text-xs font-bold text-medical-600 hover:bg-medical-100">CANCEL</button>
           <button type="button" @click="saveEdit" :disabled="editSaving" :aria-busy="editSaving" class="min-h-11 flex-1 bg-surface-strong px-3 text-xs font-bold text-white hover:bg-accent hover:text-accent-fg disabled:opacity-50">{{ editSaving ? 'SAVING...' : 'SAVE' }}</button>
+        </div>
+        <div class="mt-4 border-t border-medical-200 pt-1">
+          <button type="button" :disabled="editSaving" class="min-h-11 text-xs font-bold text-danger hover:underline disabled:opacity-50" @click="askDelete(editTarget)">关闭房间</button>
         </div>
       </div>
     </div>
@@ -221,7 +229,8 @@
 
 <script setup>
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue';
-import { ArrowRight, Plus, RefreshCw, Palette, CircleHelp, UserRound } from 'lucide-vue-next';
+import { ArrowRight, Plus, RefreshCw, Palette, CircleHelp, UserRound, Ellipsis } from 'lucide-vue-next';
+import NavigationPanel from './layout/NavigationPanel.vue';
 import { useAccountStore } from '../stores/account';
 import { useRoomStore } from '../stores/room';
 import { useWallpaperStore } from '../stores/wallpaper.js';
@@ -241,6 +250,9 @@ const roomStore = useRoomStore();
 const wallpaper = useWallpaperStore();
 const userStore = useUserStore();
 const appearanceStore = useAppearanceStore();
+const more = ref(null);
+const menuOpen = ref(false);
+defineExpose({ closeNavigation: () => more.value?.close() });
 const { info, error: toastError } = useToast();
 
 const profileName = ref(localStorage.getItem(STORAGE_KEYS.USERNAME) || '');
@@ -283,6 +295,7 @@ watch([pendingRoom, deleteTarget, editTarget], ([pending, deletingRoom, editingR
 });
 
 function askDelete(room) {
+  editTarget.value = null;
   deleteTarget.value = room;
   deleteError.value = '';
 }

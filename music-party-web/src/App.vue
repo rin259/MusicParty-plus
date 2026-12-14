@@ -20,8 +20,8 @@
          the landing-page join gesture before its asynchronous room request. -->
     <AudioEngine />
     <AccountPanel />
-    <AboutPage :open="showAbout" @close="showAbout = false" />
-    <RoomLanding v-if="!roomStore.entered" @open-about="showAbout = true" />
+    <AboutPage :open="showAbout" :in-room="roomStore.entered" @close="showAbout = false" @tutorial="replayFromGuide" @closed="onGuideClosed" />
+    <RoomLanding v-if="!roomStore.entered" ref="landing" @open-about="showAbout = true" />
 
     <template v-else>
       <!-- 断线提示：只改播放条标题的话，壁纸/精简模式下根本看不见 -->
@@ -43,7 +43,7 @@
       </button>
 
       <!-- 主界面 -->
-      <MainLayout v-if="hasStarted" @search="handleSearchClick" @switch-room="showRoomSwitcher = true" @open-about="showAbout = true">
+      <MainLayout v-if="hasStarted" ref="roomLayout" @search="handleSearchClick" @switch-room="showRoomSwitcher = true" @open-about="showAbout = true">
         <CenterConsole @search="handleSearchClick" @resume-audio="resumeAudio" />
         <template #player>
           <PlayerControl />
@@ -109,6 +109,8 @@ const showSearch = ref(false);
 const showRoomSwitcher = ref(false);
 const showAbout = ref(false);
 const tutorialRef = ref(null);
+const landing = ref(null);
+const roomLayout = ref(null);
 const chatStore = useChatStore();
 const roomStore = useRoomStore();
 const appearanceStore = useAppearanceStore();
@@ -179,8 +181,7 @@ watch(
   { immediate: true }
 );
 
-const exitImmersive = () => {
-  if (!(wallpaper.active && roomStore.entered)) return false;
+const closeOverlay = () => {
   if (account.opened) { account.close(); return true; }
   if (showAbout.value) { showAbout.value = false; return true; }
   if (appearanceStore.isOpen) { appearanceStore.cancel(); return true; }
@@ -190,6 +191,12 @@ const exitImmersive = () => {
   if (adminStore.showDashboard) { adminStore.showDashboard = false; return true; }
   if (showSearch.value) { showSearch.value = false; return true; }
   if (chatStore.isOpen) { chatStore.toggleChat(); return true; }
+  return Boolean(roomLayout.value?.closeNavigation() || landing.value?.closeNavigation());
+};
+
+const exitImmersive = () => {
+  if (closeOverlay()) return true;
+  if (!(wallpaper.active && roomStore.entered)) return false;
   wallpaper.active = false;
   if (typeof document !== 'undefined' && (document.fullscreenElement || document.webkitFullscreenElement)) {
     (document.exitFullscreen?.() ?? document.webkitExitFullscreen?.())?.catch?.(() => {});
@@ -224,6 +231,18 @@ useEventListener(window, 'music-party:replay-tutorial', async () => {
   tutorialRef.value?.restart?.();
 });
 
+let replayAfterGuide = false;
+function replayFromGuide() {
+  replayAfterGuide = true;
+  showAbout.value = false;
+}
+
+function onGuideClosed() {
+  if (!replayAfterGuide) return;
+  replayAfterGuide = false;
+  window.dispatchEvent(new CustomEvent('music-party:replay-tutorial'));
+}
+
 // 键盘可达性(antislop R-32)：Escape 自上而下关闭最上层浮层
 useEventListener(window, 'keydown', (e) => {
   if (e.key !== 'Escape') return;
@@ -236,6 +255,7 @@ useEventListener(window, 'keydown', (e) => {
   if (adminStore.showDashboard) { adminStore.showDashboard = false; return; }
   if (showSearch.value) { showSearch.value = false; return; }
   if (chatStore.isOpen) { chatStore.toggleChat(); return; }
+  if (roomLayout.value?.closeNavigation()) return;
   if (wallpaper.active && roomStore.entered) wallpaper.active = false;
 });
 

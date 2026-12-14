@@ -113,6 +113,7 @@ try {
         assert.equal(await page.locator('[data-portrait-volume]').count(), 0, 'Desktop normal mode must not render portrait volume bar');
 
         // Enter Bedside landscape
+        await page.getByRole('button', { name: '打开菜单' }).click();
         await page.getByRole('button', { name: '进入壁纸模式' }).click();
         await page.waitForSelector('.bedside-stage');
         assert.equal(await page.locator('[data-portrait-volume]').count(), 0, 'Bedside landscape must not render portrait volume bar');

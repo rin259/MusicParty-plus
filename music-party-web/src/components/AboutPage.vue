@@ -1,5 +1,5 @@
 <template>
-  <dialog ref="guidePage" aria-labelledby="guide-heading" class="guide-page bg-medical-50 text-medical-900 mp-scroll" @cancel.prevent="$emit('close')">
+  <dialog ref="guidePage" aria-labelledby="guide-heading" class="guide-page bg-medical-50 text-medical-900 mp-scroll" @cancel.prevent="$emit('close')" @close="$emit('closed')">
     <div class="mx-auto max-w-3xl px-4 py-6 md:px-8">
       <header class="flex items-center justify-between gap-3 border-b border-medical-200 pb-4">
         <div>
@@ -22,6 +22,8 @@
           </div>
         </dl>
       </section>
+
+      <button v-if="inRoom" type="button" class="mt-4 min-h-11 border border-medical-200 px-3 text-sm hover:border-accent hover:text-accent-text" @click="$emit('tutorial')">重看新手引导</button>
 
       <section id="sec-credits" class="py-5">
         <h2 class="m-0 mb-3 text-base font-bold">制作与贡献 <span class="ml-1 font-mono text-xs text-medical-500">CREDITS</span></h2>
@@ -59,8 +61,8 @@
 import { ExternalLink, X } from 'lucide-vue-next';
 import { ref, watch } from 'vue';
 
-const props = defineProps({ open: Boolean });
-defineEmits(['close']);
+const props = defineProps({ open: Boolean, inRoom: Boolean });
+defineEmits(['close', 'closed', 'tutorial']);
 const guidePage = ref(null);
 watch(() => props.open, (open, _, onCleanup) => {
   const page = guidePage.value;
@@ -82,8 +84,8 @@ const guide = [
   {
     title: '和朋友一起听',
     rows: [
-      ['进房', '填好昵称，点「创建并进入」。朋友已经开好房？输入房间码或粘贴邀请链接。'],
-      ['邀请', '点房名旁的「邀请」分享链接。手机上打开右上角菜单，选「邀请 / 房间码」。'],
+      ['进房', '输入房间码或打开邀请链接即可进房。要开自己的房间，在大厅登录后选择「创建并进入」。'],
+      ['邀请', '点房名旁的「邀请」，也可以从「更多 → 这个房间」找到邀请链接和房间码。'],
       ['点歌', '点「添加歌曲」（放大镜），搜歌名或歌手，再点歌曲旁的「＋」。也可以粘贴歌曲链接或 BV 号。'],
       ['换房', '点顶部房名，选择另一个房间。']
     ]

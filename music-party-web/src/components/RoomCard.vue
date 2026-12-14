@@ -34,28 +34,17 @@
         @click.stop="$emit('edit', room)"
         :disabled="disabled"
         class="flex w-12 flex-shrink-0 items-center justify-center border-l border-medical-200 text-medical-500 transition-colors hover:bg-medical-100 hover:text-medical-900 disabled:opacity-50"
-        aria-label="编辑房间"
-        title="编辑房间"
+        aria-label="房间设置"
+        title="房间设置"
     >
-      <Pencil class="h-4 w-4" />
+      <Settings2 class="h-4 w-4" aria-hidden="true" />
     </button>
 
-    <button
-        v-if="manage && room.owner && !room.mainRoom"
-        type="button"
-        @click.stop="$emit('delete', room)"
-        :disabled="disabled"
-        class="flex w-12 flex-shrink-0 items-center justify-center border-l border-medical-200 text-medical-500 transition-colors hover:bg-danger-bg hover:text-danger disabled:opacity-50"
-        aria-label="关闭房间"
-        title="关闭房间"
-    >
-      <Trash2 class="h-4 w-4" />
-    </button>
   </div>
 </template>
 
 <script setup>
-import { ChevronRight, Lock, Pencil, Trash2 } from 'lucide-vue-next';
+import { ChevronRight, Lock, Settings2 } from 'lucide-vue-next';
 
 defineProps({
   room: { type: Object, required: true },
@@ -63,5 +52,5 @@ defineProps({
   current: Boolean,
   manage: Boolean
 });
-defineEmits(['select', 'edit', 'delete']);
+defineEmits(['select', 'edit']);
 </script>

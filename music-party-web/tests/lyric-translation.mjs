@@ -87,6 +87,7 @@ try {
     );
 
     // 2. Bedside Immersive Mode: left-aligned below primary, muted color, word-synced primary
+    await page.getByRole('button', { name: '打开菜单' }).click();
     await page.getByRole('button', { name: '进入壁纸模式' }).click();
     await page.waitForSelector('.bedside-stage');
     await page.waitForSelector('.bedside-lyric-row.is-active .bedside-lyric-secondary', { timeout: 10000 });
@@ -185,7 +186,8 @@ try {
         return rows.some(r => r.dataset.translation === 'true');
     }, { timeout: 10000 });
 
-    await page.getByRole('button', { name: '自定义主题', exact: true }).click();
+    await page.getByRole('button', { name: '打开菜单', exact: true }).click();
+    await page.getByRole('button', { name: '外观', exact: true }).click();
     const dialog = page.getByRole('dialog', { name: '外观与主题' });
     await dialog.waitFor();
 
@@ -273,7 +275,8 @@ try {
     );
 
     // Uncheck both + adjust offset (-1.5s) + Save persists across reload
-    await page.getByRole('button', { name: '自定义主题', exact: true }).click();
+    await page.getByRole('button', { name: '打开菜单', exact: true }).click();
+    await page.getByRole('button', { name: '外观', exact: true }).click();
     await dialog.waitFor();
     assert.equal(await offsetReadout.textContent(), '0.0s', 'Canceled offset preview must revert on reopen');
     await checkbox.uncheck();
@@ -294,7 +297,8 @@ try {
     assert.equal(await page.locator('.lyric-stage-row[data-active="true"] .word-sync-token').count(), 0, 'Saved disabled word-sync must persist across reload');
 
     // Reset default restores enabled state for both toggles and 0.0s offset
-    await page.getByRole('button', { name: '自定义主题', exact: true }).click();
+    await page.getByRole('button', { name: '打开菜单', exact: true }).click();
+    await page.getByRole('button', { name: '外观', exact: true }).click();
     await dialog.waitFor();
     assert.equal(await checkbox.isChecked(), false);
     assert.equal(await wordSyncCheckbox.isChecked(), false);

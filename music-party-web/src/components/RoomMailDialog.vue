@@ -79,7 +79,13 @@ async function submit() {
   }
 }
 
-defineExpose({ open });
+function close() {
+  if (!dialog.value?.open) return false;
+  dialog.value.close();
+  return true;
+}
+
+defineExpose({ open, close });
 </script>
 
 <template>
