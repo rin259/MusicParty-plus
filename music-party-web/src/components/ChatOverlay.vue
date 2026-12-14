@@ -56,7 +56,7 @@
         >
           <!-- Loading More Indicator -->
           <div v-if="chatStore.isLoadingMore" class="flex justify-center py-2">
-            <Loader2 class="w-4 h-4 animate-spin text-accent-text/50" />
+            <SignalRail active variant="sweep" class="w-28" />
           </div>
 
           <div v-if="processedMessages.length === 0" class="text-center py-8 text-[10px] text-medical-500 font-mono">
@@ -187,7 +187,7 @@
           ? 'bg-accent border-accent text-accent-fg shadow-[0_0_15px_rgb(var(--accent)/0.6)] scale-110'
           : 'bg-surface-1 border-medical-200 text-medical-500 shadow-lg hover:text-medical-900 hover:border-medical-300'"
   >
-    <GlassCue :floating="!chatStore.unreadCount" :active="draggingLauncher" />
+    <GlassCue :class="{ 'unread-cue': chatStore.unreadCount > 0 }" :active="draggingLauncher" />
     <span v-if="chatStore.unreadCount > 0" class="font-bold font-mono text-sm relative z-10 animate-pulse">
       {{ chatStore.unreadCount > 99 ? '99+' : chatStore.unreadCount }}
     </span>
@@ -207,7 +207,8 @@ import { useWallpaperStore } from '../stores/wallpaper.js';
 import { useToast } from '../composables/useToast';
 import { useDraggable, useEventListener, useWindowSize } from '@vueuse/core';
 import { autoUpdate, flip, offset, shift, size, useFloating } from '@floating-ui/vue';
-import { ChevronDown, Loader2, MessageSquare, Send, Terminal, X, Zap } from 'lucide-vue-next';
+import { ChevronDown, MessageSquare, Send, Terminal, X, Zap } from 'lucide-vue-next';
+import SignalRail from './SignalRail.vue';
 import { useVisualViewport } from '../composables/useVisualViewport';
 import { useFocusTrap } from '../composables/useFocusTrap';
 import { buildChatRows } from '../logic/chatRows.js';

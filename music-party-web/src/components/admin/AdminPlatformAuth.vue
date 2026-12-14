@@ -105,7 +105,7 @@ onMounted(loadStatus);
       </span>
       <button
           type="button"
-          :disabled="loading || busy"
+          :disabled="loading || busy" :aria-busy="loading || busy"
           class="flex min-h-9 items-center gap-1.5 border border-medical-200 bg-medical-50 px-2 font-mono text-[10px] text-medical-600 hover:border-accent hover:text-accent-text disabled:opacity-50"
           @click="isSoundCloud ? startSoundCloud() : loadStatus()"
       >

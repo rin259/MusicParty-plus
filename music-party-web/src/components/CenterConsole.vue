@@ -50,12 +50,12 @@
         <div v-else class="flex h-full items-center pl-10 pr-4 font-mono">
           <div v-if="player.nowPlaying" class="mp-glass-readout relative w-full max-w-sm p-3">
             <GlassLayer card />
-            <div class="mb-2 border-b border-accent/30 pb-1 text-[10px] tracking-widest text-accent-text">
+            <div :key="trackKey" class="readout-head mb-2 border-b border-accent/30 pb-1 text-[10px] tracking-widest text-accent-text">
               TRACK_DATA · NO LYRIC
             </div>
             <div
-                v-for="fact in trackFacts"
-                :key="fact.k"
+                v-for="(fact, i) in trackFacts"
+                :key="trackKey + fact.k" :style="rowMotion(i)"
                 class="flex items-baseline justify-between gap-3 border-b border-medical-200/60 py-1 text-[11px] last:border-0"
             >
               <span class="tracking-[0.12em] text-medical-500">{{ fact.k }}</span>
@@ -222,11 +222,11 @@
         <!-- 无歌词：两列曲目信息，不再做成横跨整屏的键值行 -->
         <div v-else-if="mobileFacts.length" class="mp-glass-readout relative mx-auto w-full max-w-[min(20rem,calc(100%-1.5rem))] p-3">
           <GlassLayer card />
-          <div class="mb-2 flex items-center justify-between font-mono text-[9px] tracking-[0.16em] text-medical-500">
+          <div :key="trackKey" class="readout-head mb-2 flex items-center justify-between font-mono text-[9px] tracking-[0.16em] text-medical-500">
             <span>TRACK_DATA</span><span>NO LYRIC</span>
           </div>
           <div class="grid grid-cols-2 gap-x-3 gap-y-2">
-            <div v-for="fact in mobileFacts" :key="fact.k" class="min-w-0 border-l border-medical-200 pl-2">
+            <div v-for="(fact, i) in mobileFacts" :key="trackKey + fact.k" :style="rowMotion(i)" class="min-w-0 border-l border-medical-200 pl-2">
               <div class="font-mono text-[9px] tracking-[0.12em] text-medical-500">{{ fact.k }}</div>
               <div class="truncate text-[11px] font-bold text-medical-800">{{ fact.v }}</div>
             </div>
@@ -288,7 +288,7 @@
       <!-- 桌面同时钉住上下沿：只让歌词区自己缩，LYRIC_SYSTEM 标题不会被内容顶出视口 -->
       <div class="console-lyrics absolute font-mono transition-colors duration-300" :class="{ 'track-readout mp-glass-readout': !parsedLyrics.length }">
         <GlassLayer v-if="!parsedLyrics.length" card />
-        <div class="console-lyrics-head text-[10px] text-accent-text mb-1 tracking-widest border-b border-accent/30 pb-1">
+        <div :key="parsedLyrics.length ? 'lyrics' : trackKey" :class="{ 'readout-head': !parsedLyrics.length }" class="console-lyrics-head text-[10px] text-accent-text mb-1 tracking-widest border-b border-accent/30 pb-1">
           <span>{{ parsedLyrics.length ? 'LYRIC_SYSTEM' : 'TRACK_DATA' }}</span>
           <span v-if="!parsedLyrics.length && player.nowPlaying" class="whitespace-nowrap">NO LYRIC</span>
         </div>
@@ -297,8 +297,8 @@
             <!-- 无歌词（B站 / SoundCloud / YouTube 均无歌词）：不留空白，改显示可核对的曲目事实 -->
             <div v-if="player.nowPlaying" class="w-full font-mono text-[10px]">
               <div
-                  v-for="fact in trackFacts"
-                  :key="fact.k"
+                  v-for="(fact, i) in trackFacts"
+                  :key="trackKey + fact.k" :style="rowMotion(i)"
                   class="flex items-baseline justify-between gap-3 border-b border-medical-200/60 py-0.5 last:border-0"
               >
                 <span class="tracking-[0.12em] text-medical-500">{{ fact.k }}</span>
@@ -394,9 +394,10 @@
         <!-- 屏读摘要：视觉面板是装饰，但「音频是否在跑」是唯一可信状态，2 秒低频播报一次 -->
         <span ref="srRef" role="status" aria-live="polite" class="sr-only"></span>
         <div ref="telemetryRef" aria-hidden="true" class="relative flex flex-col gap-1 px-2 py-1.5">
-          <div class="flex items-baseline justify-between tracking-[0.18em] text-medical-500">
+          <div :key="trackKey" class="readout-head flex items-baseline justify-between tracking-[0.18em] text-medical-500">
             <span>AUDIO_TELEMETRY</span>
-            <span class="text-[9px]">REL dB</span>
+            <SignalRail v-if="player.isBuffering || player.isLoading" active />
+            <span v-else class="text-[9px]">REL dB</span>
           </div>
 
           <div v-for="band in telemetryBands" :key="band.key" :data-band="band.key" class="flex items-center gap-2">
@@ -478,6 +479,8 @@ defineEmits(['search', 'resume-audio']);
 
 const userStore = useUserStore();
 const player = usePlayerStore();
+const trackKey = computed(() => `${player.nowPlaying?.music?.platform}:${player.nowPlaying?.music?.id}:`);
+const rowMotion = i => ({ animation: `mp-row-in 290ms var(--mp-settle) ${Math.min(i, 6) * 32}ms backwards` });
 const wallpaper = useWallpaperStore();
 const uiStore = useUiStore();
 const lyricSettings = useLyricSettingsStore();
@@ -732,9 +735,8 @@ watch(() => player.isBuffering, (v) => {
 // --- A：遥测抖动（仅真实事件触发；与标题解码共用闸门，全局同时只允许一次）---
 // kind: 'update'（换曲等常态更新）| 'fault'（错误/断连）——色差只留给 fault。
 const telemetryGlitch = (kind = 'update') => {
-  if (!globalGate.take()) return;
-  const block = telemetryRef.value;
-  if (!block) return;
+  const block = telemetryRef.value?.querySelector('.readout-head');
+  if (!block || !globalGate.take()) return;
 
   // 幅度由「保真度」决定：健康时 1px，最差 ~1.8x。同一个动画只靠幅度表达严重程度。
   const amp = fidelity.amplify();
@@ -742,29 +744,10 @@ const telemetryGlitch = (kind = 'update') => {
   const cls = kind === 'fault' ? 'is-faulting' : 'is-glitching';
   block.classList.add(cls);
 
-  // 单字符损坏：只在读数行/状态行上动手，避免破坏电平条；保真度低时坏 2 个字符
-  const lines = block.querySelectorAll('[data-line], [data-meta="link"]');
-  const line = lines[Math.floor(Math.random() * Math.max(1, lines.length))];
-  if (line) {
-    const original = line.textContent;
-    const count = fidelity.value < 0.6 ? 2 : 1;
-    const out = original.split('');
-    let done = 0;
-    while (done < count) {
-      const idx = Math.floor(Math.random() * Math.max(1, out.length));
-      if (out[idx] === ' ' || out[idx] === '█') continue;
-      out[idx] = '█';
-      done++;
-    }
-    line.textContent = out.join('');
-    setTimeout(() => { line.textContent = original; }, 90);
-  }
   setTimeout(() => block.classList.remove(cls), 190);
 };
 
-watch(() => player.nowPlaying?.music?.id, (next, prev) => {
-  if (prev && next && next !== prev) telemetryGlitch('update');
-});
+watch(trackKey, () => telemetryGlitch('update'), { flush: 'post' });
 watch(() => player.isErrorState, (v) => { if (v) { fidelity.noteFailure(); telemetryGlitch('fault'); } });
 watch(() => player.connected, (v, prev) => { if (prev === true && v === false) { fidelity.noteFailure(); telemetryGlitch('fault'); } });
 
@@ -1014,6 +997,12 @@ onUnmounted(() => {
   100% { transform: none; clip-path: none; }
 }
 /* 音频遥测：条用 transform（免重排），峰值保持用 1px 竖线 */
+.readout-head { position: relative; overflow: hidden; }
+.readout-head::after {
+  content: ''; position: absolute; inset: auto 0 0; height: 1px;
+  background: linear-gradient(90deg, transparent, rgb(var(--accent)) 94%, transparent 94%);
+  animation: mp-scan-pass 560ms var(--mp-settle) both;
+}
 .telem-bar {
   position: absolute;
   inset: 0;
@@ -1029,9 +1018,9 @@ onUnmounted(() => {
   top: -1px;
   bottom: -1px;
   left: 0;
-  width: 1px;
-  background: rgb(var(--medical-900) / 0.45);
-  transition: left 90ms linear;
+  width: calc(100% - 1px);
+  border-left: 1px solid rgb(var(--medical-900) / .75);
+  transition: transform 90ms linear;
 }
 .spectral-word { display: flex; align-items: center; justify-content: center; }
 .spectral-letter { display: inline-block; transform-origin: center; color: rgb(var(--medical-200)); opacity: .34; }

@@ -88,6 +88,9 @@ export function createThemeRuntime({ win, doc, storage, loadSource = loadFontSou
         }
     };
     const apply = (reason) => {
+        // The glass renderer observes palette mutations on <html>. A mask-only
+        // change on <body> needs neither a WebGL redraw nor a palette rebuild.
+        (doc.body?.style || doc.documentElement.style).setProperty('--glass-face', String((100 - current.glassTransparency) / 100));
         const mode = ['light', 'dark'].includes(current.mode)
             ? current.mode : (media?.matches ? 'dark' : 'light');
         palette = buildTheme(current, mode, current.source === 'monet' ? monetAccent : null);

@@ -1,6 +1,6 @@
 <template>
   <div class="h-app w-full overflow-y-auto bg-medical-50 text-medical-900 mp-scroll">
-    <div class="mx-auto max-w-3xl px-4 py-6 md:px-8">
+    <div class="mp-panel-in mx-auto max-w-3xl px-4 py-6 md:px-8">
       <header class="flex items-center justify-between gap-3 border-b border-medical-200 pb-4">
         <div>
           <div class="mb-2 flex items-center gap-2 font-mono text-xs text-medical-600">

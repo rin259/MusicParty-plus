@@ -62,6 +62,11 @@ try {
     await page.getByRole('button', { name: '自定义主题', exact: true }).click();
     const dialog = page.getByRole('dialog', { name: '外观与主题' });
     await dialog.waitFor();
+    const glass = dialog.getByRole('slider', { name: '玻璃透明度' });
+    const face = () => page.evaluate(() => getComputedStyle(document.body).getPropertyValue('--glass-face'));
+    assert.equal(await glass.inputValue(), '20');
+    await glass.fill('45');
+    assert.equal(await face(), '0.55');
     assert.equal(await dialog.getByRole('button', { name: 'PingFang SC', exact: true }).count(), 0, 'preset font suggestion buttons removed');
     assert.equal(await dialog.getByLabel('导入字体文件', { exact: true }).count(), 1, 'font file import control present');
     // Online font match: ZeoSeven CSS resolves actual declared font-family ("LXGW WenKai") and caches match result.
@@ -84,16 +89,19 @@ try {
     assert.equal(await accent(), '37 99 235'); assert.equal(await pref(), null, 'preview does not persist');
     await page.keyboard.press('Escape');
     await dialog.waitFor({ state: 'hidden' }); assert.equal(await accent(), '249 115 22');
+    assert.equal(await face(), '0.8');
     assert.equal(await page.getByRole('button', { name: '自定义主题', exact: true }).evaluate(el => document.activeElement === el), true, 'focus returns to launcher');
     await page.getByRole('button', { name: '自定义主题', exact: true }).click();
     await dialog.getByLabel('自定义强调色', { exact: true }).fill('#1122zz');
     await dialog.getByRole('button', { name: '保存设置', exact: true }).click();
     assert.ok(await dialog.isVisible()); assert.equal(await pref(), null);
     await dialog.getByRole('button', { name: '鸢尾紫', exact: true }).click();
+    await glass.fill('32');
     await dialog.getByRole('button', { name: '深色', exact: true }).click();
     await dialog.getByRole('button', { name: '保存设置', exact: true }).click();
     assert.equal((await pref()).accent, '#8b5cf6');
     await page.reload(); await page.waitForFunction(() => window.appearanceFixture);
+    assert.equal(await face(), '0.68');
     assert.equal(await accent(), '139 92 246');
     assert.equal(await page.locator('html').getAttribute('data-theme'), 'dark');
     // Cross-tab sync including an open, unsaved draft.

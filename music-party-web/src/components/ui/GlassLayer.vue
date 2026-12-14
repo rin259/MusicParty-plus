@@ -11,7 +11,7 @@ let ready = false;
 import { onMounted, onBeforeUnmount, ref } from 'vue';
 
 const canvas = ref(null);
-const props = defineProps({ seek: Boolean, card: Boolean, cue: Boolean, volume: Boolean, floating: Boolean });
+const props = defineProps({ seek: Boolean, card: Boolean, cue: Boolean, volume: Boolean });
 let disposed = false;
 let release;
 let observer;

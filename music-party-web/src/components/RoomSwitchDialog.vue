@@ -53,13 +53,14 @@
           />
           <div class="flex justify-end gap-2">
             <button type="button" :disabled="joining" class="min-h-11 border border-medical-200 px-3 text-xs font-bold text-medical-600 hover:bg-medical-100 disabled:opacity-50" @click="backToList">返回列表</button>
-            <button type="submit" :disabled="joining || !password" class="min-h-11 bg-surface-strong px-3 text-xs font-bold text-white hover:bg-accent hover:text-accent-fg disabled:opacity-50">
+            <button type="submit" :disabled="joining || !password" :aria-busy="joining" class="min-h-11 bg-surface-strong px-3 text-xs font-bold text-white hover:bg-accent hover:text-accent-fg disabled:opacity-50">
               {{ joining ? '正在校验…' : '加入房间' }}
             </button>
           </div>
         </form>
         <template v-else>
           <p v-if="joining" role="status" class="mb-3 text-xs text-medical-600">正在加入…</p>
+          <SignalRail v-if="joining || roomStore.loading" active variant="sweep" />
           <RoomDirectory :busy="joining" :current-room-id="roomStore.roomId" @select="joinRoom($event.id)" />
         </template>
       </div>
@@ -83,6 +84,7 @@ import { nextTick, onBeforeUnmount, onMounted, ref } from 'vue';
 import { Home, RefreshCw, X } from 'lucide-vue-next';
 import { useRoomStore } from '../stores/room';
 import RoomDirectory from './RoomDirectory.vue';
+import SignalRail from './SignalRail.vue';
 
 defineEmits(['close']);
 

@@ -34,6 +34,7 @@
             </button>
           </div>
 
+          <SignalRail v-if="roomStore.loading || (busy && !creating && !pendingRoom)" active variant="sweep" />
           <RoomDirectory manage :busy="busy" @select="selectRoom" @edit="openEdit" @delete="askDelete" />
         </section>
 
@@ -86,11 +87,11 @@
             <button
                 type="button"
                 @click="createRoom"
-                :disabled="busy || !canCreate"
+                :disabled="busy || !canCreate" :aria-busy="creating"
                 class="flex min-h-11 w-full items-center justify-center gap-2 bg-accent px-3 text-xs font-bold text-accent-fg transition-colors hover:bg-accent-hover disabled:opacity-50"
             >
               <Plus class="h-4 w-4" />
-              {{ busy ? '正在创建…' : '创建并进入' }}
+              {{ creating ? '正在创建…' : '创建并进入' }}
             </button>
           </section>
 
@@ -108,7 +109,7 @@
               <button
                   type="button"
                   @click="joinByCode"
-                  :disabled="busy || !joinCode.trim()"
+                  :disabled="busy || !joinCode.trim()" :aria-busy="busy && !creating && !pendingRoom && !!joinCode.trim()"
                   class="flex min-h-11 flex-shrink-0 items-center gap-1 bg-surface-strong px-3 text-[11px] font-bold text-white transition-colors hover:bg-accent hover:text-accent-fg disabled:opacity-50"
               >进入 <ArrowRight class="h-3.5 w-3.5" /></button>
             </div>
@@ -151,7 +152,7 @@
         <div v-if="editError" role="alert" class="mb-3 border border-danger/40 bg-danger-bg px-2 py-1.5 font-mono text-[10px] text-danger">> {{ editError }}</div>
         <div class="flex gap-2">
           <button type="button" @click="editTarget = null" class="min-h-11 flex-1 border border-medical-200 px-3 text-xs font-bold text-medical-600 hover:bg-medical-100">CANCEL</button>
-          <button type="button" @click="saveEdit" :disabled="editSaving" class="min-h-11 flex-1 bg-surface-strong px-3 text-xs font-bold text-white hover:bg-accent hover:text-accent-fg disabled:opacity-50">{{ editSaving ? 'SAVING...' : 'SAVE' }}</button>
+          <button type="button" @click="saveEdit" :disabled="editSaving" :aria-busy="editSaving" class="min-h-11 flex-1 bg-surface-strong px-3 text-xs font-bold text-white hover:bg-accent hover:text-accent-fg disabled:opacity-50">{{ editSaving ? 'SAVING...' : 'SAVE' }}</button>
         </div>
       </div>
     </div>
@@ -171,7 +172,7 @@
         </div>
         <div class="flex gap-2">
           <button type="button" @click="deleteTarget = null" class="min-h-11 flex-1 border border-medical-200 px-3 text-xs font-bold text-medical-600 hover:bg-medical-100">CANCEL</button>
-          <button type="button" @click="confirmDelete" :disabled="deleting" class="min-h-11 flex-1 bg-danger px-3 text-xs font-bold text-danger-fg hover:opacity-90 disabled:opacity-50">
+          <button type="button" @click="confirmDelete" :disabled="deleting" :aria-busy="deleting" class="min-h-11 flex-1 bg-danger px-3 text-xs font-bold text-danger-fg hover:opacity-90 disabled:opacity-50">
             {{ deleting ? 'CLOSING...' : 'CLOSE ROOM' }}
           </button>
         </div>
@@ -197,7 +198,7 @@
         <div v-if="passwordError" role="alert" class="mb-2 font-mono text-[10px] text-danger">> {{ passwordError }}</div>
         <div class="flex gap-2">
           <button type="button" @click="cancelPassword" class="min-h-11 flex-1 border border-medical-200 px-3 text-xs font-bold text-medical-600 hover:bg-medical-100">CANCEL</button>
-          <button type="button" @click="confirmPassword" :disabled="busy || !pendingPassword || throttleLeft > 0" class="min-h-11 flex-1 bg-surface-strong px-3 text-xs font-bold text-white hover:bg-accent hover:text-accent-fg disabled:opacity-50">
+          <button type="button" @click="confirmPassword" :disabled="busy || !pendingPassword || throttleLeft > 0" :aria-busy="busy" class="min-h-11 flex-1 bg-surface-strong px-3 text-xs font-bold text-white hover:bg-accent hover:text-accent-fg disabled:opacity-50">
             {{ busy ? 'VERIFYING...' : throttleLeft > 0 ? `等待 ${throttleLeft}s` : 'UNLOCK' }}
           </button>
         </div>
@@ -225,6 +226,7 @@ import { useWallpaperStore } from '../stores/wallpaper.js';
 import { useToast } from '../composables/useToast';
 import { useFocusTrap } from '../composables/useFocusTrap';
 import RoomDirectory from './RoomDirectory.vue';
+import SignalRail from './SignalRail.vue';
 import RoomVisibility from './RoomVisibility.vue';
 import { useUserStore } from '../stores/user';
 import { STORAGE_KEYS } from '../constants/keys';
@@ -246,6 +248,7 @@ const createPassword = ref('');
 const createVisibility = ref('public');
 const joinCode = ref('');
 const busy = ref(false);
+const creating = ref(false);
 const pendingRoom = ref(null);
 const pendingPassword = ref('');
 const passwordError = ref('');
@@ -439,6 +442,7 @@ function cancelPassword() {
 
 async function createRoom() {
   if (!applyName()) return;
+  creating.value = true;
   busy.value = true;
   roomStore.clearError();
   try {
@@ -452,6 +456,7 @@ async function createRoom() {
     const payload = error?.response?.data;
     roomStore.error = payload?.message || '创建房间失败';
   } finally {
+    creating.value = false;
     busy.value = false;
   }
 }

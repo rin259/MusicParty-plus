@@ -119,7 +119,7 @@ defineExpose({ open });
         <button ref="backButton" type="button" :disabled="busy" class="min-h-11 border border-medical-200 px-4 text-sm text-medical-700 hover:bg-medical-100 disabled:opacity-60" @click="back">
           {{ unsubscribing ? '返回' : '取消' }}
         </button>
-        <button type="submit" :disabled="busy" class="min-h-11 px-4 text-sm font-bold disabled:opacity-60"
+        <button type="submit" :disabled="busy" :aria-busy="busy" class="min-h-11 px-4 text-sm font-bold disabled:opacity-60"
           :class="unsubscribing ? 'border border-danger-border bg-danger-bg text-danger hover:border-danger' : 'bg-accent text-accent-fg hover:bg-accent-hover'">
           {{ action }}
         </button>

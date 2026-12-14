@@ -6,6 +6,7 @@ import { ChevronDown, Search, Users, ListMusic, X, Menu, Minimize2, Maximize2, V
 import UserList from '../UserList.vue';
 import QueueList from '../QueueList.vue';
 import CoverImage from '../CoverImage.vue';
+import SignalRail from '../SignalRail.vue';
 import RoomMailDialog from '../RoomMailDialog.vue';
 import { useUserStore } from '../../stores/user';
 import { useUiStore } from '../../stores/ui';
@@ -195,6 +196,7 @@ const handleSearchClick = () => {
         class="min-h-[4.25rem] pt-[0.375rem] pb-[0.375rem] bg-surface-1 border-b border-medical-200 flex justify-between items-center gap-3 px-3 md:px-6 flex-shrink-0 relative z-50">
       <div class="room-header-identity flex min-w-0 items-center gap-2">
         <div class="mp-mark w-2.5 h-2.5 md:w-3 md:h-3 bg-accent flex-shrink-0"></div>
+        <span :key="`${roomStore.roomId}:${wallpaper.active}`" aria-hidden="true" class="room-scan"></span>
 
         <!-- 手机：整个房名就是一个换房按钮，省掉「MP」与额外的切换键 -->
         <button
@@ -367,7 +369,7 @@ const handleSearchClick = () => {
           class="xl:hidden fixed top-[var(--inset-top)] bottom-[var(--inset-bottom)] right-0 z-[70] w-[min(18rem,calc(100vw-1rem))] bg-surface-1 border-l border-medical-200 shadow-2xl p-4 flex flex-col gap-3 overflow-y-auto mp-scroll"
       >
         <div class="flex items-center justify-between border-b border-medical-200 pb-3">
-          <span class="font-mono text-xs font-bold text-medical-500">MENU</span>
+          <span class="mp-lock font-mono text-xs font-bold text-medical-500">MENU</span>
           <button @click="mobileMenuOpen = false" class="flex items-center justify-center w-11 h-11 -mr-2 text-medical-500 hover:text-medical-900" aria-label="关闭菜单"><X class="w-5 h-5" /></button>
         </div>
         <button
@@ -443,7 +445,7 @@ const handleSearchClick = () => {
         </div>
       </aside>
 
-      <main class="flex-1 bg-medical-100/30 relative flex flex-col overflow-hidden z-10 min-w-0">
+      <main class="mp-panel-in flex-1 bg-medical-100/30 relative flex flex-col overflow-hidden z-10 min-w-0">
         <slot></slot>
       </main>
 
@@ -472,11 +474,12 @@ const handleSearchClick = () => {
         <div class="absolute top-0 left-0 w-full h-full bg-[repeating-linear-gradient(45deg,transparent,transparent_20px,rgb(var(--medical-900)/0.03)_20px,rgb(var(--medical-900)/0.03)_21px)]"></div>
       </div>
 
-      <div class="relative z-10 mx-auto w-full max-w-lg flex flex-col items-center gap-6 md:gap-10 py-6 pb-[max(1.5rem,var(--inset-bottom))]">
+      <div class="mp-panel-in relative z-10 mx-auto w-full max-w-lg flex flex-col items-center gap-6 md:gap-10 py-6 pb-[max(1.5rem,var(--inset-bottom))]">
         <!-- 头部状态 (文案简化) -->
         <div class="flex items-center gap-3 text-[11px] text-medical-500 tracking-[0.2em] uppercase font-sans">
           <Activity class="w-3 h-3 text-accent-text animate-pulse" />
-          <span>精简模式</span>
+          <span class="mp-lock">精简模式</span>
+          <SignalRail v-if="playerStore.isLoading || playerStore.isBuffering" active />
         </div>
 
         <!-- 核心显示卡片 -->

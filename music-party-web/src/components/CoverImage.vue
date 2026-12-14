@@ -2,7 +2,8 @@
   <div class="relative overflow-hidden bg-medical-200 flex items-center justify-center">
     <img
         v-if="!hasError && src"
-        :src="src"
+        :key="src" :src="src"
+        @load="loaded = true"
         :alt="alt"
         loading="lazy"
         decoding="async"
@@ -25,6 +26,7 @@
     </div>
     <!-- 🟢 修改部分结束 -->
 
+    <SignalRail v-if="src && !loaded && !hasError" active variant="sweep" class="absolute bottom-0 inset-x-0" />
     <!-- 扫描线装饰 -->
     <div class="absolute inset-0 bg-[url('data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAADCAYAAABS3WWCAAAAE0lEQVQYV2NkYGD4zwABjFAQAwBATgMJy2B8NAAAAABJRU5ErkJggg==')] opacity-10 pointer-events-none"></div>
   </div>
@@ -34,6 +36,7 @@
 import { ref, watch } from 'vue';
 // 🟢 新增：引入图标
 import { ImageOff } from 'lucide-vue-next';
+import SignalRail from './SignalRail.vue';
 
 const props = defineProps({
   src: { type: String, default: '' },
@@ -41,6 +44,7 @@ const props = defineProps({
   alt: { type: String, default: '' }
 });
 const hasError = ref(false);
+const loaded = ref(false);
 // 当 src 变化时重置错误状态
-watch(() => props.src, () => hasError.value = false);
+watch(() => props.src, () => { hasError.value = loaded.value = false; });
 </script>

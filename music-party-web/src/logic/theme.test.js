@@ -15,6 +15,15 @@ test('strict theme imports whitelist fields and reject unsafe/partial/versioned 
     assert.deepEqual(normalizeAppearance({ accent: 'bad', mode: 'bad' }), DEFAULT_APPEARANCE);
 });
 
+test('legacy themes adopt the glass default and imports reject invalid visibility', () => {
+    const legacy = { ...DEFAULT_APPEARANCE };
+    delete legacy.glassTransparency;
+    const read = glassTransparency => parseAppearance(JSON.stringify({ ...legacy, glassTransparency })).glassTransparency;
+    assert.equal(read(), 20);
+    for (const value of [0, 60]) assert.equal(read(value), value);
+    for (const value of [-1, 61, '50', null, 12.5]) assert.throws(() => read(value));
+});
+
 test('all manual extremes and Monet palettes keep text and button contrast >= 4.5', () => {
     for (const mode of ['light', 'dark']) {
         for (const source of ['manual', 'monet']) {

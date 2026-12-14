@@ -44,8 +44,9 @@ export const corruptOnce = (el, gate, { chars = 1, ms = 90 } = {}) => {
         const pick = slots.splice(Math.floor(Math.random() * slots.length), 1)[0];
         out[pick] = '█';
     }
-    el.textContent = out.join('');
-    setTimeout(() => { el.textContent = original; }, ms);
+    const frame = out.join('');
+    el.textContent = frame;
+    setTimeout(() => { if (el.textContent === frame) el.textContent = original; }, ms);
     return true;
 };
 

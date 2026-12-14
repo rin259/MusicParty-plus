@@ -6,33 +6,40 @@
         <div v-else class="flex h-full items-center justify-center text-medical-500"><ImageOff class="h-1/3 w-1/3" :stroke-width="1.5" /></div>
       </div>
     </Transition>
+    <SignalRail v-if="pending" active variant="sweep" class="artwork-wait" />
   </div>
 </template>
 
 <script setup>
 import { ref, watch } from 'vue';
 import { ImageOff } from 'lucide-vue-next';
+import SignalRail from './SignalRail.vue';
 
 const props = defineProps({ src: { type: String, required: true }, pulse: Boolean });
-const shown = ref(props.src);
+const shown = ref('');
+const pending = ref(false);
 // Ignore late loads from skipped tracks. Never hold up audio or lyric updates.
 watch(() => props.src, (src, _, onCleanup) => {
+  pending.value = !!src;
+  if (!src) { shown.value = ''; return; }
   const image = new Image();
   const timeout = setTimeout(() => { shown.value = ''; }, 1800);
-  image.onload = () => { clearTimeout(timeout); shown.value = src; };
-  image.onerror = () => { clearTimeout(timeout); shown.value = ''; };
+  image.onload = () => { clearTimeout(timeout); pending.value = false; shown.value = src; };
+  image.onerror = () => { clearTimeout(timeout); pending.value = false; shown.value = ''; };
   onCleanup(() => {
     clearTimeout(timeout);
     image.onload = image.onerror = null;
   });
   image.src = src;
-});
+}, { immediate: true });
 function onError(event) {
   if (event.target.getAttribute('src') === shown.value) shown.value = '';
 }
 </script>
 
 <style scoped>
+.artwork-wait.signal-rail { position: absolute; inset: auto 12% 8%; z-index: 2; animation: wait-reveal 150ms 220ms backwards; }
+@keyframes wait-reveal { from { opacity: 0; } }
 /* Keep the button, its HUD and the canvas anchored while the two plates cross. */
 .artwork-enter-active {
   z-index: 1;

@@ -148,7 +148,7 @@ onMounted(load);
       </span>
     </header>
 
-    <p v-if="loading" role="status" class="p-4 text-sm text-medical-600">正在读取 YouTube 设置…</p>
+    <p v-if="loading" aria-busy="true" role="status" class="p-4 text-sm text-medical-600">正在读取 YouTube 设置…</p>
     <div v-else-if="!status" class="space-y-2 p-4">
       <p role="alert" class="text-sm text-danger">{{ error }}</p>
       <button type="button" class="min-h-11 border border-medical-200 px-3 text-sm text-medical-700 hover:bg-medical-100" @click="load">重试</button>
@@ -165,7 +165,7 @@ onMounted(load);
           <CircleDot class="h-3 w-3" aria-hidden="true" />
           {{ healthLabel }}
         </span>
-        <button type="button" :disabled="checking"
+        <button type="button" :disabled="checking" :aria-busy="checking"
             class="min-h-9 border border-medical-200 bg-surface-1 px-2 font-mono text-[10px] text-medical-600 hover:border-accent hover:text-accent-text disabled:opacity-50"
             @click="recheckHealth">
           {{ checking ? '检测中…' : '立即检测' }}
@@ -201,13 +201,13 @@ onMounted(load);
         {{ testResult.message }}
       </p>
       <div class="flex flex-wrap gap-2">
-        <button type="submit" :disabled="!dirty || saving" class="flex min-h-11 flex-1 items-center justify-center gap-2 bg-surface-strong px-3 font-bold text-white hover:bg-accent hover:text-accent-fg disabled:cursor-not-allowed disabled:bg-medical-200 disabled:text-medical-500">
+        <button type="submit" :disabled="!dirty || saving" :aria-busy="saving" class="flex min-h-11 flex-1 items-center justify-center gap-2 bg-surface-strong px-3 font-bold text-white hover:bg-accent hover:text-accent-fg disabled:cursor-not-allowed disabled:bg-medical-200 disabled:text-medical-500">
           <Save class="h-4 w-4" aria-hidden="true" /> {{ saving ? '正在保存…' : '保存 cookies' }}
         </button>
-        <button type="button" :disabled="!status.configured || testing" class="flex min-h-11 items-center justify-center gap-2 border border-medical-200 px-3 text-sm font-bold text-medical-700 hover:border-accent hover:text-accent-text disabled:opacity-50" @click="test">
+        <button type="button" :disabled="!status.configured || testing" :aria-busy="testing" class="flex min-h-11 items-center justify-center gap-2 border border-medical-200 px-3 text-sm font-bold text-medical-700 hover:border-accent hover:text-accent-text disabled:opacity-50" @click="test">
           {{ testing ? '正在验证…' : '验证取流' }}
         </button>
-        <button v-if="status.configured" type="button" :disabled="saving" class="flex min-h-11 items-center justify-center gap-1.5 border border-medical-200 px-3 text-sm text-medical-600 hover:border-danger hover:text-danger disabled:opacity-50" @click="clear">
+        <button v-if="status.configured" type="button" :disabled="saving" :aria-busy="saving" class="flex min-h-11 items-center justify-center gap-1.5 border border-medical-200 px-3 text-sm text-medical-600 hover:border-danger hover:text-danger disabled:opacity-50" @click="clear">
           <Trash2 class="h-4 w-4" aria-hidden="true" /> 移除
         </button>
       </div>

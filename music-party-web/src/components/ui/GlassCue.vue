@@ -1,7 +1,7 @@
 <template>
   <i ref="anchor" class="mp-cue" aria-hidden="true">
     <Transition name="cue">
-      <GlassLayer v-if="held || pulse || active" cue :floating="floating" />
+      <GlassLayer v-if="held || pulse || active" cue />
     </Transition>
   </i>
 </template>
@@ -10,7 +10,7 @@
 import { onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import GlassLayer from './GlassLayer.vue';
 
-const props = defineProps({ active: Boolean, press: Boolean, selected: Boolean, both: Boolean, floating: Boolean });
+const props = defineProps({ active: Boolean, press: Boolean, selected: Boolean, both: Boolean });
 const anchor = ref(null);
 const held = ref(false);
 const pulse = ref(false);

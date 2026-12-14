@@ -122,8 +122,8 @@
         <!-- 时间显示 -->
         <div class="hidden md:block font-mono text-xs text-medical-500 flex-shrink-0 ml-2">
            <span v-if="isSeeking" class="font-bold tabular-nums text-accent-text">{{ formatDuration(seekPreview) }} / {{ formatDuration(nowPlaying.music.duration) }}</span>
-           <span v-else-if="player.isLoading" class="inline-flex items-center gap-1.5 text-accent-text"><SignalLight active tick />SYNCING SERVER...</span>
-           <span v-else-if="player.isBuffering" class="inline-flex items-center gap-1.5 text-accent-text"><SignalLight active tick />BUFFERING...</span>
+           <span v-else-if="player.isLoading" class="inline-flex items-center gap-1.5 text-accent-text"><SignalRail active />SYNCING SERVER...</span>
+           <span v-else-if="player.isBuffering" class="inline-flex items-center gap-1.5 text-accent-text"><SignalRail active />BUFFERING...</span>
            <span v-else>{{ formatDuration(displayProgress) }} / {{ formatDuration(nowPlaying?.music.duration || 0) }}</span>
         </div>
       </div>
@@ -184,8 +184,8 @@
       <div class="md:hidden mt-0.5 flex items-center justify-between font-mono text-[10px] text-medical-500 tabular-nums">
         <span class="truncate">
           <span v-if="isSeeking" class="font-bold text-accent-text">{{ formatDuration(seekPreview) }} / {{ formatDuration(nowPlaying.music.duration) }}</span>
-          <span v-else-if="player.isLoading" class="inline-flex items-center gap-1.5 text-accent-text"><SignalLight active tick />SYNCING...</span>
-          <span v-else-if="player.isBuffering" class="inline-flex items-center gap-1.5 text-accent-text"><SignalLight active tick />BUFFERING...</span>
+          <span v-else-if="player.isLoading" class="inline-flex items-center gap-1.5 text-accent-text"><SignalRail active />SYNCING...</span>
+          <span v-else-if="player.isBuffering" class="inline-flex items-center gap-1.5 text-accent-text"><SignalRail active />BUFFERING...</span>
           <span v-else>{{ formatDuration(displayProgress) }} / {{ formatDuration(nowPlaying?.music.duration || 0) }}</span>
         </span>
         <span class="shrink-0 text-medical-500">{{ player.isPaused ? 'PAUSED' : 'PLAYING' }}</span>
@@ -207,7 +207,7 @@
           >
             <Download class="h-[18px] w-[18px]" />
           </button>
-          <SignalRail v-if="downloading" :ratio="downloadRatio" class="absolute inset-x-2 bottom-1.5" />
+          <SignalRail v-if="downloading" active variant="sweep" :ratio="downloadRatio" class="absolute inset-x-2 bottom-1.5" />
         </span>
 
         <!-- 播放模式：次要 -->
@@ -286,7 +286,7 @@
           >
             <Download class="h-4 w-4" />
           </button>
-          <SignalRail v-if="downloading" :ratio="downloadRatio" class="absolute inset-x-1.5 bottom-1.5" />
+          <SignalRail v-if="downloading" active variant="sweep" :ratio="downloadRatio" class="absolute inset-x-1.5 bottom-1.5" />
         </span>
 
         <button
@@ -366,7 +366,6 @@ import CoverImage from './CoverImage.vue';
 import GlassCue from './ui/GlassCue.vue';
 import GlassLayer from './ui/GlassLayer.vue';
 import DragLens from './ui/DragLens.vue';
-import SignalLight from './SignalLight.vue';
 import SignalRail from './SignalRail.vue';
 import { useToast } from '../composables/useToast';
 import { positionFromPointer } from '../logic/audioSync';

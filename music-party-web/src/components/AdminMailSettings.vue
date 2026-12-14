@@ -62,7 +62,7 @@ onMounted(load);
       </h3>
       <span v-if="saved" class="text-xs text-white/80">{{ saved.enabled ? '发信已配置' : '发信未启用' }}</span>
     </header>
-    <p v-if="loading" role="status" class="p-4 text-sm text-medical-600">正在读取邮件设置…</p>
+    <p v-if="loading" aria-busy="true" role="status" class="p-4 text-sm text-medical-600">正在读取邮件设置…</p>
     <div v-else-if="!saved" class="space-y-2 p-4">
       <p role="alert" class="text-sm text-danger">{{ error }}</p>
       <button type="button" class="min-h-11 border border-medical-200 px-3 text-sm text-medical-700 hover:bg-medical-100" @click="load">重试</button>
@@ -96,7 +96,7 @@ onMounted(load);
       </fieldset>
       <p v-if="error" role="alert" class="text-sm text-danger">{{ error }}</p>
       <p v-if="notice" role="status" class="text-sm text-success">{{ notice }}</p>
-      <button type="submit" :disabled="!dirty || saving" class="flex min-h-11 w-full items-center justify-center gap-2 bg-surface-strong px-3 font-bold text-white hover:bg-accent hover:text-accent-fg disabled:cursor-not-allowed disabled:bg-medical-200 disabled:text-medical-500">
+      <button type="submit" :disabled="!dirty || saving" :aria-busy="saving" class="flex min-h-11 w-full items-center justify-center gap-2 bg-surface-strong px-3 font-bold text-white hover:bg-accent hover:text-accent-fg disabled:cursor-not-allowed disabled:bg-medical-200 disabled:text-medical-500">
         <Save class="h-4 w-4" aria-hidden="true" /> {{ saving ? '正在保存…' : '保存邮件设置' }}
       </button>
     </form>

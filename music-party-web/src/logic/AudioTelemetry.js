@@ -123,7 +123,7 @@ export class AudioTelemetry {
         for (const row of this.rows) {
             const amp = this.levels[row.key] || 0;
             if (row.bar) row.bar.style.transform = `scaleX(${this.toFill(amp).toFixed(3)})`;
-            if (row.peakEl) row.peakEl.style.left = `${(this.peaks[row.key] * 100).toFixed(1)}%`;
+            if (row.peakEl) row.peakEl.style.transform = `translateX(${(this.peaks[row.key] * 100).toFixed(1)}%)`;
         }
 
         // 數值降到 ~4.5Hz：12.5Hz 跳動的數字讀不出來，且會和日誌行互相矛盾

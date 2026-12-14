@@ -24,6 +24,17 @@
           </div>
         </fieldset>
 
+        <section class="border-t border-medical-200 pt-4">
+          <div class="flex items-center justify-between gap-3">
+            <label for="glass-transparency" class="text-sm font-bold">玻璃透明度</label>
+            <output for="glass-transparency" class="font-mono text-sm tabular-nums text-accent-text">{{ draft.glassTransparency }}%</output>
+          </div>
+          <input id="glass-transparency" v-model.number="draft.glassTransparency" type="range" min="0" max="60" step="1"
+                 class="mp-range block w-full" :aria-valuetext="`${draft.glassTransparency}%`" aria-describedby="glass-hint"
+                 @input="previewGlass" @change="preview" />
+          <p id="glass-hint" class="m-0 text-xs text-medical-600">数值越高，玻璃下的背景越清晰。文字和图标保持实色。</p>
+        </section>
+
         <section aria-labelledby="typography-settings-title" class="border-t border-medical-200 pt-5">
           <div class="flex flex-wrap items-center justify-between gap-2">
             <h3 id="typography-settings-title" class="text-sm font-bold">字体</h3>
@@ -31,7 +42,7 @@
               <button
                   v-if="localFontsSupported"
                   type="button"
-                  :disabled="loadingLocalFonts"
+                  :disabled="loadingLocalFonts" :aria-busy="loadingLocalFonts"
                   class="min-h-9 border border-medical-200 bg-medical-50 px-2.5 text-xs font-bold text-medical-700 hover:border-accent hover:text-accent-text disabled:opacity-50"
                   @click="loadLocalFonts"
               >
@@ -39,7 +50,7 @@
               </button>
               <label
                   class="inline-flex min-h-9 cursor-pointer items-center border border-medical-200 bg-medical-50 px-2.5 text-xs font-bold text-medical-700 hover:border-accent hover:text-accent-text"
-                  :class="{ 'pointer-events-none opacity-50': importingFontFile }"
+                  :aria-busy="importingFontFile" :class="{ 'pointer-events-none opacity-50': importingFontFile }"
               >
                 {{ importingFontFile ? '导入中…' : '导入字体文件' }}
                 <input
@@ -125,7 +136,7 @@
                 <button
                     type="button"
                     class="h-10 shrink-0 border border-medical-200 bg-surface-1 px-2.5 text-xs font-bold text-medical-700 hover:border-accent hover:text-accent-text disabled:opacity-40"
-                    :disabled="!draft.fonts[slot.key]?.trim() || fontSlotStatus[slot.key].loading"
+                    :aria-busy="fontSlotStatus[slot.key].loading" :disabled="!draft.fonts[slot.key]?.trim() || fontSlotStatus[slot.key].loading"
                     @click="resolveFontSlot(slot.key)"
                 >{{ fontSlotStatus[slot.key].loading ? '匹配中…' : '搜索匹配' }}</button>
                 <button
@@ -664,6 +675,9 @@ const dialog = ref(null), error = ref(''), notice = ref(''), jsonDraft = ref('')
 let fileRequest = 0;
 useFocusTrap(computed(() => appearance.isOpen), dialog);
 const draft = reactive(normalizeAppearance(appearance.snapshot.appearance));
+function previewGlass(event) {
+    document.body.style.setProperty('--glass-face', String((100 - event.target.valueAsNumber) / 100));
+}
 const presets = THEME_PRESETS;
 const appearances = Object.entries(APPEARANCES).map(([id, item]) => ({ id, label: item.label }));
 const modes = [{ value: 'system', label: '系统', icon: Monitor }, { value: 'light', label: '浅色', icon: Sun }, { value: 'dark', label: '深色', icon: Moon }];

@@ -8,7 +8,7 @@
       :aria-label="title"
       @click.stop="$emit('add')"
   >
-    <SignalLight v-if="submitting" active tick class="scale-[1.6]" />
+    <SignalRail v-if="submitting" active />
     <Check v-else-if="done" class="h-5 w-5" />
     <RotateCcw v-else-if="failed" class="h-5 w-5" />
     <PlusCircle v-else class="h-5 w-5" />
@@ -18,7 +18,7 @@
 <script setup>
 import { computed } from 'vue';
 import { Check, PlusCircle, RotateCcw } from 'lucide-vue-next';
-import SignalLight from '../SignalLight.vue';
+import SignalRail from '../SignalRail.vue';
 
 const props = defineProps({
   song: { type: Object, required: true },

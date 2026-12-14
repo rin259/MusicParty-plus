@@ -55,8 +55,8 @@ defineExpose({ sample });
   border-radius:inherit;
   transition:transform 145ms var(--mp-settle);
 }
-.optic[style] { transition-duration:50ms; }
-.mp-seek-lens .optic { background:rgb(var(--surface-1)); }
+.optic[style*="transform"] { transition-duration:50ms; }
+.mp-seek-lens .optic:not([data-lens-ready]) { background:rgb(var(--surface-1)); }
 .mp-seek-lens::after {
   content:'';
   position:absolute;

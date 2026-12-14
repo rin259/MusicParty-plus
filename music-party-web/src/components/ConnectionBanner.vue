@@ -12,7 +12,8 @@
             ? 'border-medical-300 bg-surface-1 text-medical-600'
             : 'border-danger/50 bg-danger-bg text-danger'"
       >
-        <SignalLight :fault="!reconnecting" :active="reconnecting" :tick="reconnecting" />
+        <SignalRail v-if="reconnecting" active />
+        <SignalLight v-else fault />
         <span>{{ reconnecting ? 'RECONNECTING…' : 'CONNECTION LOST' }}</span>
         <span v-if="!reconnecting" class="text-medical-500">{{ offlineSeconds }}s</span>
       </div>
@@ -23,6 +24,7 @@
 <script setup>
 import { computed, onUnmounted, ref, watch } from 'vue';
 import SignalLight from './SignalLight.vue';
+import SignalRail from './SignalRail.vue';
 import { usePlayerStore } from '../stores/player';
 import { useRoomStore } from '../stores/room';
 

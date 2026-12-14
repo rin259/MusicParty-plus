@@ -48,7 +48,7 @@ async function submit() {
       </p>
       <p v-if="error" role="alert" class="text-sm text-danger">{{ error }}</p>
       <div class="flex flex-wrap gap-2">
-        <button v-if="!done" type="button" :disabled="busy" class="min-h-11 bg-accent px-4 text-sm font-bold text-accent-fg hover:bg-accent-hover disabled:opacity-60" @click="submit">{{ busy ? '处理中…' : title }}</button>
+        <button v-if="!done" type="button" :disabled="busy" :aria-busy="busy" class="min-h-11 bg-accent px-4 text-sm font-bold text-accent-fg hover:bg-accent-hover disabled:opacity-60" @click="submit">{{ busy ? '处理中…' : title }}</button>
         <a :href="roomLink" class="inline-flex min-h-11 items-center border border-medical-200 px-4 text-sm text-medical-700 hover:bg-medical-100">{{ room ? '打开房间' : '返回首页' }}</a>
       </div>
     </section>

@@ -34,7 +34,7 @@
 
           <button
               @click="handleVerify"
-              :disabled="loading"
+              :disabled="loading" :aria-busy="loading"
               class="w-full min-h-11 bg-surface-strong hover:bg-accent hover:text-accent-fg text-white py-2 font-bold text-sm transition-all duration-300 flex items-center justify-center gap-2 group disabled:opacity-50"
           >
             <Loader2 v-if="loading" class="w-4 h-4 animate-spin" />

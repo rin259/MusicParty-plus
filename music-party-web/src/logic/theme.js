@@ -128,6 +128,7 @@ export const APPEARANCES = {
 };
 export const APPEARANCE_IDS = Object.keys(APPEARANCES);
 export const DEFAULT_APPEARANCE = {
+    glassTransparency: 20,
     version: 1, mode: 'system', source: 'manual', appearance: 'standard', accent: '#f97316',
     light: { background: '#f9fafb', surface: '#ffffff' },
     dark: { background: '#0e1116', surface: '#161a22' },
@@ -187,6 +188,10 @@ export function normalizeAppearance(raw = {}, { strict = false } = {}) {
         return parsed || fallback;
     };
     const result = { version: 1, mode, source, appearance, accent: color(raw.accent, DEFAULT_APPEARANCE.accent) };
+    const transparency = raw.glassTransparency;
+    const valid = Number.isInteger(transparency) && transparency >= 0 && transparency <= 60;
+    if (strict && transparency !== undefined && !valid) throw new Error('玻璃透明度须为 0 到 60 的整数');
+    result.glassTransparency = valid ? transparency : DEFAULT_APPEARANCE.glassTransparency;
     for (const name of ['light', 'dark']) {
         result[name] = {};
         for (const key of ['background', 'surface']) result[name][key] = color(raw[name]?.[key], DEFAULT_APPEARANCE[name][key]);

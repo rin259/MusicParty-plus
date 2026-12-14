@@ -3,6 +3,59 @@ import { createServer } from 'vite';
 import { chromium } from 'playwright';
 import { createMockRoomPlugin } from '../scripts/bedside-preview.mjs';
 
+// Probe the browser's actual composited output, including content unknown to the renderer.
+async function checkBackdrop(card) {
+  await card.evaluate(async el => {
+    for (let node = el; node; node = node.parentElement) {
+      await Promise.all(node.getAnimations().filter(a => a.animationName === 'mp-panel-in').map(a => a.finished));
+    }
+  });
+  await card.evaluate(el => {
+    const stripe = document.createElement('div');
+    stripe.style.cssText = `position:absolute;pointer-events:none;left:${el.offsetLeft}px;top:${el.offsetTop}px;width:${el.offsetWidth}px;height:${el.offsetHeight}px;background:repeating-linear-gradient(90deg,red 0 5px,blue 5px 10px)`;
+    el.before(stripe);
+    el.style.setProperty('--glass-face', '.4');
+  });
+  const capture = async () => {
+    await card.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))));
+    return (await card.screenshot()).toString('base64');
+  };
+  const start = await capture();
+  await card.evaluate(el => { el.previousSibling.style.backgroundPosition = '5px'; });
+  const moved = await capture();
+  const bend = await card.evaluate(el => {
+    const bend = el.style.getPropertyValue('--mp-bend');
+    el.style.setProperty('--mp-bend', 'none');
+    return bend;
+  });
+  const flat = await capture();
+  const differences = await card.evaluate(async (el, { bend, frames }) => {
+    el.previousSibling.remove();
+    el.style.removeProperty('--glass-face');
+    el.style.setProperty('--mp-bend', bend);
+    const [a,b,c] = await Promise.all(frames.map(async frame => {
+      const img = new Image();
+      img.src = `data:image/png;base64,${frame}`;
+      await img.decode();
+      const ctx = new OffscreenCanvas(img.width, img.height).getContext('2d');
+      ctx.drawImage(img, 0, 0);
+      return ctx.getImageData(0, 0, img.width, img.height);
+    }));
+    const delta = (first, second, x) => {
+      let sum = 0;
+      for (let y = 14; y < a.height - 14; y++) {
+        const i = (a.width * y + x) * 4;
+        sum += Math.abs(first.data[i] - second.data[i]);
+      }
+      return sum / (a.height - 28);
+    };
+    // Fractional card widths can land a single sample on the same stripe.
+    const rim = [0,1,2,3,4].reduce((sum,x) => sum + delta(b,c,x), 0) / 5;
+    return [delta(a,b,18), delta(b,c,18), rim];
+  }, { bend, frames: [start,moved,flat] });
+  assert.ok(differences[0] > 50 && differences[1] < 10 && differences[2] > 30, `live centre, stable centre, bent edge: ${differences}`);
+}
+
 const server = await createServer({
   plugins: [createMockRoomPlugin()],
   server: { host: '127.0.0.1', port: 0, open: false, proxy: {} }
@@ -62,6 +115,7 @@ try {
       assert.equal(state.blur, 'none');
       if (fallback) assert.match(state.background, /^rgb\(/);
       else assert.ok(state.pixel > 0, 'a real refracted edge must reach the card');
+      if (width === 1440) await checkBackdrop(card);
     }
     const volume = page.locator('input.mp-range[aria-label="音量"]:visible').first();
     const track = await volume.boundingBox();

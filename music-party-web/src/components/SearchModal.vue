@@ -155,7 +155,7 @@
                   <span class="text-xs font-bold truncate flex-1 text-medical-900">{{ user.name }}</span>
                 </button>
               </div>
-              <div v-if="isSearchingUser" class="flex items-center justify-center gap-1.5 py-2"><SignalLight active tick /><span class="font-mono text-[10px] text-accent-text">SEARCHING_USERS</span></div>
+              <div v-if="isSearchingUser" class="flex items-center justify-center gap-1.5 py-2"><SignalRail active /><span class="font-mono text-[10px] text-accent-text">SEARCHING_USERS</span></div>
             </div>
 
             <!-- 已绑定：歌单列表 -->
@@ -179,14 +179,14 @@
                     :disabled="refreshState.active"
                     class="w-full min-h-11 flex items-center justify-center gap-2 border border-medical-200 bg-surface-1 font-mono text-[10px] tracking-[0.12em] text-medical-600 hover:border-accent hover:text-accent-text transition-colors disabled:opacity-60"
                 >
-                  <SignalLight v-if="refreshState.active" active tick />
+                  <SignalRail v-if="refreshState.active" active />
                   <RefreshCw v-else class="w-3.5 h-3.5" />
                   <span>{{ refreshState.active ? (refreshState.target ? `REFRESH ${refreshState.done}/${refreshState.target}` : 'REFRESHING...') : 'REFRESH LIST' }}</span>
                 </button>
               </div>
 
               <div v-if="isPlaylistsLoading && !playlists.length" class="px-2 py-4 font-mono text-[9px] tracking-[0.14em] text-medical-500">
-                <div class="flex items-center gap-1.5"><SignalLight active tick /><span class="text-accent-text">LOADING PLAYLISTS</span></div>
+                <div class="flex items-center gap-1.5"><SignalRail active /><span class="text-accent-text">LOADING PLAYLISTS</span></div>
                 <SignalRail active variant="sweep" class="mt-1.5" />
               </div>
 
@@ -208,20 +208,20 @@
           <!-- 移动端返回条 -->
           <div class="md:hidden flex items-center gap-2 p-2 bg-surface-1 border-b border-medical-200 flex-shrink-0">
             <button v-if="supportsPlaylists" @click="mobileView = 'playlists'" class="flex items-center justify-center w-11 h-11 -ml-1 text-medical-500 hover:text-medical-900" aria-label="返回歌单"><ArrowLeft class="w-5 h-5" /></button>
-            <span class="font-bold text-sm text-medical-800">{{ albumSearchMode ? 'ALBUM SEARCH' : (listMode === 'search' ? 'SEARCH RESULTS' : 'PLAYLIST DETAILS') }}</span>
+            <span :key="listMode" class="mp-lock font-bold text-sm text-medical-800">{{ albumSearchMode ? 'ALBUM SEARCH' : (listMode === 'search' ? 'SEARCH RESULTS' : 'PLAYLIST DETAILS') }}</span>
           </div>
 
           <div ref="contentScrollRef" @scroll="onContentScroll" class="flex-1 overflow-y-auto p-2 md:p-4">
             <div v-if="loading && songs.length === 0 && albums.length === 0" class="py-10 text-center font-mono text-[10px] tracking-[0.14em]">
               <div class="flex items-center justify-center gap-1.5 text-accent-text">
-                <SignalLight active tick />
+                <SignalRail active />
                 <span>> LOADING DATA STREAM...</span>
               </div>
               <SignalRail active variant="sweep" class="mx-auto mt-2 w-40" />
             </div>
 
             <!-- 专辑搜索结果 -->
-            <div v-else-if="listMode === 'album-search'" class="space-y-1">
+            <div v-else-if="listMode === 'album-search'" class="mp-panel-in space-y-1">
               <div v-if="albums.length === 0" class="text-center py-10 text-medical-500 text-xs font-mono">NO ALBUMS FOUND / 换个专辑名试试</div>
               <button v-for="album in albums" :key="album.id" @click="handleSelectAlbum(album)" class="w-full min-h-14 flex items-center p-3 border border-transparent transition-all bg-surface-1 hover:border-medical-300 hover:shadow-sm cursor-pointer group text-left">
                 <div class="w-10 h-10 bg-medical-200 flex-shrink-0 overflow-hidden mr-3"><CoverImage :src="album.coverUrl" class="w-full h-full" /></div>
@@ -234,7 +234,7 @@
             </div>
 
             <!-- 专辑内歌曲列表 -->
-            <div v-else-if="listMode === 'album' && currentAlbumId">
+            <div v-else-if="listMode === 'album' && currentAlbumId" class="mp-panel-in">
               <div class="mb-4 p-4 bg-surface-1 border border-medical-200 shadow-sm">
                 <div class="flex justify-between items-center gap-3">
                   <div class="min-w-0">
@@ -263,7 +263,7 @@
             </div>
 
             <!-- 歌单操作头 -->
-            <div v-else-if="currentPlaylistId && listMode === 'playlist'" class="mb-4 p-4 bg-surface-1 border border-medical-200 shadow-sm">
+            <div v-else-if="currentPlaylistId && listMode === 'playlist'" class="mp-panel-in mb-4 p-4 bg-surface-1 border border-medical-200 shadow-sm">
               <div class="flex justify-between items-center gap-3">
                 <div class="min-w-0">
                   <div class="text-xs font-sans text-medical-500">用户歌单</div>
@@ -351,13 +351,13 @@
 
             <!-- 加载更多 / 结束 -->
             <div v-if="listMode === 'search' && !albumSearchMode" class="py-4 text-center">
-              <div v-if="(loading || isLoadingMoreSearch) && songs.length > 0" class="flex items-center justify-center gap-1.5 font-mono text-[9px] tracking-[0.14em] text-accent-text"><SignalLight active tick />LOADING MORE</div>
+              <div v-if="(loading || isLoadingMoreSearch) && songs.length > 0" class="flex items-center justify-center gap-1.5 font-mono text-[9px] tracking-[0.14em] text-accent-text"><SignalRail active />LOADING MORE</div>
               <div v-else-if="platform !== 'all' && !hasMoreSearch && songs.length > 0" class="text-xs font-mono text-medical-500">-- END OF RESULTS --</div>
             </div>
 
             <!-- 加载更多 -->
             <div v-if="listMode === 'playlist' && !loading" class="py-4 text-center">
-              <div v-if="isLoadingMore" class="flex items-center justify-center gap-1.5 font-mono text-[9px] tracking-[0.14em] text-accent-text"><SignalLight active tick />LOADING MORE</div>
+              <div v-if="isLoadingMore" class="flex items-center justify-center gap-1.5 font-mono text-[9px] tracking-[0.14em] text-accent-text"><SignalRail active />LOADING MORE</div>
               <div v-else-if="!hasMore && songs.length > 0" class="text-xs font-mono text-medical-500">-- END OF PLAYLIST --</div>
             </div>
           </div>
@@ -376,7 +376,6 @@ import { usePlaylistLogic } from '../composables/usePlaylistLogic';
 import { useAlbumLogic } from '../composables/useAlbumLogic';
 import { X, Search, ListPlus, ArrowLeft, ChevronRight, ExternalLink, Disc, RefreshCw } from 'lucide-vue-next';
 import CoverImage from './CoverImage.vue';
-import SignalLight from './SignalLight.vue';
 import SignalRail from './SignalRail.vue';
 import SourceBus from './SourceBus.vue';
 import AddButton from './search/AddButton.vue';
