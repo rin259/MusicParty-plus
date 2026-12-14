@@ -1,14 +1,14 @@
 <template>
-  <dialog ref="dialog" class="account-panel mp-scroll border border-medical-200 bg-surface-1 text-medical-900" aria-labelledby="account-title" @cancel.prevent="close" @close="close">
-    <header class="flex items-center justify-between gap-4 border-b border-medical-200 px-4 py-3 sm:px-6">
+  <dialog ref="dialog" class="account-panel mp-scroll border border-medical-200 bg-surface-1 text-medical-900" aria-labelledby="account-title" @cancel.prevent="close" @keydown.esc.stop>
+    <header class="sticky top-0 z-10 flex items-center justify-between gap-3 border-b border-medical-200 bg-surface-1 px-3 py-2 sm:px-6 sm:py-3">
       <div class="min-w-0">
         <h2 id="account-title" class="truncate text-lg font-bold">{{ account.profile?.name || titles[mode] }}</h2>
         <p v-if="account.profile" class="truncate text-xs text-medical-600">@{{ account.profile.username }}</p>
       </div>
-      <button type="button" class="account-button shrink-0" aria-label="关闭账号" @click="close"><X class="h-4 w-4" /></button>
+      <button type="button" class="account-button account-icon shrink-0" aria-label="关闭账号" @click="close"><X class="h-4 w-4" aria-hidden="true" /></button>
     </header>
 
-    <div class="space-y-4 p-4 sm:p-6">
+    <div class="account-body space-y-4 p-3 sm:p-6">
       <SignalRail v-if="busy || loading" active variant="sweep" />
       <p v-if="error" role="alert" class="border border-danger/40 bg-danger-bg p-3 text-sm text-danger">{{ error }}</p>
       <p v-if="notice" role="status" class="border border-medical-200 p-3 text-sm">{{ notice }}</p>
@@ -37,60 +37,72 @@
       </form>
 
       <template v-else>
-        <nav class="grid grid-cols-3 gap-1 border-b border-medical-200 pb-2" aria-label="账号设置">
-          <button v-for="item in tabs" :key="item.key" type="button" class="account-button" :aria-current="tab === item.key ? 'page' : undefined" @click="tab = item.key">{{ item.label }}</button>
+        <nav class="account-tabs border-b border-medical-200" aria-label="账号设置">
+          <button v-for="item in tabs" :key="item.key" type="button" :aria-current="tab === item.key ? 'page' : undefined" @click="tab = item.key">{{ item.label }}</button>
         </nav>
 
-        <div v-if="tab === 'listening'" class="space-y-5">
-          <div class="account-period grid grid-cols-4" aria-label="统计范围">
-            <button v-for="range in ranges" :key="range.days" type="button" class="account-button account-range" :aria-pressed="days === range.days && !date" @click="days = range.days; date = ''">{{ range.label }}</button>
+        <div v-if="tab === 'listening'" class="space-y-4">
+          <div class="account-period" role="group" aria-label="统计范围">
+            <button v-for="range in ranges" :key="range.days" type="button" :aria-pressed="days === range.days && !date" @click="days = range.days; date = ''">{{ range.label }}</button>
           </div>
-          <div class="border-y border-medical-200">
-          <dl v-if="summary" class="account-metrics grid grid-cols-[1.4fr_1fr_1fr] divide-x divide-medical-200">
-            <div><dt>聆听时长</dt><dd class="text-accent-text">{{ duration(summary.milliseconds) }}</dd></div>
-            <div><dt>有效播放</dt><dd>{{ summary.plays.toLocaleString() }}</dd></div>
-            <div><dt>不同歌曲</dt><dd>{{ summary.tracks.toLocaleString() }}</dd></div>
-          </dl>
-          <div class="flex flex-wrap items-center justify-between gap-x-3 border-t border-medical-200 text-xs text-medical-600">
-            <p class="py-2"><span class="mr-1.5 inline-block size-1.5" :class="account.profile.recordingSince ? 'bg-accent' : 'bg-medical-400'"></span>{{ account.profile.recordingSince ? `记录中 · ${dateOnly(account.profile.recordingSince)} 起` : '记录已关闭 · 仅你可见' }}</p>
-            <button type="button" class="account-text-button" :disabled="busy" @click="toggleRecording">{{ account.profile.recordingSince ? '暂停记录' : '开启记录' }}</button>
-          </div>
-          </div>
-          <div v-if="trend.length" aria-label="每日聆听时长" class="flex min-w-0 items-end gap-1 border-b border-medical-200 pt-1">
-            <button v-for="point in trend" :key="point.day" type="button" class="group flex min-h-14 min-w-0 flex-1 flex-col items-center justify-end" :title="`${point.day} · ${duration(point.ms)}`" :aria-label="`${point.day}，${duration(point.ms)}`" @click="date = point.day">
-              <span class="block w-full max-w-5 bg-accent group-hover:bg-accent-hover" :style="{ height: `${Math.max(1, 42 * point.ms / maxTrend)}px` }"></span>
-            </button>
-          </div>
+           <div class="divide-y divide-medical-200 border-y border-medical-200" :aria-busy="loading">
+             <dl class="account-metrics">
+               <div><dt>聆听时长</dt><dd class="text-accent-text">{{ summary ? duration(summary.milliseconds) : '—' }}</dd></div>
+               <div><dt>有效播放</dt><dd>{{ summary ? summary.plays.toLocaleString() : '—' }}</dd></div>
+               <div><dt>不同歌曲</dt><dd>{{ summary ? summary.tracks.toLocaleString() : '—' }}</dd></div>
+             </dl>
+             <div class="flex flex-wrap items-center justify-between gap-x-3 text-xs text-medical-600">
+               <p class="py-1"><span class="mr-1.5 inline-block size-1.5" :class="account.profile.recordingSince ? 'bg-accent' : 'bg-medical-400'" aria-hidden="true"></span>{{ account.profile.recordingSince ? `记录中 · ${dateOnly(account.profile.recordingSince)} 起` : '记录已关闭 · 仅你可见' }}</p>
+               <button type="button" class="account-text-button" :disabled="busy" @click="toggleRecording">{{ account.profile.recordingSince ? '暂停记录' : '开启记录' }}</button>
+             </div>
+           </div>
+           <section v-if="trend.length" aria-labelledby="listening-trend" class="min-w-0">
+             <h3 id="listening-trend" class="mb-1 text-xs font-medium text-medical-700">每日聆听时长</h3>
+             <div class="account-trend border-b border-medical-200" role="group" aria-labelledby="listening-trend">
+               <button v-for="point in trend" :key="point.day" type="button" class="group" :title="`${point.day} · ${duration(point.ms)}`" :aria-label="`${point.day}，${duration(point.ms)}`" :aria-pressed="date === point.day" @click="date = point.day; dateFilter?.focus()">
+                 <span class="block w-full max-w-5 bg-accent group-hover:bg-accent-hover" :style="{ height: `${Math.max(1, 42 * point.ms / maxTrend)}px` }" aria-hidden="true"></span>
+                 <span class="font-mono text-xs tabular-nums" aria-hidden="true">{{ point.day.slice(5) }}</span>
+               </button>
+             </div>
+           </section>
           <div v-if="summary?.songs.length" class="space-y-2">
-            <label class="flex items-center justify-between gap-2 text-sm font-bold">排行榜<select v-model="order" class="account-input"><option value="time">按时长</option><option value="count">按次数</option></select></label>
-            <div class="grid gap-3 sm:grid-cols-2">
+             <div class="flex flex-wrap items-center justify-between gap-2"><h3 class="text-sm font-bold">排行榜</h3><select v-model="order" class="account-input" aria-label="排行榜排序"><option value="time">按时长</option><option value="count">按次数</option></select></div>
+             <div class="account-ranks grid gap-3">
               <section v-for="rank in ranks" :key="rank.label" class="min-w-0 border-t border-medical-200 py-2">
-                <h3 class="text-xs font-bold text-medical-700">{{ rank.label }}</h3>
-                <button v-for="(item, index) in rank.rows" :key="index" type="button" class="flex min-h-10 w-full items-center justify-between gap-2 text-left text-sm hover:text-accent-text" @click="queryDraft = item.label; searchHistory()">
-                  <span class="truncate">{{ item.label }}</span><span class="shrink-0 font-mono text-xs">{{ order === 'count' ? `${item.count} 次` : duration(item.milliseconds) }}</span>
+                 <h4 class="text-xs font-bold text-medical-700">{{ rank.label }}</h4>
+                 <button v-for="(item, index) in rank.rows" :key="index" type="button" class="account-rank-row text-left text-sm hover:text-accent-text" @click="queryDraft = item.label; searchHistory()">
+                   <span class="truncate" :title="item.label">{{ item.label }}</span><span class="break-words text-right font-mono text-xs tabular-nums">{{ order === 'count' ? `${item.count.toLocaleString()} 次` : duration(item.milliseconds) }}</span>
                 </button>
               </section>
             </div>
           </div>
           <section class="space-y-2" aria-labelledby="listening-history">
-          <h3 id="listening-history" class="text-sm font-bold">播放记录</h3>
-          <form class="flex flex-wrap gap-2" @submit.prevent="searchHistory">
-            <div class="flex min-w-0 flex-[1_1_10rem]">
-              <input v-model="queryDraft" class="account-input w-full min-w-0" maxlength="100" type="search" placeholder="歌曲或歌手" aria-label="搜索聆听记录" />
-              <button class="account-button -ml-px shrink-0" aria-label="搜索"><Search class="size-4" /></button>
-            </div>
-            <input v-model="date" class="account-input min-w-0" type="date" aria-label="按日期筛选记录" />
-            <button v-if="date" type="button" class="account-button" @click="date = ''">清除日期</button>
-          </form>
-          <p v-if="summary && !history.length" class="py-3 text-sm text-medical-600">{{ query || date ? '没有符合条件的记录。' : account.profile.recordingSince ? '听过的歌曲会出现在这里。' : '开启记录后，听过的歌曲会出现在这里。' }}</p>
-          <ul class="divide-y divide-medical-200">
-            <li v-for="item in history" :key="item.playback" class="flex min-w-0 items-center gap-1 py-2">
-              <div class="min-w-0 flex-1"><div class="truncate text-sm font-bold">{{ item.title }}</div><p class="truncate text-xs text-medical-600">{{ item.artists }} · {{ dateTime(item.at) }} · {{ duration(item.milliseconds) }}</p></div>
-              <button v-if="room.entered" type="button" class="account-button shrink-0" :aria-label="`点歌 ${item.title}`" @click="requeue(item)"><ListPlus class="size-4" /></button>
-              <button type="button" class="account-button shrink-0" :aria-label="`删除 ${item.title} 的记录`" @click="confirm = item.playback"><Trash2 class="size-4" /></button>
-            </li>
-          </ul>
-          <button v-if="summary?.more" type="button" class="account-button" :disabled="loading" @click="loadHistory(true)">更多记录</button>
+            <h3 id="listening-history" class="text-sm font-bold">播放记录</h3>
+            <form class="account-filters" @submit.prevent="searchHistory">
+              <div class="grid min-w-0 grid-cols-[minmax(0,1fr)_auto]">
+                <input v-model="queryDraft" class="account-input w-full min-w-0" maxlength="100" type="search" placeholder="歌曲或歌手" aria-label="搜索聆听记录" />
+                <button class="account-button account-icon" aria-label="搜索"><Search class="size-4" aria-hidden="true" /></button>
+              </div>
+              <div class="grid min-w-0 grid-cols-[minmax(0,1fr)_auto]">
+                <input ref="dateFilter" v-model="date" class="account-input w-full min-w-0" type="date" aria-label="按日期筛选记录" />
+                <button v-if="date" type="button" class="account-button account-icon" aria-label="清除日期" title="清除日期" @click="date = ''"><X class="size-4" aria-hidden="true" /></button>
+              </div>
+            </form>
+            <p v-if="summary && !history.length" class="py-3 text-sm text-medical-600">{{ query || date ? '没有符合条件的记录。' : account.profile.recordingSince ? '听过的歌曲会出现在这里。' : '开启记录后，听过的歌曲会出现在这里。' }}</p>
+            <ul class="divide-y divide-medical-200">
+              <li v-for="item in history" :key="item.playback" class="account-history-row py-2">
+                <div class="min-w-0">
+                  <div class="account-track-title text-sm font-bold" :title="item.title">{{ item.title }}</div>
+                  <p v-if="item.artists" class="truncate text-xs text-medical-600" :title="item.artists">{{ item.artists }}</p>
+                </div>
+                <div class="account-history-actions flex gap-1">
+                  <button v-if="room.entered" type="button" class="account-button account-icon" :aria-label="`点歌 ${item.title}`" @click="requeue(item)"><ListPlus class="size-4" aria-hidden="true" /></button>
+                  <button type="button" class="account-button account-icon" :aria-label="`删除 ${item.title} 的记录`" @click="confirm = item.playback"><Trash2 class="size-4" aria-hidden="true" /></button>
+                </div>
+                <p class="account-history-meta flex flex-wrap gap-x-2 text-xs text-medical-600"><time :datetime="new Date(item.at).toISOString()">{{ dateTime(item.at) }}</time><span>{{ duration(item.milliseconds) }}</span></p>
+              </li>
+            </ul>
+            <button v-if="summary?.more" type="button" class="account-button" :disabled="loading || busy" @click="loadHistory(true)">更多记录</button>
           </section>
           <div class="flex flex-wrap justify-between gap-2 border-t border-medical-200">
             <a class="account-text-button" :href="`${listeningPath}/export`" download>导出记录</a>
@@ -103,7 +115,7 @@
           <ul class="divide-y divide-medical-200">
             <li v-for="device in devices" :key="device.id" class="flex items-center justify-between gap-2 py-2">
               <div class="min-w-0"><p class="truncate text-sm font-bold">{{ device.name }}{{ device.current ? ' · 当前设备' : '' }}</p><p class="text-xs text-medical-600">最近活动 {{ dateTime(device.seen) }}</p></div>
-              <button v-if="!device.current" type="button" class="account-button shrink-0" :disabled="busy" @click="revoke(device.id)">退出</button>
+              <button v-if="!device.current" type="button" class="account-button shrink-0" :aria-label="`退出设备：${device.name}`" :disabled="busy" @click="revoke(device.id)">退出</button>
             </li>
           </ul>
           <button v-if="devices.some(item => !item.current)" type="button" class="account-button" :disabled="busy" @click="revoke('others')">退出其他设备</button>
@@ -131,14 +143,14 @@
 
       <div v-if="confirm" class="sticky bottom-0 space-y-2 border border-danger/40 bg-surface-1 p-3 text-sm" role="group" aria-label="确认删除聆听记录">
         <p>{{ confirm === 'history' ? '清空你的全部聆听记录？此操作无法撤销。' : '删除这次聆听记录？相关统计也会更新。' }}</p>
-        <div class="flex gap-2"><button type="button" class="account-button" @click="confirm = null">取消</button><button type="button" class="account-button text-danger" :disabled="busy" @click="erase">确认删除</button></div>
+        <div class="flex flex-wrap gap-2"><button ref="cancelDeletion" type="button" class="account-button" @click="confirm = null">取消</button><button type="button" class="account-button text-danger" :disabled="busy" @click="erase">确认删除</button></div>
       </div>
     </div>
   </dialog>
 </template>
 
 <script setup>
-import { computed, ref, watch } from 'vue';
+import { computed, onBeforeUnmount, ref, watch } from 'vue';
 import { ListPlus, Search, Trash2, X } from 'lucide-vue-next';
 import client from '../api/client';
 import { accountPath, useAccountStore } from '../stores/account';
@@ -170,10 +182,12 @@ const devices = ref([]);
 const history = ref([]);
 const days = ref(30);
 const date = ref('');
+const dateFilter = ref(null);
 const order = ref('time');
 const query = ref('');
 const queryDraft = ref('');
 const confirm = ref(null);
+const cancelDeletion = ref(null);
 const listeningPath = `${accountPath}/listening`;
 const titles = { login: '登录', register: '创建账号', recover: '找回账号' };
 const tabs = [{ key: 'listening', label: '我的聆听' }, { key: 'devices', label: '设备' }, { key: 'profile', label: '账号设置' }];
@@ -190,6 +204,17 @@ const duration = ms => {
   return minutes ? `${minutes} 分` : `${Math.floor(ms / 1000)} 秒`;
 };
 let requestId = 0;
+let historyRequest;
+let deletionTrigger;
+
+watch(confirm, (value) => {
+  if (value) {
+    deletionTrigger = document.activeElement;
+    cancelDeletion.value?.focus();
+  } else if (dialog.value?.open && deletionTrigger?.isConnected) {
+    deletionTrigger.focus({ preventScroll: true });
+  }
+}, { flush: 'post' });
 
 function close() {
   account.close();
@@ -233,21 +258,37 @@ function signIn() {
 function savedRecovery() { recoveryCode.value = ''; account.continueAction(); }
 
 async function loadHistory(append = false) {
+  historyRequest?.abort();
+  const controller = new AbortController();
+  historyRequest = controller;
   const id = ++requestId;
   loading.value = true;
+  error.value = '';
   try {
-    const result = await client.get(listeningPath, { params: { days: days.value, date: date.value || undefined,
+    const result = await client.get(listeningPath, { signal: controller.signal, params: { days: days.value, date: date.value || undefined,
       query: query.value, order: order.value, zone: Intl.DateTimeFormat().resolvedOptions().timeZone, offset: append ? history.value.length : 0 } });
     if (id !== requestId) return;
     summary.value = result;
     history.value = append ? [...history.value, ...result.history] : result.history;
-  } catch (failure) { if (id === requestId) error.value = message(failure); }
+  } catch (failure) {
+    if (id !== requestId || controller.signal.aborted) return;
+    if (!append) {
+      summary.value = null;
+      history.value = [];
+    }
+    error.value = message(failure);
+  }
   finally { if (id === requestId) loading.value = false; }
 }
 
 async function loadDevices() {
-  try { devices.value = await client.get(`${accountPath}/devices`); }
-  catch (failure) { error.value = message(failure); }
+  const session = account.sessionId;
+  try {
+    const result = await client.get(`${accountPath}/devices`);
+    if (account.opened && account.sessionId === session) devices.value = result;
+  } catch (failure) {
+    if (account.opened && account.sessionId === session && tab.value === 'devices') error.value = message(failure);
+  }
 }
 
 function toggleRecording() {
@@ -309,29 +350,47 @@ watch(() => account.opened, open => {
     tab.value = account.initialTab;
     name.value = account.profile?.name || '';
     dialog.value.showModal();
+    dialog.value.scrollTop = 0;
   } else if (!open) {
     if (dialog.value.open) dialog.value.close();
     requestId++;
+    historyRequest?.abort();
     loading.value = false;
     password.value = current.value = code.value = error.value = notice.value = '';
     recoveryCode.value = '';
+    visiblePassword.value = false;
     confirm.value = null;
   }
 }, { flush: 'post' });
 
 watch(() => account.profile?.id, () => {
   requestId++;
+  historyRequest?.abort();
+  loading.value = false;
   summary.value = null;
   history.value = devices.value = [];
   name.value = account.profile?.name || '';
   tab.value = 'listening';
+  days.value = 30;
+  date.value = query.value = queryDraft.value = '';
+  order.value = 'time';
+  confirm.value = null;
 });
 
-watch([() => account.opened, () => account.profile?.id, tab, days, date, query, order], () => {
+watch([() => account.opened, () => account.profile?.id, tab], () => {
   if (!account.opened || !account.profile) return;
-  if (tab.value === 'listening') loadHistory();
+  if (tab.value !== 'listening') {
+    requestId++;
+    historyRequest?.abort();
+    loading.value = false;
+    confirm.value = null;
+  }
   if (tab.value === 'devices') loadDevices();
 });
+watch([() => account.opened, () => account.profile?.id, tab, days, date, query, order], () => {
+  if (account.opened && account.profile && tab.value === 'listening') loadHistory();
+});
+onBeforeUnmount(() => historyRequest?.abort());
 </script>
 
 <style scoped>
@@ -340,9 +399,13 @@ watch([() => account.opened, () => account.profile?.id, tab, days, date, query, 
   max-height: calc(100dvh - var(--inset-top) - var(--inset-bottom) - 1.5rem);
   margin-block: auto;
   inset-block: var(--inset-top) var(--inset-bottom);
+  inset-inline: var(--inset-left) var(--inset-right);
   overscroll-behavior: contain;
+  scroll-padding-block-start: 4.75rem;
   color-scheme: inherit;
 }
+.account-body { container: account-body / inline-size; }
+.account-panel[open] > header { animation: none; }
 .account-panel::backdrop { background: rgb(var(--scrim) / .58); }
 .account-label { display: grid; gap: .3rem; font-size: .875rem; font-weight: 600; }
 .account-input, .account-label input, .account-button {
@@ -354,14 +417,62 @@ watch([() => account.opened, () => account.profile?.id, tab, days, date, query, 
 }
 .account-label input { width: 100%; font-size: 1rem; font-weight: 400; }
 .account-button { display: inline-flex; align-items: center; justify-content: center; text-align: center; }
-.account-range { padding-inline: .2rem; white-space: nowrap; font-size: .75rem; }
-.account-period { border: 1px solid rgb(var(--medical-200)); }
-.account-period button { border: 0; min-height: 2.75rem; }
-.account-period button + button { border-left: 1px solid rgb(var(--medical-200)); }
-.account-period button[aria-pressed='true'] { box-shadow: inset 0 -2px rgb(var(--accent)); background: rgb(var(--accent) / .07); }
-.account-metrics > div { min-width: 0; padding: .8rem .6rem; }
+.account-icon { width: 2.75rem; padding: 0; }
+.account-filters .account-icon { border-inline-start: 0; }
+.account-period, .account-tabs { display: grid; }
+.account-tabs { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.account-period { grid-template-columns: repeat(4, minmax(0, 1fr)); border: 1px solid rgb(var(--medical-200)); }
+.account-period button, .account-tabs button {
+  position: relative;
+  min-height: 2.75rem;
+  padding: .35rem .15rem;
+  font-size: .8125rem;
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+}
+.account-period button { font-size: .75rem; }
+.account-period button + button { border-inline-start: 1px solid rgb(var(--medical-200)); }
+.account-period button:hover, .account-tabs button:hover, .account-trend button:hover { background: rgb(var(--medical-100)); }
+.account-period button[aria-pressed='true'], .account-tabs button[aria-current], .account-trend button[aria-pressed='true'] {
+  color: rgb(var(--accent-text));
+  background: rgb(var(--accent) / .05);
+}
+.account-period button[aria-pressed='true']::after, .account-tabs button[aria-current]::after {
+  content: '';
+  position: absolute;
+  inset: auto .3rem 0;
+  border-bottom: 2px solid currentColor;
+  pointer-events: none;
+}
+.account-panel :is(button, a, input, select):focus-visible { outline-offset: -3px; }
+.account-metrics { display: grid; }
+.account-metrics > div { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.65fr); align-items: baseline; gap: .5rem; min-width: 0; padding: .55rem .1rem; }
+.account-metrics > div + div { border-block-start: 1px solid rgb(var(--medical-200)); }
 .account-metrics dt { color: rgb(var(--medical-600)); font-size: .75rem; }
-.account-metrics dd { margin: .2rem 0 0; font-weight: 700; font-variant-numeric: tabular-nums; line-height: 1.15; }
+.account-metrics dd { margin: 0; text-align: end; overflow-wrap: anywhere; font-weight: 700; font-variant-numeric: tabular-nums; line-height: 1.25; }
+.account-trend { display: flex; gap: .125rem; overflow-x: auto; overscroll-behavior-inline: contain; }
+.account-trend button { display: flex; flex: 1 0 2.75rem; flex-direction: column; align-items: center; justify-content: end; gap: .25rem; min-height: 4.25rem; padding: .3rem .2rem; }
+.account-filters { display: grid; gap: .5rem; }
+.account-rank-row { display: grid; grid-template-columns: minmax(0, 1fr) fit-content(50%); align-items: center; width: 100%; min-height: 2.75rem; gap: .5rem; }
+.account-history-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; column-gap: .375rem; row-gap: .25rem; }
+.account-history-actions { grid-column: 2; grid-row: 1 / span 2; }
+.account-track-title { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; overflow-wrap: anywhere; }
+.account-history-meta { min-width: 0; overflow-wrap: anywhere; }
+@container account-body (max-width: 12rem) {
+  .account-period { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .account-period button:nth-child(3) { border-inline-start: 0; }
+  .account-period button:nth-child(n+3) { border-block-start: 1px solid rgb(var(--medical-200)); }
+}
+@container account-body (min-width: 23rem) {
+  .account-metrics { grid-template-columns: minmax(0, 1.4fr) repeat(2, minmax(0, 1fr)); }
+  .account-metrics > div { display: block; padding: .75rem .6rem; }
+  .account-metrics > div + div { border-block-start: 0; border-inline-start: 1px solid rgb(var(--medical-200)); }
+  .account-metrics dd { margin-top: .2rem; text-align: start; }
+  .account-filters { grid-template-columns: minmax(0, 1fr) minmax(9.25rem, auto); }
+}
+@container account-body (min-width: 30rem) {
+  .account-ranks { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
 .account-text-button { display: inline-flex; align-items: center; min-height: 2.75rem; font-size: .75rem; color: rgb(var(--medical-700)); }
 .account-text-button:hover { color: rgb(var(--accent-text)); }
 .account-button:hover { border-color: rgb(var(--accent)); }

@@ -66,6 +66,29 @@ try {
   const bounds = await mobile.locator('dialog.account-panel').boundingBox();
   assert.ok(bounds.x >= 0 && bounds.x + bounds.width <= 390 && bounds.height <= 840);
   if (process.env.MP_ACCOUNT_TEST_CAPTURE) await mobile.locator('dialog.account-panel').screenshot({ path: `${process.env.MP_ACCOUNT_TEST_CAPTURE}-mobile.png` });
+  await mobile.setViewportSize({ width: 320, height: 640 });
+  await mobile.route('**/api/account/listening?**', route => route.fulfill({ json: {
+    milliseconds: 987654321000, plays: 12345678, tracks: 9876543,
+    days: Object.fromEntries(Array.from({ length: 30 }, (_, index) => [`2026-01-${String(index + 1).padStart(2, '0')}`, 60000])),
+    songs: [], artists: [], history: [], more: false
+  } }));
+  await mobile.getByRole('button', { name: '近 7 天', exact: true }).click();
+  await mobile.locator('.account-trend button').last().waitFor({ state: 'attached' });
+  const profileLayout = await mobile.locator('dialog.account-panel').evaluate(dialog => {
+    const ranges = [...dialog.querySelectorAll('.account-period button')];
+    const active = ranges.find(button => button.getAttribute('aria-pressed') === 'true');
+    return {
+      overflow: dialog.scrollWidth - dialog.clientWidth,
+      separator: getComputedStyle(active).borderInlineStartColor,
+      neutralSeparator: getComputedStyle(ranges[2]).borderInlineStartColor,
+      tapWidths: [...ranges, ...dialog.querySelectorAll('.account-trend button')].map(button => button.getBoundingClientRect().width),
+      metricsFit: [...dialog.querySelectorAll('.account-metrics dd')].every(value => value.scrollWidth <= value.clientWidth + 1)
+    };
+  });
+  assert.ok(profileLayout.overflow <= 1 && profileLayout.metricsFit, JSON.stringify(profileLayout));
+  assert.equal(profileLayout.separator, profileLayout.neutralSeparator);
+  assert.ok(profileLayout.tapWidths.every(width => width >= 44));
+  await mobile.unroute('**/api/account/listening?**');
 
   const room = await api(desktop, '/api/rooms', { method: 'POST', data: { name: 'Account QA', password: 'qa-room', visibility: 'unlisted' } });
   assert.ok((await api(mobile, '/api/rooms/mine')).some(item => item.id === room.id && item.owner));
