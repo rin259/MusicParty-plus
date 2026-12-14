@@ -187,7 +187,10 @@
           ></div>
           </div>
         </div>
-        <div v-if="isSeeking" class="absolute bottom-full mb-1 -translate-x-1/2 rounded-sm bg-scrim px-2 py-1 font-mono text-[11px] text-white shadow-lg" :style="{ left: `clamp(2.5rem, ${progressPercent}%, 100% - 2.5rem)` }">
+        <span v-if="isSeeking" aria-hidden="true" class="mp-seek-lens" :style="{ left: `${progressPercent}%` }">
+          <GlassLayer seek />
+        </span>
+        <div v-if="isSeeking" class="absolute bottom-full z-30 mb-3 -translate-x-1/2 rounded-sm bg-scrim px-2 py-1 font-mono text-[11px] text-white shadow-lg" :style="{ left: `clamp(2.5rem, ${progressPercent}%, 100% - 2.5rem)` }">
           {{ formatDuration(seekPreview) }}
         </div>
         </div>
@@ -247,6 +250,7 @@
             class="flex h-[52px] w-[52px] items-center justify-center justify-self-center rounded-full bg-surface-strong text-white shadow-lg transition-transform active:scale-95 disabled:opacity-50"
             :aria-label="player.isPaused ? '播放' : '暂停'"
         >
+          <GlassLayer />
           <Lock v-if="player.isPauseLocked && !player.isPaused" class="h-5 w-5 text-medical-300" />
           <template v-else>
             <Play v-if="player.isPaused" class="h-6 w-6 translate-x-px fill-current" />
@@ -323,6 +327,7 @@
             class="flex items-center justify-center h-11 w-11 bg-surface-strong text-white border border-surface-strong disabled:opacity-50"
             :aria-label="player.isPaused ? '播放' : '暂停'"
         >
+          <GlassLayer />
           <Lock v-if="player.isPauseLocked && !player.isPaused" class="h-4 w-4 text-medical-500" />
           <template v-else>
             <Play v-if="player.isPaused" class="h-4 w-4 fill-current" />
@@ -377,6 +382,7 @@ import { useUserStore } from '../stores/user';
 import { formatDuration } from '../utils/format';
 import { Download, ListMusic, ListOrdered, Repeat1, Repeat, Shuffle, SkipForward, Play, Pause, Volume2, Volume1, VolumeX, ExternalLink, Zap, Lock } from 'lucide-vue-next';
 import CoverImage from './CoverImage.vue';
+import GlassLayer from './ui/GlassLayer.vue';
 import SignalLight from './SignalLight.vue';
 import SignalRail from './SignalRail.vue';
 import { useToast } from '../composables/useToast';

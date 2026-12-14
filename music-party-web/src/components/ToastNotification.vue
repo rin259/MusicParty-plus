@@ -15,7 +15,7 @@
     <div
         v-for="toast in toastStore.toasts"
         :key="toast.id"
-        class="w-full bg-surface-1 text-medical-800 px-4 md:px-6 py-3 shadow-xl backdrop-blur-sm flex items-center gap-3 border border-t-2 border-medical-200 pointer-events-auto cursor-pointer"
+        class="w-full bg-surface-1 text-medical-800 px-4 md:px-6 py-3 shadow-xl flex items-center gap-3 border border-t-2 border-medical-200 pointer-events-auto cursor-pointer"
         :class="getTypeClass(toast.type)"
         role="button"
         tabindex="0"

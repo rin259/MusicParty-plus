@@ -1,5 +1,5 @@
 <template>
-  <div v-if="isOpen" class="fixed inset-x-0 top-[var(--inset-top)] bottom-[var(--inset-bottom)] z-[80] bg-scrim/80 backdrop-blur-sm flex items-end md:items-center justify-center p-0 md:p-4">
+  <div v-if="isOpen" class="fixed inset-x-0 top-[var(--inset-top)] bottom-[var(--inset-bottom)] z-[80] bg-scrim/80 flex items-end md:items-center justify-center p-0 md:p-4">
     <div
         ref="dialogRef"
         role="dialog"

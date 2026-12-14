@@ -7,7 +7,7 @@
       leave-from-class="opacity-100 translate-y-0"
       leave-to-class="opacity-0 translate-y-4"
   >
-    <div v-if="adminStore.showDashboard" class="fixed inset-x-0 top-[var(--inset-top)] bottom-[var(--inset-bottom)] z-[95] flex items-center justify-center p-4 bg-scrim/45 backdrop-blur-md">
+    <div v-if="adminStore.showDashboard" class="fixed inset-x-0 top-[var(--inset-top)] bottom-[var(--inset-bottom)] z-[95] flex items-center justify-center p-4 bg-scrim/45">
       <div
           ref="dialogRef"
           role="dialog"
@@ -31,7 +31,7 @@
         </div>
 
         <!-- Content Area -->
-        <div class="flex-1 space-y-6 overflow-y-auto bg-medical-50/50 p-4 custom-scroll md:p-6">
+        <div class="flex-1 space-y-6 overflow-y-auto bg-medical-50 p-4 custom-scroll md:p-6">
           
           <div class="grid grid-cols-1 items-start gap-6 lg:grid-cols-12">
             

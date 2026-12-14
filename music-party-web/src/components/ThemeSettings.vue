@@ -789,5 +789,5 @@ onBeforeUnmount(() => { fileRequest++; cancelFontMatches(); dialog.value?.close(
 
 <style scoped>
 .theme-dialog { width: min(36rem, calc(100vw - 1.5rem)); max-height: min(90dvh, 48rem); padding: 0; overflow: hidden; }
-.theme-dialog::backdrop { background: rgb(var(--scrim) / .7); backdrop-filter: blur(4px); }
+.theme-dialog::backdrop { background: rgb(var(--scrim) / .7); }
 </style>

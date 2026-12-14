@@ -224,7 +224,7 @@ try {
             const telemetryCard = document.querySelector('.bedside-telemetry');
             const telemetryRect = telemetryCard?.getBoundingClientRect();
             const glass = document.querySelector('.bedside-telemetry-glass');
-            const backdrop = glass ? (getComputedStyle(glass).backdropFilter || getComputedStyle(glass).webkitBackdropFilter) : '';
+            const backdrop = glass && getComputedStyle(glass).backdropFilter;
             const fsBtn = document.querySelector('.bedside-fullscreen-btn');
             const titleBox = stage.querySelector('.bedside-title-marquee');
             const artistBox = stage.querySelector('.bedside-artist-marquee');
@@ -268,6 +268,7 @@ try {
                 dockZ,
                 telemetryHeight: telemetryRect?.height ?? 0,
                 backdrop,
+                hasLens: !!glass?.querySelector('canvas.mp-card-lens'),
                 hasFsBtn: Boolean(fsBtn),
                 titleCenterY: titleRect ? titleRect.top + titleRect.height / 2 : 0,
                 addBtnCenterY: addBtnRect ? addBtnRect.top + addBtnRect.height / 2 : 0,
@@ -303,7 +304,8 @@ try {
         assert.equal(checks.hasRange, true, 'Volume slider must be reused');
         assert.ok(checks.dockZ > checks.lyricZ, `Telemetry z-index (${checks.dockZ}) must be above lyrics (${checks.lyricZ})`);
         assert.ok(checks.telemetryHeight > 0 && checks.telemetryHeight <= 440 / 3 + 1, `Telemetry height (${checks.telemetryHeight}) must be <= 1/3 viewport height`);
-        assert.match(checks.backdrop, /blur\(/, 'Telemetry backdrop must have frosted glass blur');
+        assert.equal(checks.backdrop, 'none');
+        assert.ok(checks.hasLens, 'Telemetry uses the shared refraction layer');
         assert.equal(checks.hasFsBtn, true, 'Circular fullscreen button must appear when not fullscreen');
         assert.ok(Math.abs(checks.titleCenterY - checks.addBtnCenterY) <= 4, `Title center (${checks.titleCenterY}) must align with Add Song button center (${checks.addBtnCenterY})`);
         assert.ok(Math.abs(checks.artistBottom - checks.reqByBottom) <= 3, `Artist bottom (${checks.artistBottom}) must align with REQ_BY bottom (${checks.reqByBottom})`);

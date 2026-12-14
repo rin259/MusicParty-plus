@@ -143,11 +143,14 @@ test('mid and treble rings are driven by their own band, not by bass excursion',
         setTransform: () => {}, clearRect: () => {}, save: () => {}, restore: () => {},
         beginPath: () => {}, closePath: () => {}, moveTo: () => {}, lineTo: () => {},
         arc: () => {}, stroke: () => {}, fill: () => {}, setLineDash: () => {},
-        createRadialGradient: () => ({ addColorStop: () => {} })
+        createRadialGradient: () => ({ addColorStop: () => {} }),
+        drawImage: (source) => assert.equal(source, vis.canvas)
     };
     vis.mount({ clientWidth: 1180, clientHeight: 1180, width: 1200, height: 1200, getContext: () => mockCtx });
     vis.layoutCustomRings([550, 460, 404, 372]);
     vis.band = { low: 0.9, mid: 0.05, high: 0.05 };
+    // Exercise the transient slice even when the test starts within the 620ms cooldown.
+    vis.lastGlitchAt = -Infinity;
 
     const positions = () => vis.rings.map(r => r.radius);
     const before = positions();

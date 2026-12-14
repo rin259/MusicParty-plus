@@ -174,7 +174,7 @@ const handleSearchClick = () => {
 <template>
   <div
       ref="layout"
-      class="flex h-full min-h-0 w-full flex-col relative overflow-hidden bg-medical-50"
+      class="mp-board flex h-full min-h-0 w-full flex-col relative overflow-hidden bg-medical-50"
       :class="{ 'wallpaper-layout': wallpaper.active }"
       :style="wallpaper.active ? offsets : undefined"
       tabindex="-1"
@@ -442,7 +442,7 @@ const handleSearchClick = () => {
         </div>
       </aside>
 
-      <main class="flex-1 bg-medical-100/30 relative flex flex-col overflow-hidden z-10 min-w-0">
+      <main class="flex-1 relative flex flex-col overflow-hidden z-10 min-w-0">
         <slot></slot>
       </main>
 
@@ -464,12 +464,7 @@ const handleSearchClick = () => {
     </div>
 
     <!-- 3. 精简模式视图 -->
-    <div v-else class="relative flex-1 min-h-0 overflow-y-auto bg-medical-50 p-4 md:p-6 mp-scroll">
-      <!-- 背景装饰 -->
-      <div class="fixed inset-0 z-0 pointer-events-none opacity-40">
-        <div class="absolute inset-0 bg-[linear-gradient(rgb(var(--medical-900)/0.04)_1px,transparent_1px),linear-gradient(90deg,rgb(var(--medical-900)/0.04)_1px,transparent_1px)] bg-[size:32px_32px]"></div>
-        <div class="absolute top-0 left-0 w-full h-full bg-[repeating-linear-gradient(45deg,transparent,transparent_20px,rgb(var(--medical-900)/0.03)_20px,rgb(var(--medical-900)/0.03)_21px)]"></div>
-      </div>
+    <div v-else class="relative flex-1 min-h-0 overflow-y-auto p-4 md:p-6 mp-scroll">
 
       <div class="relative z-10 mx-auto w-full max-w-lg flex flex-col items-center gap-6 md:gap-10 py-6 pb-[max(1.5rem,var(--inset-bottom))]">
         <!-- 头部状态 (文案简化) -->
@@ -511,7 +506,7 @@ const handleSearchClick = () => {
         </div>
 
         <!-- 音量控制 -->
-        <div class="w-full max-w-[320px] bg-surface-1/80 backdrop-blur-sm border border-medical-200 p-4 flex flex-col gap-3 shadow-sm">
+        <div class="w-full max-w-[320px] bg-surface-1 border border-medical-200 p-4 flex flex-col gap-3 shadow-sm">
            <div class="flex justify-between items-center text-[11px] font-mono text-medical-500 uppercase tracking-wider">
               <span>音量</span>
               <span class="text-medical-900 font-bold">{{ Math.round(uiStore.volume * 100) }}%</span>

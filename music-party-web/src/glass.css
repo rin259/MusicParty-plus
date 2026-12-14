@@ -1,0 +1,61 @@
+/* One repeated tile for the entire board, including the area behind the side rails. */
+.mp-board {
+  position: relative;
+  isolation: isolate;
+}
+.mp-board::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background-color: rgb(var(--medical-700) / .25);
+  -webkit-mask: url('./assets/registration.svg') center / 72px 72px repeat;
+  mask: url('./assets/registration.svg') center / 72px 72px repeat;
+}
+@media (max-width: 767px) {
+  .mp-board::before { -webkit-mask-size: 56px 56px; mask-size: 56px 56px; }
+}
+button:has(> .mp-lens) {
+  position:relative;
+  isolation:isolate;
+}
+button:has(> .mp-lens):enabled:active { scale:.96; }
+.appearance-cinder-wall :is(#tutorial-pause,#tutorial-pause-mobile) .mp-lens { display:none; }
+.mp-glass-readout {
+  isolation:isolate;
+  background:rgb(var(--surface-1));
+  color:rgb(var(--medical-700));
+}
+.mp-glass-readout .text-medical-500 { color:rgb(var(--medical-600)); }
+.mp-glass-readout[data-lens-ready] { background:transparent; }
+.mp-card-lens {
+  --edge-mask: linear-gradient(#000, #000 3px, #000d 15px calc(100% - 15px), #000 calc(100% - 3px)),
+    linear-gradient(90deg,#000, transparent 14px calc(100% - 14px), #000);
+  -webkit-mask-image:var(--edge-mask);
+  mask-image:var(--edge-mask);
+}
+.mp-seek-lens {
+  position:absolute;
+  top:50%;
+  translate:-50% -50%;
+  width:26px;
+  height:22px;
+  pointer-events:none;
+  isolation:isolate;
+  z-index:21;
+  border-radius:50%;
+  background:rgb(var(--surface-1));
+  animation:mp-seek-in 180ms var(--mp-settle);
+}
+.mp-seek-lens::after {
+  content:'';
+  position:absolute;
+  inset:3px calc(50% - 1px);
+  background:rgb(var(--accent-text));
+}
+@keyframes mp-seek-in { from { transform:scale(.94,.89); } 65% { transform:scale(1.015); } }
+@media (forced-colors:active) {
+  .mp-lens { display:none; }
+  .mp-glass-readout { border:1px solid CanvasText; }
+}

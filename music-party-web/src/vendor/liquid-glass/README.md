@@ -1,0 +1,1 @@
+`engine.ts` and `LICENSE` are copied verbatim from [Liquid Glass](https://github.com/bilalgursen/liquid-glass/tree/ce60ac1563d41a28db965233eeb793e6608b7774/src/components/liquid-glass) at `ce60ac1563d41a28db965233eeb793e6608b7774`. Keep upstream code separate from the Vue adapter in `src/logic/glassLens.js`.

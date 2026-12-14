@@ -37,7 +37,7 @@ async function submit() {
 </script>
 
 <template>
-  <main class="grid min-h-app place-items-center overflow-auto bg-medical-50 p-4 text-medical-900">
+  <main class="mp-board grid min-h-app place-items-center overflow-auto bg-medical-50 p-4 text-medical-900">
     <section aria-labelledby="room-mail-link-title" class="w-full max-w-sm space-y-4 border border-medical-200 bg-surface-1 p-5">
       <h1 id="room-mail-link-title" class="m-0 text-lg font-bold">{{ title }}</h1>
       <p v-if="done" role="status" class="text-sm leading-relaxed text-medical-700">

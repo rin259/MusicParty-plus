@@ -17,7 +17,6 @@
       <!-- LAYER 0: 继承方格网格与可视化点光源，不显示 MUSIC PARTY 字标 -->
       <div class="pointer-events-none absolute inset-0 z-0">
         <canvas ref="lightsRef" aria-hidden="true" class="absolute inset-0 h-full w-full"></canvas>
-        <div class="absolute inset-0 bg-[linear-gradient(rgb(var(--medical-900)/0.04)_1px,transparent_1px),linear-gradient(90deg,rgb(var(--medical-900)/0.04)_1px,transparent_1px)] bg-[size:40px_40px]"></div>
       </div>
 
       <!-- LAYER 1: 声波圆弧（继承 AudioVisualizer，按 SVG 渐进间隔与左侧圆心排版） -->
@@ -48,7 +47,8 @@
             :is-paused="player.isPaused"
         />
         <div v-else class="flex h-full items-center pl-10 pr-4 font-mono">
-          <div v-if="player.nowPlaying" class="w-full max-w-sm">
+          <div v-if="player.nowPlaying" class="mp-glass-readout relative w-full max-w-sm p-3">
+            <GlassLayer card />
             <div class="mb-2 border-b border-accent/30 pb-1 text-[10px] tracking-widest text-accent-text">
               TRACK_DATA · NO LYRIC
             </div>
@@ -124,16 +124,12 @@
     <!-- 竖屏/移动端：独立纵向流式布局（普通模式下 width < 768，或沉浸模式下宽高比 < 0.8）。
          桌面那套绝对定位的歌词/遥测/封面在窄屏或竖屏沉浸下会互相压叠，改为封面 → 标题 → 歌词/曲目信息的自然顺序，内容可滚动。 -->
     <div v-else-if="isPortraitLayout" class="relative h-full overflow-y-auto mp-scroll">
-      <div v-if="wallpaper.active" aria-hidden="true" class="pointer-events-none absolute inset-0 opacity-40">
-        <div class="absolute inset-0 bg-[linear-gradient(rgb(var(--medical-900)/0.04)_1px,transparent_1px),linear-gradient(90deg,rgb(var(--medical-900)/0.04)_1px,transparent_1px)] bg-[size:32px_32px]"></div>
-      </div>
 
       <div class="relative z-10 flex min-h-full flex-col">
-      <div class="mx-auto my-auto flex w-full max-w-md flex-col gap-2.5 px-4" :class="wallpaper.active ? 'pb-20 pt-3 md:pb-6' : 'portrait-deck'">
+      <div class="mx-auto flex w-full flex-col gap-2.5 px-4" :class="wallpaper.active ? 'my-auto max-w-md pb-20 pt-3 md:pb-6' : 'portrait-deck'">
 
         <!-- 封面 + 点赞 -->
         <div class="mobile-cover relative mx-auto w-full max-w-[min(52vw,min(11rem,26vh))]">
-          <div v-if="!wallpaper.active" aria-hidden="true" class="cover-guides"></div>
           <svg v-if="!wallpaper.active && player.nowPlaying" aria-hidden="true" class="cover-dial pointer-events-none absolute text-accent" viewBox="0 0 200 200" fill="none">
             <circle cx="100" cy="100" r="94" stroke="currentColor" opacity=".28" stroke-width="5" stroke-dasharray=".8 4.2" pathLength="360" />
             <circle cx="100" cy="100" r="87" stroke="currentColor" opacity=".28" stroke-width=".8" />
@@ -155,7 +151,7 @@
               <span class="font-mono text-[10px] tracking-widest">NO MEDIA</span>
             </div>
             <div class="pointer-events-none absolute inset-0 z-10 bg-[url('data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAADCAYAAABS3WWCAAAAE0lEQVQYV2NkYGD4zwABjFAQAwBATgMJy2B8NAAAAABJRU5ErkJggg==')] opacity-20"></div>
-            <div class="absolute left-0 top-0 z-20 bg-scrim/80 px-2 py-0.5 font-mono text-[10px] font-bold text-white">
+            <div class="absolute left-0 top-0 z-20 bg-scrim px-2 py-0.5 font-mono text-[10px] font-bold text-white">
               {{ !player.nowPlaying ? 'IDLE' : player.isPaused ? 'PAUSED' : 'PLAYING' }}
             </div>
             <LikeBurst v-if="isBursting" />
@@ -202,7 +198,7 @@
         </div>
 
         <!-- 歌词：固定紧凑高度，仅显示上句 / 当前句 / 下句并居中对齐，采用与横屏沉浸一致的 Bloom 滚动（无模糊） -->
-        <div v-if="parsedLyrics.length" data-portrait-lyric-box class="mx-auto w-full max-w-[min(20rem,calc(100%-1.5rem))] border border-medical-200 bg-surface-1/85 px-3 py-2.5">
+        <div v-if="parsedLyrics.length" data-portrait-lyric-box class="mx-auto w-full max-w-[min(20rem,calc(100%-1.5rem))] border border-medical-200 bg-surface-1 px-3 py-2.5">
           <div class="mb-1.5 flex items-center justify-between font-mono text-[9px] tracking-[0.16em] text-medical-500">
             <span>LYRICS</span><span>SYNC</span>
           </div>
@@ -220,7 +216,8 @@
         </div>
 
         <!-- 无歌词：两列曲目信息，不再做成横跨整屏的键值行 -->
-        <div v-else-if="mobileFacts.length" class="mx-auto w-full max-w-[19rem] border border-medical-200 bg-surface-1/85 p-3">
+        <div v-else-if="mobileFacts.length" class="mp-glass-readout relative mx-auto w-full max-w-[min(20rem,calc(100%-1.5rem))] p-3">
+          <GlassLayer card />
           <div class="mb-2 flex items-center justify-between font-mono text-[9px] tracking-[0.16em] text-medical-500">
             <span>TRACK_DATA</span><span>NO LYRIC</span>
           </div>
@@ -279,7 +276,8 @@
     <div class="absolute inset-0 z-20 pointer-events-none">
       <!-- 左侧：同步歌词 -->
       <!-- 桌面同时钉住上下沿：只让歌词区自己缩，LYRIC_SYSTEM 标题不会被内容顶出视口 -->
-      <div class="console-lyrics absolute font-mono transition-colors duration-300" :class="{ 'track-readout': !parsedLyrics.length }">
+      <div class="console-lyrics absolute font-mono transition-colors duration-300" :class="{ 'track-readout mp-glass-readout': !parsedLyrics.length }">
+        <GlassLayer v-if="!parsedLyrics.length" card />
         <div class="console-lyrics-head text-[10px] text-accent-text mb-1 tracking-widest border-b border-accent/30 pb-1">
           <span>{{ parsedLyrics.length ? 'LYRIC_SYSTEM' : 'TRACK_DATA' }}</span>
           <span v-if="!parsedLyrics.length && player.nowPlaying" class="whitespace-nowrap">NO LYRIC</span>
@@ -324,7 +322,7 @@
     <div aria-hidden="true" class="absolute inset-0 z-20 overflow-hidden pointer-events-none">
       <!-- 统一单侧弹出：原 lane%5 对双轨渲染导致 3/5 的弹幕被静默丢弃 -->
       <TransitionGroup name="danmaku" tag="div" class="danmaku-lane left-[4%] md:left-[8%]">
-        <div v-for="message in danmakuMessages" :key="message.instanceId" class="danmaku-item max-w-[38vw] md:max-w-[30vw] truncate border border-white/50 bg-scrim/75 px-3 py-1.5 text-xs text-white shadow-lg backdrop-blur-sm">
+        <div v-for="message in danmakuMessages" :key="message.instanceId" class="danmaku-item max-w-[38vw] md:max-w-[30vw] truncate border border-white/50 bg-scrim px-3 py-1.5 text-xs text-white shadow-lg">
           <span class="mr-1.5 text-accent font-bold">{{ userStore.resolveName(message.userId, message.userName) }}</span>{{ message.content }}
         </div>
       </TransitionGroup>
@@ -333,7 +331,6 @@
     <!-- LAYER 3: 核心实体层 (封面) -->
     <div class="relative z-30 flex items-center justify-center pointer-events-auto">
       <div class="relative">
-        <div aria-hidden="true" class="cover-guides"></div>
         <div
             v-if="player.nowPlaying?.enqueuedById"
             class="desktop-req-by absolute bottom-full right-0 z-20 mb-1.5 flex max-w-full items-center gap-2 font-mono text-[10px] text-accent-text select-none"
@@ -362,7 +359,7 @@
       </div>
     </div>
     </div>
-    <!-- 右侧：音频遥测（真实测量；B1 三频段电平 + B4 带时间戳的滚动日志）；横屏沉浸态附带磨砂背板并位于歌词之上 -->
+    <!-- 折射层与读数分开，避免每次更新电平都重绘玻璃。 -->
     <div
         v-if="wallpaper.active || !isMobile"
         :class="isBedside
@@ -381,12 +378,9 @@
           role="group"
           aria-label="音量计"
       >
-        <div
-            class="absolute inset-0 chamfer-tl"
-            :class="isBedside
-                ? 'bedside-telemetry-glass bg-surface-1/78 backdrop-blur-md border border-medical-200/75 shadow-lg'
-                : 'bg-medical-50/72'"
-        ></div>
+        <div class="mp-glass-readout absolute inset-0 chamfer-tl" :class="{ 'bedside-telemetry-glass': isBedside }">
+          <GlassLayer card />
+        </div>
         <!-- 屏读摘要：视觉面板是装饰，但「音频是否在跑」是唯一可信状态，2 秒低频播报一次 -->
         <span ref="srRef" role="status" aria-live="polite" class="sr-only"></span>
         <div ref="telemetryRef" aria-hidden="true" class="relative flex flex-col gap-1 px-2 py-1.5">
@@ -427,7 +421,7 @@
           type="button"
           data-bedside-interactive
           @click="enterFullscreen"
-          class="bedside-fullscreen-btn pointer-events-auto flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-medical-200/80 bg-surface-1/80 text-medical-700 shadow-lg backdrop-blur-md transition-colors hover:border-accent hover:text-accent-text active:scale-95"
+          class="bedside-fullscreen-btn pointer-events-auto flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-medical-200/80 bg-surface-1 text-medical-700 shadow-lg transition-colors hover:border-accent hover:text-accent-text active:scale-95"
           aria-label="进入全屏"
           title="进入全屏"
       >
@@ -456,6 +450,7 @@ import { useUiStore } from '../stores/ui';
 import BedsideLyrics from './BedsideLyrics.vue';
 import BedsideMarquee from './BedsideMarquee.vue';
 import StudioCover from './StudioCover.vue';
+import GlassLayer from './ui/GlassLayer.vue';
 import TrackArtwork from './TrackArtwork.vue';
 import LikeBurst from './LikeBurst.vue';
 import PlayerControl from './PlayerControl.vue';
@@ -929,8 +924,6 @@ onUnmounted(() => {
 }
 .studio-stage {
   --art-size: clamp(196px, 26vh, 288px);
-  --guide-offset: 8px;
-  --guide-tail: 16px;
 }
 .studio-compact {
   --art-size: clamp(88px, calc(100dvh - 228px - var(--inset-top) - var(--inset-bottom)), 196px);
@@ -941,7 +934,10 @@ onUnmounted(() => {
 }
 .portrait-deck {
   --rail: min(20rem, calc(100% - 1.5rem));
-  padding-block: 50px 14px;
+  flex: 1 0 auto;
+  --art-size: min(52vw,11rem,26vh);
+  --art-top: 50px;
+  padding-block: var(--art-top) 14px;
   position: relative;
   overflow: clip;
 }
@@ -955,7 +951,7 @@ onUnmounted(() => {
 }
 .portrait-like button:focus-visible { outline-offset:-3px; }
 .portrait-deck .portrait-title { width:var(--rail); margin-inline:auto; text-align:left; }
-.portrait-deck > button { background:rgb(var(--surface-1) / .8); padding-inline:10px; }
+.portrait-deck > button { padding-inline:10px; }
 .portrait-deck .portrait-title h2 { font-size:clamp(18px,5.6vw,24px); text-wrap:balance; }
 .portrait-deck .portrait-title > div { justify-content:flex-start; }
 .portrait-deck [data-portrait-lyric-box] :deep(.bedside-lyric-primary) { font-size:14px; }
@@ -963,25 +959,11 @@ onUnmounted(() => {
 .portrait-deck .mobile-cover { margin-bottom:39px; }
 .cover-dial { width: 144%; left: -22%; top: 0; transform: translateY(-15.278%); }
 .dial-progress { transition: stroke-dashoffset 250ms linear; }
-/* Keep the guides local to the artwork, clear of TRACK_DATA and the requester. */
-.cover-guides {
-  position: absolute;
-  inset: calc(-1 * var(--guide-offset, 8px));
-  pointer-events: none;
-  color: rgb(var(--medical-500) / .42);
-}
-.cover-guides::before, .cover-guides::after {
-  content: '';
-  position: absolute;
-}
-.cover-guides::before { inset: 0 calc(-1 * var(--guide-tail, 16px)); border-block: 1px dashed; }
-.cover-guides::after { inset: -20px 0; border-inline: 1px dashed; }
+.portrait-deck .mobile-cover { max-width: var(--art-size); }
 .desktop-req-by { margin-bottom: 12px; }
-.portrait-deck .cover-guides::before { inset-inline: -50vw; }
-.portrait-deck .cover-guides::after { inset-block: -48px -16px; }
 @media (max-height: 760px) {
-  .portrait-deck { gap: 6px; padding-block: 39px 8px; }
-  .portrait-deck .mobile-cover { max-width: min(48vw, 21dvh); margin-bottom: 34px; }
+  .portrait-deck { --art-top: 39px; --art-size: min(48vw,21dvh); gap: 6px; padding-bottom: 8px; }
+  .portrait-deck .mobile-cover { margin-bottom: 34px; }
 }
 .wallpaper-console-compact .mobile-cover {
   max-width: min(72vw, 43dvh, 20rem);
@@ -1080,8 +1062,7 @@ onUnmounted(() => {
     bottom: 2.5rem;
     height: auto;
     max-height: calc(100% - 5rem);
-    /* 从封面定位线末端到歌词/曲目信息栏留出 12px。 */
-    width: min(19rem, calc(50% - var(--art-size) / 2 - var(--guide-offset) - var(--guide-tail) - 2.5rem - 12px));
+    width: min(19rem, calc(50% - var(--art-size) / 2 - 2.5rem - 20px));
     padding-inline: .65rem .75rem;
     align-items: flex-start;
     justify-content: flex-start;
@@ -1089,7 +1070,6 @@ onUnmounted(() => {
   .console-lyrics > .console-lyrics-head { display: block; flex-shrink: 0; }
   .console-lyrics.track-readout {
     padding-block: .5rem;
-    background: rgb(var(--medical-50) / .92);
   }
   .track-readout > .console-lyrics-head {
     display: flex;

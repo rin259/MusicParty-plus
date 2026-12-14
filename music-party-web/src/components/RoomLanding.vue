@@ -1,5 +1,5 @@
 <template>
-  <div class="min-h-app w-full bg-medical-50 text-medical-900 lg:h-screen lg:min-h-0">
+  <div class="mp-board min-h-app w-full bg-medical-50 text-medical-900 lg:h-screen lg:min-h-0">
     <div class="lobby-frame mx-auto flex w-full max-w-6xl flex-col px-4 py-8 md:px-8 md:py-12 pt-[max(2rem,var(--inset-top))] pb-[max(2rem,var(--inset-bottom))] lg:h-full lg:min-h-0 lg:py-8">
       <header class="flex items-start justify-between gap-3 border-b border-medical-200 pb-4">
         <div class="min-w-0">
@@ -122,7 +122,7 @@
     </div>
 
     <!-- 房主编辑房间 -->
-    <div v-if="editTarget" class="fixed inset-x-0 top-[var(--inset-top)] bottom-[var(--inset-bottom)] z-[150] flex items-center justify-center bg-scrim/80 p-4 backdrop-blur-sm">
+    <div v-if="editTarget" class="fixed inset-x-0 top-[var(--inset-top)] bottom-[var(--inset-bottom)] z-[150] flex items-center justify-center bg-scrim/80 p-4">
       <div ref="editDialog" @keydown.esc.stop="editTarget = null" role="dialog" aria-modal="true" aria-labelledby="room-edit-title" class="w-[calc(100vw-2rem)] max-w-sm max-h-[calc(100dvh-2rem)] overflow-y-auto border border-medical-200 bg-surface-1 p-6 shadow-2xl chamfer-br mp-scroll">
         <h2 id="room-edit-title" class="m-0 text-xl font-bold tracking-tighter text-medical-900">ROOM SETTINGS</h2>
         <p class="mb-4 mt-1 font-mono text-[10px] tracking-[0.14em] text-medical-500">{{ editTarget.id }}</p>
@@ -157,7 +157,7 @@
     </div>
 
     <!-- 房主关闭房间确认 -->
-    <div v-if="deleteTarget" class="fixed inset-x-0 top-[var(--inset-top)] bottom-[var(--inset-bottom)] z-[150] flex items-center justify-center bg-scrim/80 p-4 backdrop-blur-sm">
+    <div v-if="deleteTarget" class="fixed inset-x-0 top-[var(--inset-top)] bottom-[var(--inset-bottom)] z-[150] flex items-center justify-center bg-scrim/80 p-4">
       <div ref="deleteDialog" @keydown.esc.stop="deleteTarget = null" role="dialog" aria-modal="true" aria-labelledby="room-delete-title" class="w-[calc(100vw-2rem)] max-w-sm max-h-full overflow-y-auto border border-medical-200 bg-surface-1 p-6 shadow-2xl chamfer-br">
         <h2 id="room-delete-title" class="m-0 text-xl font-bold tracking-tighter text-medical-900">CLOSE ROOM</h2>
         <p class="mb-3 mt-1 font-mono text-[10px] tracking-[0.14em] text-medical-500">
@@ -179,7 +179,7 @@
     </div>
 
     <!-- 密码弹层 -->
-    <div v-if="pendingRoom" class="fixed inset-x-0 top-[var(--inset-top)] bottom-[var(--inset-bottom)] z-[140] flex items-center justify-center bg-scrim/80 p-4 backdrop-blur-sm">
+    <div v-if="pendingRoom" class="fixed inset-x-0 top-[var(--inset-top)] bottom-[var(--inset-bottom)] z-[140] flex items-center justify-center bg-scrim/80 p-4">
       <div ref="passwordDialog" @keydown.esc.stop="cancelPassword" role="dialog" aria-modal="true" aria-labelledby="room-pass-title" class="w-[calc(100vw-2rem)] max-w-sm max-h-[calc(100dvh-2rem)] overflow-y-auto border border-medical-200 bg-surface-1 p-6 shadow-2xl chamfer-br mp-scroll">
         <h2 id="room-pass-title" class="m-0 text-xl font-bold tracking-tighter text-medical-900">ROOM LOCKED</h2>
         <p class="mb-4 mt-1 font-mono text-[10px] tracking-[0.14em] text-medical-500">

@@ -31,7 +31,7 @@
         </div>
 
         <!-- 2. Tabs 切换栏 -->
-        <div class="flex border-b border-medical-200 bg-medical-50/50" role="tablist" aria-label="聊天视图">
+        <div class="flex border-b border-medical-200 bg-medical-50" role="tablist" aria-label="聊天视图">
           <button
             v-for="tab in ['CHAT', 'SYSTEM INFO']"
               :key="tab"
@@ -51,7 +51,7 @@
         <div
             ref="msgListRef"
             @scroll.passive="handleScroll"
-            class="flex-1 min-h-0 overflow-y-auto overscroll-contain p-3 space-y-4 bg-medical-50/30 chat-scroll mp-scroll"
+            class="flex-1 min-h-0 overflow-y-auto overscroll-contain p-3 space-y-4 bg-medical-50 chat-scroll mp-scroll"
             aria-live="polite"
         >
           <!-- Loading More Indicator -->

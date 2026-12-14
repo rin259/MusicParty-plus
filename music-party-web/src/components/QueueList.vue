@@ -103,7 +103,7 @@
           </button>
 
           <!-- Drawer Content -->
-          <div v-show="expandedUsers[group.token]" class="bg-medical-50/50 p-2 border-t border-medical-100">
+          <div v-show="expandedUsers[group.token]" class="bg-medical-50 p-2 border-t border-medical-100">
             <QueueItem
                 v-for="(item, idx) in group.items"
                 :key="item.queueId"

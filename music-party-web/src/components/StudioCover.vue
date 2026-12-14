@@ -17,7 +17,7 @@
       @click="$emit('like')"
   >
     <!-- 取流中：保留封面，只在底边显示状态灯与细刻度，避免整块遮罩 -->
-    <div v-if="player.isLoading" class="absolute inset-x-0 bottom-0 z-50 bg-scrim/80 px-2 pb-1.5 pt-1 text-white">
+    <div v-if="player.isLoading" class="absolute inset-x-0 bottom-0 z-50 bg-scrim px-2 pb-1.5 pt-1 text-white">
       <div class="flex items-center gap-1.5 font-mono text-[9px] tracking-[0.16em]">
         <SignalLight active tick />
         <span class="truncate">FETCHING_AUDIO...</span>
@@ -64,7 +64,7 @@
     <div class="absolute inset-0 bg-[url('data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAADCAYAAABS3WWCAAAAE0lEQVQYV2NkYGD4zwABjFAQAwBATgMJy2B8NAAAAABJRU5ErkJggg==')] opacity-20 pointer-events-none z-20"></div>
 
     <!-- 状态标签 -->
-    <div class="absolute top-0 left-0 z-50 px-3 py-1 font-mono text-xs font-bold chamfer-br transition-colors duration-300 bg-scrim/80 backdrop-blur-sm text-white">
+    <div class="absolute top-0 left-0 z-50 px-3 py-1 font-mono text-xs font-bold chamfer-br transition-colors duration-300 bg-scrim text-white">
       {{ !player.nowPlaying ? 'IDLE' : (player.isPaused ? 'PAUSED' : 'PLAYING') }}
     </div>
   </button>
