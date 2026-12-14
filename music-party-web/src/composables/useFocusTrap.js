@@ -34,6 +34,7 @@ export function useFocusTrap(isOpen, containerRef, options = {}) {
 
     const onKeydown = (event) => {
         if (event.key !== 'Tab' || !containerRef.value) return;
+        if (event.defaultPrevented || (document.activeElement?.closest('[aria-modal="true"]') && !containerRef.value.contains(document.activeElement))) return;
         // The native theme dialog lives in the top layer; don't pull its focus
         // back into a search/name modal underneath it.
         const nativeDialog = document.querySelector('dialog[open]');

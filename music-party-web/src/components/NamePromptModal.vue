@@ -6,12 +6,14 @@
       <!-- 装饰条 -->
       <div class="absolute top-0 left-0 w-full h-0.5 bg-accent"></div>
 
-      <h2 id="name-modal-title" class="text-xl font-bold text-medical-900 mb-4">IDENTIFICATION REQUIRED</h2>
+      <h2 id="name-modal-title" class="text-lg font-bold text-medical-900 mb-2">设置昵称</h2>
+      <p class="mb-4 text-sm text-medical-600">房间里的其他人会看到这个昵称。只听歌可以跳过。</p>
 
       <input
           v-model="inputName"
-          @keyup.enter="confirm"
-          placeholder="ENTER CODENAME"
+          @keydown.enter.prevent="!$event.isComposing && confirm()"
+          maxlength="20"
+          placeholder="输入昵称"
           aria-label="你的昵称"
           @focus="revealOnFocus"
           class="w-full min-h-11 bg-medical-50 border border-medical-200 p-3 outline-none focus:border-accent font-bold mb-4 text-medical-900 placeholder:text-medical-500"
@@ -22,10 +24,10 @@
 
       <div class="flex gap-2">
         <button @click="userStore.showNameModal = false" class="flex-1 min-h-11 py-3 text-xs font-bold text-medical-600 hover:bg-medical-100">
-          CANCEL
+          取消
         </button>
-        <button @click="confirm" class="flex-1 min-h-11 bg-surface-strong text-white font-bold py-3 hover:bg-accent hover:text-accent-fg transition-colors">
-          CONFIRM
+        <button @click="confirm" :disabled="!inputName.trim()" class="flex-1 min-h-11 bg-surface-strong text-white font-bold py-3 hover:bg-accent hover:text-accent-fg transition-colors disabled:opacity-50">
+          保存并继续
         </button>
       </div>
     </div>
@@ -54,7 +56,7 @@ const confirm = () => {
   if(!name) return;
 
   if (name.toLowerCase().startsWith('guest') || name.startsWith('游客')) {
-    errorMsg.value = '不能使用“游客”作为正式名字';
+    errorMsg.value = '昵称不能以“游客”或“Guest”开头';
     return;
   }
   

@@ -40,34 +40,9 @@
 
         <!-- 创建 / 加入 -->
         <aside class="min-w-0 space-y-5 lg:min-h-0 lg:overflow-y-auto lg:pr-1 mp-scroll">
-          <!-- 名字 -->
-          <section v-if="!account.profile" class="border border-medical-200 bg-surface-1 p-4">
-            <div class="mb-2 flex items-baseline justify-between gap-2">
-              <h2 class="m-0 font-mono text-[10px] tracking-[0.18em] text-medical-500">名字</h2>
-              <span v-if="hasName" class="font-mono text-[9px] text-accent-text">READY</span>
-            </div>
-            <div class="flex gap-1.5">
-              <input
-                  v-model="nameDraft"
-                  @keyup.enter="applyName"
-                  maxlength="20"
-                  placeholder="输入昵称"
-                  aria-label="你的名字" @focus="revealOnFocus"
-                  class="min-h-11 min-w-0 flex-1 border border-medical-200 bg-medical-50 px-2.5 text-sm font-bold text-medical-900 outline-none placeholder:text-medical-500 focus:border-accent"
-              />
-              <button
-                  type="button"
-                  @click="applyName"
-                  :disabled="!nameDraft.trim()"
-                  class="min-h-11 flex-shrink-0 bg-surface-strong px-3 text-[11px] font-bold text-white transition-colors hover:bg-accent hover:text-accent-fg disabled:opacity-50"
-              >保存</button>
-            </div>
-            <div v-if="nameError" class="mt-1.5 font-mono text-[10px] text-danger">{{ nameError }}</div>
-          </section>
-
           <!-- 创建 -->
           <section class="border border-medical-200 bg-surface-1 p-4">
-            <h2 class="m-0 mb-3 font-mono text-[10px] tracking-[0.18em] text-medical-500">创建房间</h2>
+            <h2 class="m-0 mb-3 text-xs font-bold text-medical-700">创建房间</h2>
             <input
                 v-model="createName"
                 maxlength="30"
@@ -235,7 +210,7 @@
 
 <script setup>
 import { disableLeavingPanel } from '../logic/interfaceMotion.js';
-import { computed, onMounted, onUnmounted, ref, watch } from 'vue';
+import { onMounted, onUnmounted, ref, watch } from 'vue';
 import { ArrowRight, Plus, RefreshCw, Palette, CircleHelp, UserRound, Ellipsis } from 'lucide-vue-next';
 import NavigationPanel from './layout/NavigationPanel.vue';
 import { useAccountStore } from '../stores/account';
@@ -246,8 +221,6 @@ import { useFocusTrap } from '../composables/useFocusTrap';
 import RoomDirectory from './RoomDirectory.vue';
 import SignalRail from './SignalRail.vue';
 import RoomVisibility from './RoomVisibility.vue';
-import { useUserStore } from '../stores/user';
-import { STORAGE_KEYS } from '../constants/keys';
 import { revealOnFocus, setPageScrollable } from '../utils/viewport';
 import { useAppearanceStore } from '../stores/appearance';
 
@@ -255,16 +228,12 @@ const emit = defineEmits(['enter', 'open-about']);
 const account = useAccountStore();
 const roomStore = useRoomStore();
 const wallpaper = useWallpaperStore();
-const userStore = useUserStore();
 const appearanceStore = useAppearanceStore();
 const more = ref(null);
 const menuOpen = ref(false);
 defineExpose({ closeNavigation: () => more.value?.close() });
 const { info, error: toastError } = useToast();
 
-const profileName = ref(localStorage.getItem(STORAGE_KEYS.USERNAME) || '');
-const nameDraft = ref(profileName.value);
-const nameError = ref('');
 const createName = ref('');
 const createPassword = ref('');
 const createVisibility = ref('public');
@@ -294,7 +263,6 @@ useFocusTrap(editTarget, editDialog);
 useFocusTrap(deleteTarget, deleteDialog);
 useFocusTrap(pendingRoom, passwordDialog);
 
-const hasName = computed(() => !!profileName.value && !isGuestName(profileName.value));
 
 // 密码/删除确认弹层打开时锁住背后的 landing 滚动；关闭/进入房间后交回 App 控制
 watch([pendingRoom, deleteTarget, editTarget], ([pending, deletingRoom, editingRoom]) => {
@@ -363,24 +331,6 @@ async function confirmDelete() {
   } finally {
     deleting.value = false;
   }
-}
-
-function isGuestName(name) {
-  const value = (name || '').trim().toLowerCase();
-  return !value || value.startsWith('guest') || value.startsWith('游客');
-}
-
-function applyName() {
-  const name = nameDraft.value.trim();
-  if (isGuestName(name)) {
-    nameError.value = '不能使用“游客”作为名字';
-    return false;
-  }
-  localStorage.setItem(STORAGE_KEYS.USERNAME, name);
-  profileName.value = name;
-  userStore.setLocalName(name);
-  nameError.value = '';
-  return true;
 }
 
 async function refresh() {

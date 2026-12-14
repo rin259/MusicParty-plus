@@ -1,5 +1,5 @@
 import { defineStore } from 'pinia';
-import { ref, computed } from 'vue';
+import { ref, watch } from 'vue';
 import { STORAGE_KEYS } from '../constants/keys';
 
 import { useAccountStore } from './account';
@@ -12,7 +12,7 @@ export const useUserStore = defineStore('user', () => {
     const isAuthPassed = ref(false);
 
     // 启动时：严格从 LocalStorage 读取，默认值只在这里设定一次
-    const storageName = localStorage.getItem('mp_username');
+    const storageName = localStorage.getItem(STORAGE_KEYS.USERNAME);
     const currentUser = ref({
         name: storageName || '游客',
         sessionId: ''
@@ -25,7 +25,10 @@ export const useUserStore = defineStore('user', () => {
     // 全局状态：控制改名弹窗显示
     const showNameModal = ref(false);
 
-    const onNameSetCallback = ref(null);
+    let onNameSetCallback;
+    watch(showNameModal, open => {
+        if (!open) onNameSetCallback = null;
+    }, { flush: 'sync' });
 
     const isGuest = ref(!storageName);
 
@@ -48,10 +51,11 @@ export const useUserStore = defineStore('user', () => {
      * 逻辑：对比服务器认为的名字 (serverName) 和我本地存储的名字
      * serverIsGuest: 后端返回的当前是否为游客状态
      */
-    const initUser = (sessionId, serverName, serverIsGuest, actor) => {
+    const initUser = (sessionId, serverName, serverIsGuest, actor, renameConfirmed = false) => {
         currentUser.value.sessionId = sessionId;
         userToken.value = actor || null;
         if (account.profile) {
+            showNameModal.value = false;
             currentUser.value.name = account.profile.name;
             isGuest.value = false;
             return;
@@ -68,14 +72,6 @@ export const useUserStore = defineStore('user', () => {
             if (isGuest.value && !serverIsGuest) {
                 console.log("Identity upgraded to User");
                 isGuest.value = false;
-                localStorage.setItem(STORAGE_KEYS.USERNAME, serverName);
-                showNameModal.value = false; // 成功改名后自动关闭弹窗
-
-                // 执行待办回调 (如打开搜索框)
-                if (onNameSetCallback.value) {
-                    onNameSetCallback.value();
-                    onNameSetCallback.value = null;
-                }
             }
             // 状态变更检测: User -> Guest (降级/重置)
             else if (!isGuest.value && serverIsGuest) {
@@ -88,18 +84,12 @@ export const useUserStore = defineStore('user', () => {
         // 3. 如果是正式用户，确保本地存储名字与服务端一致 (处理去重后缀)
         if (!isGuest.value && serverName) {
             localStorage.setItem(STORAGE_KEYS.USERNAME, serverName);
+            const resume = renameConfirmed && onNameSetCallback;
+            showNameModal.value = false;
+            if (resume) resume();
         }
 
         return false;
-    };
-
-    /** 落地页设置名字时无需等 WebSocket 确认：先本地生效，连接后服务端会再校准。 */
-    const setLocalName = (name) => {
-        const trimmed = (name || '').trim();
-        if (!trimmed) return;
-        currentUser.value.name = trimmed;
-        isGuest.value = false;
-        localStorage.setItem(STORAGE_KEYS.USERNAME, trimmed);
     };
 
     const setOnlineUsers = (users) => {
@@ -124,13 +114,8 @@ export const useUserStore = defineStore('user', () => {
         localStorage.setItem(STORAGE_KEYS.BINDING_PROFILES, JSON.stringify(bindingProfiles.value));
     };
 
-    // 废弃: 不再直接修改本地状态，改为等待 initUser 的后端回调
-    const saveName = (newName) => {
-        // Logic moved to initUser response handling
-    }
-
     const setPostNameAction = (fn) => {
-        onNameSetCallback.value = fn;
+        onNameSetCallback = fn;
     }
 
     const resetAuthentication = () => {
@@ -145,10 +130,8 @@ export const useUserStore = defineStore('user', () => {
         bindingProfiles,
         saveBindingProfile,
         initUser,
-        setLocalName,
         setOnlineUsers,
         updateBinding,
-        saveName,
         isGuest,
         showNameModal,
         resolveName,

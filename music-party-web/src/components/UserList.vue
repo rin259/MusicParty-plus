@@ -35,10 +35,12 @@
           <span v-else>ME</span>
         </div>
         <div class="flex-1 min-w-0">
-          <input
+          <button v-if="account.profile" type="button" class="block w-full min-h-11 truncate text-left text-sm font-bold hover:text-accent-text" aria-label="在账号设置中修改昵称" aria-haspopup="dialog" @click="account.openSettings()">{{ account.profile.name }}</button>
+          <input v-else
               v-model="newName"
+              maxlength="20"
               @blur="doRename"
-              @keyup.enter="doRename"
+              @keydown.enter="!$event.isComposing && $event.target.blur()"
               aria-label="你的昵称，回车保存"
               class="w-full min-h-11 bg-transparent border-b border-transparent focus:border-accent outline-none text-sm font-bold"
               :class="isEnqueuerById(userStore.userToken) ? 'text-accent-text' : 'text-medical-900'"
@@ -112,6 +114,7 @@
 <script setup>
 import { ref, computed, watch } from 'vue';
 import { useUserStore } from '../stores/user';
+import { useAccountStore } from '../stores/account';
 import { usePlayerStore } from '../stores/player';
 import { Zap, X } from 'lucide-vue-next';
 
@@ -119,6 +122,7 @@ defineProps({ dismissible: { type: Boolean, default: false } });
 defineEmits(['close']);
 
 const userStore = useUserStore();
+const account = useAccountStore();
 const playerStore = usePlayerStore();
 const users = computed(() => userStore.onlineUsers);
 const me = computed(() => userStore.currentUser);
@@ -134,7 +138,8 @@ watch(() => me.value.name, (n) => newName.value = n);
 const others = computed(() => users.value.filter(u => u.token !== userStore.userToken));
 
 const doRename = () => {
-  if(newName.value && newName.value !== me.value.name) {
+  newName.value = newName.value.trim() || me.value.name;
+  if (!account.profile && newName.value !== me.value.name) {
     playerStore.renameUser(newName.value);
   }
 };

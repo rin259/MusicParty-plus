@@ -161,7 +161,7 @@
         <div v-if="activeTab === 'CHAT'" class="p-2 bg-surface-1 border-t border-medical-200 flex gap-2 flex-shrink-0">
           <input
               v-model="inputContent"
-              @keyup.enter="send"
+              @keydown.enter="!$event.isComposing && send()"
               @mousedown.stop
               @touchstart.stop
               enterkeyhint="send"
@@ -232,7 +232,7 @@ const playerStore = usePlayerStore();
 const userStore = useUserStore();
 const uiStore = useUiStore();
 const wallpaper = useWallpaperStore();
-const { success, error } = useToast();
+const { success } = useToast();
 const { width: windowWidth, height: windowHeight } = useWindowSize();
 const vv = useVisualViewport();
 
@@ -326,13 +326,6 @@ const handleClick = (e) => {
   const dy = Math.abs(e.clientY - startDragPos.y);
   if (e.detail && (moved || dx > 5 || dy > 5)) return;
 
-  if (userStore.isGuest) {
-    userStore.setPostNameAction(() => {
-      if (!chatStore.isOpen) chatStore.toggleChat();
-    });
-    userStore.showNameModal = true;
-    return;
-  }
   chatStore.toggleChat();
 };
 
@@ -405,7 +398,7 @@ watch(() => chatStore.isOpen, async (open) => {
 });
 
 useEventListener(document, 'pointerdown', (event) => {
-  if (isModal.value || !chatStore.isOpen) return;
+  if (isModal.value || !chatStore.isOpen || userStore.showNameModal) return;
   const target = event.target;
   if (panelRef.value?.contains(target) || launcherRef.value?.contains(target) || target.closest('#tutorial-chat-mobile')) return;
   chatStore.toggleChat();
@@ -549,7 +542,9 @@ const send = () => {
   if (!text) return;
 
   if (userStore.isGuest) {
-    error('请先设置名字后再参与聊天');
+    userStore.setPostNameAction(() => {
+      if (chatStore.isOpen && inputContent.value.trim() === text) send();
+    });
     userStore.showNameModal = true;
     return;
   }

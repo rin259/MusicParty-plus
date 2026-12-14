@@ -273,6 +273,7 @@ useEventListener(window, 'keydown', (e) => {
 // 页内切换房间时 entered 仍为 true，连接随已确认的房间 ID 切换。
 watch(() => roomStore.entered ? roomStore.roomId : null, async (id, previousId) => {
   if (previousId) {
+    userStore.showNameModal = false;
     player.disconnect();
     chatStore.setHistory([]);
     chatStore.isLoadingMore = false;

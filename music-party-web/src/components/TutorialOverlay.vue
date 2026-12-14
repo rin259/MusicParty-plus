@@ -82,7 +82,7 @@ const steps = [
   {
     targetId: 'tutorial-rename',
     mobileTargetId: 'tutorial-more',
-    content: '点击这里可以修改你的昵称，输入后按回车确认。',
+    content: '点自己的昵称即可改名。访客按回车保存，已登录用户会打开账号设置。',
     mobileContent: '点「更多 → 在线成员」查看同房听众。登录后的昵称可在人像入口的账号设置中修改。'
   },
   {

@@ -181,7 +181,7 @@ export const usePlayerStore = defineStore('player', () => {
         };
 
         subscriptions[WS_DEST.USER_ME_UPDATE] = (me) => {
-            userStore.initUser(me.sessionId, me.name, me.isGuest, me.token);
+            userStore.initUser(me.sessionId, me.name, me.isGuest, me.token, true);
         };
 
         const callbacks = createSocketCallbacks();
@@ -338,7 +338,6 @@ export const usePlayerStore = defineStore('player', () => {
     const renameUser = (newName) => {
         if (account.profile) { account.openSettings(); return; }
         socketService.send(WS_DEST.USER_RENAME, { newName });
-        // userStore.saveName(newName) removed; relying on backend sync
     };
 
     const sendLike = () => {
