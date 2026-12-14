@@ -129,10 +129,16 @@
       </div>
 
       <div class="relative z-10 flex min-h-full flex-col">
-      <div class="mx-auto my-auto flex w-full max-w-md flex-col gap-2.5 px-4 pb-20 pt-3 md:pb-6">
+      <div class="mx-auto my-auto flex w-full max-w-md flex-col gap-2.5 px-4" :class="wallpaper.active ? 'pb-20 pt-3 md:pb-6' : 'portrait-deck'">
 
         <!-- 封面 + 点赞 -->
         <div class="mobile-cover relative mx-auto w-full max-w-[min(52vw,min(11rem,26vh))]">
+          <svg v-if="!wallpaper.active && player.nowPlaying" aria-hidden="true" class="cover-dial pointer-events-none absolute text-accent" viewBox="0 0 200 200" fill="none">
+            <circle cx="100" cy="100" r="94" stroke="currentColor" opacity=".28" stroke-width="5" stroke-dasharray=".8 4.2" pathLength="360" />
+            <circle cx="100" cy="100" r="87" stroke="currentColor" opacity=".28" stroke-width=".8" />
+            <circle v-if="player.nowPlaying.music.duration > 0" class="dial-progress" cx="100" cy="100" r="87" pathLength="100" stroke="currentColor" stroke-width="2" stroke-dasharray="100" transform="rotate(-90 100 100)" :stroke-dashoffset="100 - coverProgress" />
+            <path d="M0 100h12m176 0h12M100 0v11m0 178v11" stroke="currentColor" stroke-width="1.4" />
+          </svg>
           <button
               id="tutorial-like"
               type="button"
@@ -180,18 +186,6 @@
           </div>
         </div>
 
-        <!-- 元信息一行说完：来源/时长/队列 + 点歌人，不再分成两行 -->
-        <div v-if="!wallpaper.active" class="flex items-center justify-center gap-2 truncate font-mono text-[9px] tracking-[0.12em] text-medical-500">
-          <span class="truncate">{{ metaLine || 'SYSTEM IDLE' }}</span>
-          <span aria-hidden="true">·</span>
-          <span class="truncate">
-            <template v-if="player.nowPlaying?.enqueuedById">
-              BY <span class="text-medical-800">{{ userStore.resolveName(player.nowPlaying.enqueuedById, player.nowPlaying.enqueuedByName) }}</span>
-            </template>
-            <template v-else>WAITING</template>
-          </span>
-        </div>
-
         <!-- 曲目 -->
         <div :key="player.nowPlaying?.music.id" class="mp-track-label text-center">
           <h2 class="m-0 line-clamp-2 text-xl font-bold leading-tight tracking-tight text-medical-900">
@@ -200,6 +194,10 @@
           <p class="mt-1 truncate text-xs text-medical-500">
             {{ player.nowPlaying?.music.artists?.join(' / ') || '选择一首歌，或者等下一首' }}
           </p>
+          <div v-if="!wallpaper.active && player.nowPlaying" class="mt-2 flex items-center justify-center gap-2 text-xs text-medical-600">
+            <span class="font-mono text-[11px] font-bold text-accent-text">{{ PLATFORM_LABEL[player.nowPlaying.music.platform] || player.nowPlaying.music.platform }}</span>
+            <span v-if="player.nowPlaying.enqueuedById" class="max-w-[60%] truncate border-l border-medical-300 pl-2">点歌人 · {{ userStore.resolveName(player.nowPlaying.enqueuedById, player.nowPlaying.enqueuedByName) }}</span>
+          </div>
         </div>
 
         <!-- 歌词：固定紧凑高度，仅显示上句 / 当前句 / 下句并居中对齐，采用与横屏沉浸一致的 Bloom 滚动（无模糊） -->
@@ -240,6 +238,13 @@
             variant="portrait-volume"
             class="mx-auto w-full max-w-[min(20rem,calc(100%-1.5rem))]"
         />
+        <button v-if="!wallpaper.active && player.queue.length" type="button" class="mx-auto flex min-h-11 w-full max-w-[min(20rem,calc(100%-1.5rem))] items-center gap-2 border-y border-medical-200 text-left text-xs text-medical-800 active:bg-medical-100" @click="uiStore.mobileQueueOpen = true" :aria-label="`查看播放队列，共 ${player.queue.length} 首，${upcomingLabel} ${upcomingTitle}`">
+          <ListMusic class="h-4 w-4 shrink-0 text-accent-text" />
+          <span class="shrink-0 text-medical-600">{{ upcomingLabel }}</span>
+          <span :key="upcomingTitle" class="mp-track-label flex-1 truncate font-bold">{{ upcomingTitle }}</span>
+          <span class="font-mono tabular-nums text-accent-text">{{ player.queue.length }}</span>
+          <ChevronRight class="h-4 w-4 shrink-0" />
+        </button>
       </div>
       </div>
     </div>
@@ -461,7 +466,7 @@ import SignalRail from './SignalRail.vue';
 import { useBedsideMode } from '../composables/useBedsideMode.js';
 import { computeBedsideRingLayout } from '../logic/bedsideMode.js';
 import { formatDuration, PLATFORM_LABEL } from '../logic/searchMerge.js';
-import { Maximize2, VolumeX, Zap } from 'lucide-vue-next';
+import { ChevronRight, ListMusic, Maximize2, VolumeX, Zap } from 'lucide-vue-next';
 
 defineEmits(['search', 'resume-audio']);
 
@@ -531,12 +536,19 @@ const hasLiked = computed(() => {
 
 const likeCount = computed(() => player.nowPlaying?.likedUserIds?.length || 0);
 
-const metaLine = computed(() => {
-  const np = player.nowPlaying;
-  if (!np?.music) return '';
-  const platform = PLATFORM_LABEL[np.music.platform] || np.music.platform || '';
-  const length = np.music.duration > 0 ? formatDuration(np.music.duration) : '';
-  return [platform, length, `${player.queue.length} TRACKS`].filter(Boolean).join(' · ');
+const coverProgress = computed(() => {
+  const duration = player.nowPlaying?.music.duration;
+  return duration > 0 ? Math.min(100, Math.max(0, player.localProgress / duration * 100)) : 0;
+});
+const nextReady = computed(() => {
+  const ready = item => !item.status || item.status === 'READY';
+  return player.queue.find(item => item.priority === 'GLOBAL_TOP' && ready(item)) || player.queue.find(ready);
+});
+const upcomingLabel = computed(() => player.isShuffle || player.isRepeatOne || !nextReady.value ? '播放队列' : '下一首');
+const upcomingTitle = computed(() => {
+  if (player.isShuffle) return '随机播放';
+  if (player.isRepeatOne) return '单曲循环';
+  return nextReady.value?.music.name || '查看歌曲状态';
 });
 
 const mobileFacts = computed(() => trackFacts.value.filter((fact) => fact.k !== 'REQUEST'));
@@ -915,6 +927,15 @@ onUnmounted(() => {
   inset: auto;
   width: min(20rem, calc(100% - 1.5rem));
   margin: 0 auto .75rem;
+}
+.portrait-deck { padding-block: 50px 14px; }
+.portrait-deck .mobile-cover { margin-bottom: 15px; }
+.cover-dial { width: 144%; left: -22%; top: 0; transform: translateY(-15.278%); }
+.dial-progress { transition: stroke-dashoffset 250ms linear; }
+.portrait-deck [data-portrait-lyric-box] { border-top: 2px solid rgb(var(--accent)); }
+@media (max-height: 760px) {
+  .portrait-deck { gap: 6px; padding-block: 39px 8px; }
+  .portrait-deck .mobile-cover { max-width: min(48vw, 21dvh); margin-bottom: 10px; }
 }
 .wallpaper-console-compact .mobile-cover {
   max-width: min(72vw, 43dvh, 20rem);
