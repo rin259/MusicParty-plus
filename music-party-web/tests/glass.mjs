@@ -111,8 +111,29 @@ try {
     await page.mouse.down();
     await page.waitForSelector('.mp-seek-lens');
     if (!fallback) await page.waitForFunction(() => document.querySelector('.mp-seek-lens canvas')?.width > 0);
+    const slider = page.getByRole('slider', { name: '播放进度' });
+    const preview = await slider.getAttribute('aria-valuenow');
+    await slider.dispatchEvent('pointermove', { pointerId: 77, isPrimary: false, clientX: rect.x });
+    await slider.dispatchEvent('pointerup', { pointerId: 77, isPrimary: false, clientX: rect.x });
+    assert.equal(await slider.getAttribute('aria-valuenow'), preview);
+    await page.mouse.move(rect.x + rect.width * .8, rect.y + rect.height / 2);
+    await page.mouse.move(rect.x + rect.width * .2, rect.y + rect.height / 2);
+    assert.ok(Number(await slider.getAttribute('aria-valuenow')) < Number(preview));
     await page.mouse.up();
     await page.waitForSelector('.mp-seek-lens', { state: 'detached' });
+    if (width === 1440) {
+      await page.mouse.down();
+      await page.waitForSelector('.mp-seek-lens');
+      await page.evaluate(async () => {
+        const player = (await import('/src/stores/player.js')).usePlayerStore();
+        window.seeks = 0;
+        player.seekTo = () => window.seeks++;
+        player.nowPlaying = { ...player.nowPlaying, music: { ...player.nowPlaying.music, id: 'new-track' } };
+      });
+      await page.waitForSelector('.mp-seek-lens', { state: 'detached', timeout: 2000 });
+      await page.mouse.up();
+      assert.equal(await page.evaluate(() => window.seeks), 0);
+    }
     await page.waitForTimeout(2200);
     const count = await page.evaluate(() => window.draws);
     await page.waitForTimeout(700);

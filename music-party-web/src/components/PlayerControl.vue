@@ -121,7 +121,8 @@
 
         <!-- 时间显示 -->
         <div class="hidden md:block font-mono text-xs text-medical-500 flex-shrink-0 ml-2">
-           <span v-if="player.isLoading" class="inline-flex items-center gap-1.5 text-accent-text"><SignalLight active tick />SYNCING SERVER...</span>
+           <span v-if="isSeeking" class="font-bold tabular-nums text-accent-text">{{ formatDuration(seekPreview) }} / {{ formatDuration(nowPlaying.music.duration) }}</span>
+           <span v-else-if="player.isLoading" class="inline-flex items-center gap-1.5 text-accent-text"><SignalLight active tick />SYNCING SERVER...</span>
            <span v-else-if="player.isBuffering" class="inline-flex items-center gap-1.5 text-accent-text"><SignalLight active tick />BUFFERING...</span>
            <span v-else>{{ formatDuration(displayProgress) }} / {{ formatDuration(nowPlaying?.music.duration || 0) }}</span>
         </div>
@@ -174,12 +175,7 @@
           ></div>
           </div>
         </div>
-        <span v-if="isSeeking" aria-hidden="true" class="mp-seek-lens" :style="{ left: `${progressPercent}%` }">
-          <GlassLayer seek />
-        </span>
-        <div v-if="isSeeking" class="absolute bottom-full z-30 mb-3 -translate-x-1/2 rounded-sm bg-scrim px-2 py-1 font-mono text-[11px] text-white shadow-lg" :style="{ left: `clamp(2.5rem, ${progressPercent}%, 100% - 2.5rem)` }">
-          {{ formatDuration(seekPreview) }}
-        </div>
+        <DragLens ref="seekLens" :active="isSeeking" :position="`${progressPercent}%`" />
         </div>
       </div>
       
@@ -187,7 +183,8 @@
       <!-- 手机：时间贴右侧，按钮单独一行居中 -->
       <div class="md:hidden mt-0.5 flex items-center justify-between font-mono text-[10px] text-medical-500 tabular-nums">
         <span class="truncate">
-          <span v-if="player.isLoading" class="inline-flex items-center gap-1.5 text-accent-text"><SignalLight active tick />SYNCING...</span>
+          <span v-if="isSeeking" class="font-bold text-accent-text">{{ formatDuration(seekPreview) }} / {{ formatDuration(nowPlaying.music.duration) }}</span>
+          <span v-else-if="player.isLoading" class="inline-flex items-center gap-1.5 text-accent-text"><SignalLight active tick />SYNCING...</span>
           <span v-else-if="player.isBuffering" class="inline-flex items-center gap-1.5 text-accent-text"><SignalLight active tick />BUFFERING...</span>
           <span v-else>{{ formatDuration(displayProgress) }} / {{ formatDuration(nowPlaying?.music.duration || 0) }}</span>
         </span>
@@ -234,7 +231,7 @@
             id="tutorial-pause-mobile"
             @click="player.togglePause"
             :disabled="player.isPauseLocked && !player.isPaused"
-            class="flex h-[52px] w-[52px] items-center justify-center justify-self-center rounded-full bg-surface-strong text-white shadow-lg transition-transform active:scale-95 disabled:opacity-50"
+            class="flex h-[52px] w-[52px] items-center justify-center justify-self-center rounded-full bg-surface-strong text-white shadow-lg disabled:opacity-50"
             :aria-label="player.isPaused ? '播放' : '暂停'"
         >
           <GlassLayer />
@@ -368,6 +365,7 @@ import { Download, ListMusic, ListOrdered, Repeat1, Repeat, Shuffle, SkipForward
 import CoverImage from './CoverImage.vue';
 import GlassCue from './ui/GlassCue.vue';
 import GlassLayer from './ui/GlassLayer.vue';
+import DragLens from './ui/DragLens.vue';
 import SignalLight from './SignalLight.vue';
 import SignalRail from './SignalRail.vue';
 import { useToast } from '../composables/useToast';
@@ -384,6 +382,8 @@ const player = usePlayerStore();
 const ui = useUiStore();
 const toggleQueueMobile = () => { ui.mobileQueueOpen = !ui.mobileQueueOpen; };
 const progressTrackRef = ref(null);
+const seekLens = ref(null);
+let seekPointer;
 const isSeeking = ref(false);
 const seekPreview = ref(0);
 const { info, error } = useToast();
@@ -495,26 +495,37 @@ const updateSeekPreview = (event) => {
 };
 
 const startSeek = (event) => {
-  if (!nowPlaying.value || !player.connected) return;
+  if (!nowPlaying.value || !player.connected || !event.isPrimary || event.button !== 0 || isSeeking.value) return;
+  seekPointer = event.pointerId;
   isSeeking.value = true;
   progressTrackRef.value?.setPointerCapture(event.pointerId);
   updateSeekPreview(event);
 };
 
 const moveSeek = (event) => {
-  if (isSeeking.value) updateSeekPreview(event);
+  if (!isSeeking.value || event.pointerId !== seekPointer) return;
+  seekLens.value.sample(event);
+  updateSeekPreview(event);
 };
 
 const commitSeek = (event) => {
-  if (!isSeeking.value) return;
+  if (!isSeeking.value || event.pointerId !== seekPointer) return;
   updateSeekPreview(event);
   isSeeking.value = false;
   player.seekTo(seekPreview.value);
 };
 
-const cancelSeek = () => {
+const cancelSeek = (event) => {
+  if (event.pointerId !== seekPointer) return;
   isSeeking.value = false;
 };
+
+// A like can replace nowPlaying without changing the track. Keep that drag alive.
+watch([() => nowPlaying.value?.music.platform, () => nowPlaying.value?.music.id, () => player.connected], () => {
+  if (!isSeeking.value) return;
+  isSeeking.value = false;
+  if (progressTrackRef.value?.hasPointerCapture(seekPointer)) progressTrackRef.value.releasePointerCapture(seekPointer);
+});
 
 const seekByKeyboard = (deltaMs) => {
   if (!nowPlaying.value || !player.connected) return;

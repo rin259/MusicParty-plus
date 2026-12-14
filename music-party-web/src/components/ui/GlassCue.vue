@@ -1,6 +1,8 @@
 <template>
-  <i ref="anchor" class="mp-cue" aria-hidden="true" :hidden="!(held || pulse || active)">
-    <GlassLayer v-if="held || pulse || active" cue :floating="floating" />
+  <i ref="anchor" class="mp-cue" aria-hidden="true">
+    <Transition name="cue">
+      <GlassLayer v-if="held || pulse || active" cue :floating="floating" />
+    </Transition>
   </i>
 </template>
 
@@ -16,7 +18,7 @@ let timer;
 function flash() {
   clearTimeout(timer);
   pulse.value = true;
-  timer = setTimeout(() => { pulse.value = false; }, 280);
+  timer = setTimeout(() => { pulse.value = false; }, 210);
 }
 watch(() => props.selected, selected => {
   if (selected || props.both) flash();
@@ -55,19 +57,19 @@ onBeforeUnmount(() => {
   pointer-events:none;
   border-radius:inherit;
   z-index:-1;
-  animation:cue-in 200ms var(--mp-settle);
 }
-.mp-cue[hidden] { display:none; }
+.mp-cue:empty { display:none; }
+.cue-enter-active { transition:transform 150ms var(--mp-settle); }
+.cue-enter-from { transform:scale(.91); }
+.cue-leave-active { transition:opacity 95ms ease-out, transform 95ms ease-in; }
+.cue-leave-to { opacity:0; transform:scale(.97); }
 .mp-cue.source-cue {
   inset:auto auto 0 0;
   width:24px;
   height:5px;
   z-index:1;
-  transform-origin:left;
-  animation:mark-in 230ms var(--mp-settle);
 }
-.mp-cue.visibility-cue { animation:select-in 240ms var(--mp-settle); }
-@keyframes select-in { from { translate:var(--from, 10px) 0; } }
-@keyframes mark-in { from { scale:.15 1; } }
-@keyframes cue-in { from { scale:.92; } }
+.source-cue .cue-enter-active { transform-origin:left; }
+.source-cue .cue-enter-from { transform:scaleX(.15); }
+.visibility-cue .cue-enter-from { transform:translateX(var(--from, 10px)); }
 </style>
