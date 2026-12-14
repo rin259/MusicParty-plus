@@ -63,11 +63,36 @@ try {
       if (fallback) assert.match(state.background, /^rgb\(/);
       else assert.ok(state.pixel > 0, 'a real refracted edge must reach the card');
     }
+    const volume = page.locator('input.mp-range[aria-label="音量"]:visible').first();
+    const track = await volume.boundingBox();
+    await page.mouse.move(track.x + track.width * .25, track.y + track.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(track.x + track.width * .7, track.y + track.height / 2, { steps: 4 });
+    assert.ok(Math.abs(Number(await volume.inputValue()) - .7) < .05);
+    if (!fallback) await page.waitForSelector('.volume-lens canvas', { state: 'visible', timeout: 4000 });
+    await page.mouse.up();
+    await page.waitForSelector('.volume-lens', { state: 'detached' });
+    if (width === 1440) {
+      const chat = await page.locator('#tutorial-chat').boundingBox();
+      await page.mouse.move(chat.x + 20, chat.y + 20);
+      await page.mouse.down();
+      await page.mouse.move(820, 440, { steps: 5 });
+      await page.waitForSelector('#tutorial-chat canvas', { state: 'visible', timeout: 4000 });
+      await page.mouse.up();
+      await page.waitForSelector('#tutorial-chat canvas', { state: 'detached' });
+      assert.equal(await page.locator('#tutorial-chat').getAttribute('aria-expanded'), 'false');
+    }
     const search = page.getByRole('button', { name: '添加歌曲', exact: true });
     await search.click();
     await page.waitForSelector('.search-sheet');
     assert.equal(await page.locator('.search-sheet canvas.mp-lens').count(), 0);
     assert.equal(await page.locator('canvas.mp-lens:not(.mp-glass-readout > *, #tutorial-pause > *, #tutorial-pause-mobile > *)').count(), 0);
+    if (width === 1440) {
+      const source = page.locator('button[data-src]').first();
+      await source.click();
+      await source.locator('canvas').waitFor({ state: 'visible', timeout: 2000 });
+      await source.locator('canvas').waitFor({ state: 'detached' });
+    }
     await page.keyboard.press('Escape');
     await page.waitForSelector('.search-sheet', { state: 'detached' });
     if (width === 1440) {

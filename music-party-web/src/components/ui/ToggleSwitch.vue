@@ -17,12 +17,15 @@
           class="absolute top-0.5 left-0.5 bg-surface-1 rounded-full transition-transform duration-300"
           :class="size === 'md' ? 'w-4 h-4' : 'w-3 h-3'"
           :style="{ transform: checked ? (size === 'md' ? 'translateX(20px)' : 'translateX(16px)') : 'translateX(0)' }"
-      ></span>
+      >
+        <GlassCue :selected="checked" both />
+      </span>
     </span>
   </button>
 </template>
 
 <script setup>
+import GlassCue from './GlassCue.vue';
 defineProps({
   checked: { type: Boolean, default: false },
   label: { type: String, required: true },

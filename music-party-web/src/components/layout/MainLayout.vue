@@ -1,5 +1,6 @@
 <!-- src/components/layout/MainLayout.vue -->
 <script setup>
+import VolumeSlider from '../ui/VolumeSlider.vue';
 import { computed, nextTick, ref, onMounted, onUnmounted, watch } from 'vue';
 import { ChevronDown, Search, Users, ListMusic, X, Menu, Minimize2, Maximize2, Volume2, Activity, Moon, Sun, LogOut, Share2, MessageSquare, Mail, BellRing, ArrowLeftRight, Palette, Image as ImageIcon, CircleHelp, Sparkles } from 'lucide-vue-next';
 import UserList from '../UserList.vue';
@@ -519,12 +520,7 @@ const handleSearchClick = () => {
            <div class="flex items-center gap-3">
               <Volume2 class="w-4 h-4 text-medical-500 flex-shrink-0" aria-hidden="true" />
               <div class="flex-1 flex items-center h-11">
-                 <input
-                    type="range" min="0" max="1" step="0.01"
-                    v-model.number="uiStore.volume"
-                    class="mp-range w-full"
-                    aria-label="音量"
-                 />
+                 <VolumeSlider v-model="uiStore.volume" class="w-full" />
               </div>
            </div>
         </div>

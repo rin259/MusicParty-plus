@@ -35,6 +35,7 @@
           :data-src="id"
           @click="$emit('select', id)"
       >
+        <GlassCue class="source-cue" :selected="active === id" />
         <div class="flex items-center gap-1.5">
           <span class="bus-dot" :class="dotClass(id)" aria-hidden="true"></span>
           <span class="flex-1 truncate font-mono text-[9px] tracking-[0.14em] text-medical-700">{{ labelFor(id) }}</span>
@@ -59,6 +60,7 @@
 
 <script setup>
 import { computed, ref, watch } from 'vue';
+import GlassCue from './ui/GlassCue.vue';
 import { PLATFORM_LABEL } from '../logic/searchMerge.js';
 import { corruptOnce, globalGate } from '../logic/Glitch.js';
 

@@ -9,9 +9,10 @@
         type="button"
         @click="player.togglePause"
         :disabled="player.isPauseLocked && !player.isPaused"
-        class="bedside-pause-btn flex h-11 w-10 shrink-0 items-center justify-center bg-transparent text-medical-900 transition-colors hover:text-accent-text disabled:cursor-not-allowed disabled:opacity-40"
+        class="isolate relative bedside-pause-btn flex h-11 w-10 shrink-0 items-center justify-center bg-transparent text-medical-900 transition-colors hover:text-accent-text disabled:cursor-not-allowed disabled:opacity-40"
         :aria-label="player.isPaused ? '播放' : '暂停'"
     >
+      <GlassCue press />
       <Lock v-if="player.isPauseLocked && !player.isPaused" class="h-5 w-5" />
       <template v-else>
         <Play v-if="player.isPaused" class="h-6 w-6 fill-current" />
@@ -23,12 +24,13 @@
         type="button"
         @click="player.playNext"
         :disabled="isSkipDisabled"
-        class="relative flex h-11 w-10 shrink-0 items-center justify-center transition-colors disabled:cursor-not-allowed disabled:opacity-50"
+        class="isolate relative flex h-11 w-10 shrink-0 items-center justify-center transition-colors disabled:cursor-not-allowed disabled:opacity-50"
         :class="voteActive ? 'text-accent-text' : 'text-medical-800 hover:text-accent-text'"
         :title="skipBtnTitle"
         :aria-label="skipBtnTitle"
         :aria-pressed="player.isVoteSkipEnabled && canVote ? player.hasVoted : undefined"
     >
+      <GlassCue press />
       <SkipForward class="h-6 w-6 fill-current" />
       <div v-if="voteCountdownText" class="absolute -right-1 -top-1 bg-scrim px-1 font-mono text-[10px] leading-4 text-white">
         {{ voteCountdownText }}
@@ -38,15 +40,7 @@
       </div>
     </button>
 
-    <input
-        type="range"
-        min="0"
-        max="1"
-        step="0.01"
-        v-model.number="ui.volume"
-        class="mp-range min-w-[68px] flex-1"
-        aria-label="音量"
-    />
+    <VolumeSlider v-model="ui.volume" class="min-w-[68px] flex-1" />
 
     <span class="shrink-0 font-mono text-xs tabular-nums text-medical-500">
       {{ Math.round(ui.volume * 100) }}%
@@ -63,23 +57,16 @@
     <button
         type="button"
         @click="toggleMute"
-        class="flex h-11 w-11 shrink-0 items-center justify-start text-medical-600 transition-colors hover:text-accent-text"
+        class="isolate relative flex h-11 w-11 shrink-0 items-center justify-start text-medical-600 transition-colors hover:text-accent-text"
         :aria-label="ui.volume > 0 ? '静音' : '取消静音'"
     >
+      <GlassCue press />
       <Volume2 v-if="ui.volume > 0.5" class="h-4 w-4" />
       <Volume1 v-else-if="ui.volume > 0" class="h-4 w-4" />
       <VolumeX v-else class="h-4 w-4" />
     </button>
 
-    <input
-        type="range"
-        min="0"
-        max="1"
-        step="0.01"
-        v-model.number="ui.volume"
-        class="mp-range min-w-[68px] flex-1"
-        aria-label="音量"
-    />
+    <VolumeSlider v-model="ui.volume" class="min-w-[68px] flex-1" />
 
     <span class="min-w-[2.5rem] shrink-0 text-right font-mono text-xs tabular-nums text-medical-500">
       {{ Math.round(ui.volume * 100) }}%
@@ -357,24 +344,21 @@
             id="tutorial-volume"
             type="button"
             @click="toggleMute"
-            class="flex items-center justify-center h-11 w-11 text-medical-600 hover:text-accent-text"
+            class="isolate relative flex items-center justify-center h-11 w-11 text-medical-600 hover:text-accent-text"
             :aria-label="ui.volume > 0 ? '静音' : '取消静音'"
         >
+          <GlassCue press />
           <Volume2 v-if="ui.volume > 0.5" class="h-4 w-4" />
           <Volume1 v-else-if="ui.volume > 0" class="h-4 w-4" />
           <VolumeX v-else class="h-4 w-4" />
         </button>
-        <input
-            v-model.number="ui.volume"
-            type="range" min="0" max="1" step="0.01"
-            class="mp-range hidden w-20 lg:block"
-            aria-label="音量"
-        />
+        <VolumeSlider v-model="ui.volume" class="hidden w-20 lg:block" />
       </div>
   </div>
 </template>
 
 <script setup>
+import VolumeSlider from './ui/VolumeSlider.vue';
 import { ref, computed, nextTick, watch, onUnmounted } from 'vue';
 import { usePlayerStore } from '../stores/player';
 import { useUiStore } from '../stores/ui';
@@ -382,6 +366,7 @@ import { useUserStore } from '../stores/user';
 import { formatDuration } from '../utils/format';
 import { Download, ListMusic, ListOrdered, Repeat1, Repeat, Shuffle, SkipForward, Play, Pause, Volume2, Volume1, VolumeX, ExternalLink, Zap, Lock } from 'lucide-vue-next';
 import CoverImage from './CoverImage.vue';
+import GlassCue from './ui/GlassCue.vue';
 import GlassLayer from './ui/GlassLayer.vue';
 import SignalLight from './SignalLight.vue';
 import SignalRail from './SignalRail.vue';

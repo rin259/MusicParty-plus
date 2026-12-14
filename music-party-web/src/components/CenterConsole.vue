@@ -431,10 +431,11 @@
           type="button"
           data-bedside-interactive
           @click="enterFullscreen"
-          class="bedside-fullscreen-btn pointer-events-auto flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-medical-200/80 bg-surface-1 text-medical-700 shadow-lg transition-colors hover:border-accent hover:text-accent-text active:scale-95"
+          class="bedside-fullscreen-btn relative isolate pointer-events-auto flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-medical-200/80 bg-surface-1 text-medical-700 shadow-lg transition-colors hover:border-accent hover:text-accent-text active:scale-95"
           aria-label="进入全屏"
           title="进入全屏"
       >
+        <GlassCue press />
         <Maximize2 class="h-4 w-4" aria-hidden="true" />
       </button>
     </div>
@@ -461,6 +462,7 @@ import BedsideLyrics from './BedsideLyrics.vue';
 import BedsideMarquee from './BedsideMarquee.vue';
 import StudioCover from './StudioCover.vue';
 import GlassLayer from './ui/GlassLayer.vue';
+import GlassCue from './ui/GlassCue.vue';
 import TrackArtwork from './TrackArtwork.vue';
 import LikeBurst from './LikeBurst.vue';
 import PlayerControl from './PlayerControl.vue';

@@ -187,6 +187,7 @@
           ? 'bg-accent border-accent text-accent-fg shadow-[0_0_15px_rgb(var(--accent)/0.6)] scale-110'
           : 'bg-surface-1 border-medical-200 text-medical-500 shadow-lg hover:text-medical-900 hover:border-medical-300'"
   >
+    <GlassCue :floating="!chatStore.unreadCount" :active="draggingLauncher" />
     <span v-if="chatStore.unreadCount > 0" class="font-bold font-mono text-sm relative z-10 animate-pulse">
       {{ chatStore.unreadCount > 99 ? '99+' : chatStore.unreadCount }}
     </span>
@@ -197,6 +198,7 @@
 
 <script setup>
 import { computed, nextTick, onUnmounted, ref, watch } from 'vue';
+import GlassCue from './ui/GlassCue.vue';
 import { useChatStore } from '../stores/chat';
 import { usePlayerStore } from '../stores/player';
 import { useUserStore } from '../stores/user';
@@ -259,11 +261,17 @@ const clampToViewport = (pos) => {
   return pos;
 };
 
+const draggingLauncher = ref(false);
 const { x, y, style: launcherStyle } = useDraggable(launcherRef, {
   initialValue: readPosition(),
   preventDefault: true,
-  onMove: (position) => clampToViewport(position)
+  onMove(position, event) {
+    clampToViewport(position);
+    draggingLauncher.value = !!event.buttons && (draggingLauncher.value || Math.max(Math.abs(event.clientX - startDragPos.x), Math.abs(event.clientY - startDragPos.y)) > 5);
+  },
+  onEnd() { draggingLauncher.value = false; }
 });
+useEventListener(window, ['pointercancel', 'blur'], () => { draggingLauncher.value = false; });
 
 let saveTimer = 0;
 const persistPosition = () => {
