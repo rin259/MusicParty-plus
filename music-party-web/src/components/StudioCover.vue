@@ -35,50 +35,26 @@
         leave-to-class="opacity-0 scale-95"
     >
       <div
-          v-if="player.nowPlaying && (isBursting || isHovering)"
-          class="absolute inset-0 z-40 flex items-center justify-center select-none"
-          :class="(isBursting || isHovering) ? 'bg-scrim/65' : ''"
+          v-if="player.nowPlaying && isHovering && !isBursting"
+          class="absolute inset-0 z-40 flex items-center justify-center select-none bg-scrim/65"
       >
         <!-- 1. 动态网格背景 (仅在交互时显示) -->
         <div class="absolute inset-0 bg-[linear-gradient(rgba(255,255,255,0.1)_1px,transparent_1px),linear-gradient(90deg,rgba(255,255,255,0.1)_1px,transparent_1px)] bg-[size:20px_20px] opacity-20"></div>
 
         <!-- 2. 四角瞄准器 (HUD) -->
-        <div class="absolute top-2 left-2 w-2 h-2 border-t border-l border-white/50 transition-all duration-300" :class="isBursting ? 'w-4 h-4 border-accent' : ''"></div>
-        <div class="absolute top-2 right-2 w-2 h-2 border-t border-r border-white/50 transition-all duration-300" :class="isBursting ? 'w-4 h-4 border-accent' : ''"></div>
-        <div class="absolute bottom-2 left-2 w-2 h-2 border-b border-l border-white/50 transition-all duration-300" :class="isBursting ? 'w-4 h-4 border-accent' : ''"></div>
-        <div class="absolute bottom-2 right-2 w-2 h-2 border-b border-r border-white/50 transition-all duration-300" :class="isBursting ? 'w-4 h-4 border-accent' : ''"></div>
+        <div class="absolute top-2 left-2 w-2 h-2 border-t border-l border-white/50"></div>
+        <div class="absolute top-2 right-2 w-2 h-2 border-t border-r border-white/50"></div>
+        <div class="absolute bottom-2 left-2 w-2 h-2 border-b border-l border-white/50"></div>
+        <div class="absolute bottom-2 right-2 w-2 h-2 border-b border-r border-white/50"></div>
 
         <!-- 3. 中央核心交互区 -->
         <div class="relative flex flex-col items-center justify-center gap-2 group">
-          <!-- 爆发动画：方形扩散 -->
-          <div v-if="isBursting" class="mp-like-wave absolute -inset-6 z-0"></div>
-
-          <!-- 图标逻辑: 闪电 -->
-          <div
-              class="relative transition-all duration-300 transform z-10"
-              :class="[
-                  isBursting ? 'scale-125 text-accent-text drop-shadow-[0_0_15px_rgb(var(--accent))]' :
-                   'text-white scale-100 group-hover:scale-110 group-hover:text-white'
-              ]"
-          >
-            <Activity
-                v-if="isHovering && !isBursting"
-                class="w-10 h-10 animate-pulse"
-            />
-            <Zap v-else class="w-10 h-10" :class="isBursting ? 'fill-current stroke-none' : ''" />
-          </div>
-
-          <!-- 状态文字 -->
-          <div
-              class="flex items-center gap-1 font-mono text-[10px] tracking-[0.2em] transition-colors duration-300"
-              :class="isBursting ? 'text-accent-text' : 'text-white'"
-          >
-            <span v-if="isBursting">INJECTING...</span>
-            <span v-else>REACT_TO_BEAT</span>
-          </div>
+          <Activity class="w-10 h-10 text-white animate-pulse" />
+          <span class="font-mono text-[10px] tracking-[0.2em] text-white">REACT_TO_BEAT</span>
         </div>
       </div>
     </Transition>
+    <LikeBurst v-if="isBursting" />
 
     <TrackArtwork v-if="currentCover" :src="currentCover" :pulse="!player.isPaused" />
     <div v-else class="flex flex-col items-center text-medical-500">
@@ -97,7 +73,8 @@
 <script setup>
 import { computed, ref } from 'vue';
 import TrackArtwork from './TrackArtwork.vue';
-import { Activity, Zap } from 'lucide-vue-next';
+import LikeBurst from './LikeBurst.vue';
+import { Activity } from 'lucide-vue-next';
 import { usePlayerStore } from '../stores/player';
 import SignalLight from './SignalLight.vue';
 import SignalRail from './SignalRail.vue';

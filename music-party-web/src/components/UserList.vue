@@ -1,9 +1,11 @@
 <template>
   <div class="p-4">
-    <div class="mb-4 flex items-center justify-between">
-      <h2 class="m-0 text-sm font-bold text-medical-500">在线成员</h2>
+    <div class="mp-panel-heading -mx-4 -mt-4 mb-2 flex items-center justify-between border-b border-medical-200 bg-medical-50 p-4">
+      <div>
+        <h2 class="m-0 text-sm font-bold text-medical-900">在线成员 <span class="font-mono text-xs text-accent-text">[{{ users.length }}]</span></h2>
+        <div class="mt-1 font-mono text-[10px] tracking-widest text-medical-500">{{ playerStore.connected ? 'CONNECTED' : 'OFFLINE' }}</div>
+      </div>
       <div class="flex items-center gap-2">
-        <div class="text-xs font-mono font-bold bg-medical-100 text-accent-text px-1.5 py-0.5">{{ users.length }}</div>
         <button v-if="dismissible" @click="$emit('close')" class="flex items-center justify-center w-11 h-11 -mr-2 text-medical-500 hover:text-medical-900" aria-label="关闭在线成员">
           <X class="w-5 h-5" />
         </button>

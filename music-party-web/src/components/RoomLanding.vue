@@ -1,6 +1,6 @@
 <template>
   <div class="min-h-app w-full bg-medical-50 text-medical-900 lg:h-screen lg:min-h-0">
-    <div class="mx-auto flex w-full max-w-6xl flex-col px-4 py-8 md:px-8 md:py-12 pt-[max(2rem,var(--inset-top))] pb-[max(2rem,var(--inset-bottom))] lg:h-full lg:min-h-0 lg:py-8">
+    <div class="lobby-frame mx-auto flex w-full max-w-6xl flex-col px-4 py-8 md:px-8 md:py-12 pt-[max(2rem,var(--inset-top))] pb-[max(2rem,var(--inset-bottom))] lg:h-full lg:min-h-0 lg:py-8">
       <header class="flex items-start justify-between gap-3 border-b border-medical-200 pb-4">
         <div class="min-w-0">
           <div class="flex items-center gap-2.5">
@@ -22,7 +22,7 @@
         <!-- 房间列表 -->
         <section class="min-w-0 lg:min-h-0 lg:overflow-y-auto lg:pr-1 mp-scroll">
           <div class="mb-3 flex items-center justify-between">
-            <h2 class="m-0 font-mono text-[10px] tracking-[0.18em] text-medical-500">房间</h2>
+            <h2 class="m-0 text-base font-bold text-medical-900">房间 <span class="ml-1 font-mono text-xs text-accent-text">[{{ roomStore.rooms.length }}]</span></h2>
             <button
                 type="button"
                 @click="refresh"
@@ -50,7 +50,7 @@
                   v-model="nameDraft"
                   @keyup.enter="applyName"
                   maxlength="20"
-                  placeholder="ENTER CODENAME"
+                  placeholder="输入昵称"
                   aria-label="你的名字" @focus="revealOnFocus"
                   class="min-h-11 min-w-0 flex-1 border border-medical-200 bg-medical-50 px-2.5 text-sm font-bold text-medical-900 outline-none placeholder:text-medical-500 focus:border-accent"
               />
@@ -59,7 +59,7 @@
                   @click="applyName"
                   :disabled="!nameDraft.trim()"
                   class="min-h-11 flex-shrink-0 bg-surface-strong px-3 text-[11px] font-bold text-white transition-colors hover:bg-accent hover:text-accent-fg disabled:opacity-50"
-              >SAVE</button>
+              >保存</button>
             </div>
             <div v-if="nameError" class="mt-1.5 font-mono text-[10px] text-danger">{{ nameError }}</div>
           </section>
@@ -103,13 +103,13 @@
                 class="flex min-h-11 w-full items-center justify-center gap-2 bg-accent px-3 text-xs font-bold text-accent-fg transition-colors hover:bg-accent-hover disabled:opacity-50"
             >
               <Plus class="h-4 w-4" />
-              {{ busy ? 'CREATING...' : 'CREATE & ENTER' }}
+              {{ busy ? '正在创建…' : '创建并进入' }}
             </button>
           </section>
 
           <!-- 加入 -->
           <section class="border border-medical-200 bg-surface-1 p-4">
-            <h2 class="m-0 mb-3 font-mono text-[10px] tracking-[0.18em] text-medical-500">JOIN BY CODE</h2>
+            <h2 class="m-0 mb-3 text-xs font-bold text-medical-700">用房间码加入</h2>
             <div class="flex gap-1.5">
               <input
                   v-model="joinCode"
@@ -123,7 +123,7 @@
                   @click="joinByCode"
                   :disabled="busy || !joinCode.trim()"
                   class="flex min-h-11 flex-shrink-0 items-center gap-1 bg-surface-strong px-3 text-[11px] font-bold text-white transition-colors hover:bg-accent hover:text-accent-fg disabled:opacity-50"
-              >ENTER <ArrowRight class="h-3.5 w-3.5" /></button>
+              >进入 <ArrowRight class="h-3.5 w-3.5" /></button>
             </div>
           </section>
         </aside>
@@ -224,6 +224,22 @@
 </template>
 
 <style scoped>
+.lobby-frame { --gutter: 1rem; }
+@media (min-width: 768px) { .lobby-frame { --gutter: 2rem; } }
+.lobby-frame {
+  background: linear-gradient(rgb(var(--medical-300) / .65) 0 0) left var(--gutter) top / 1px 100% no-repeat,
+              linear-gradient(rgb(var(--medical-300) / .65) 0 0) right var(--gutter) top / 1px 100% no-repeat;
+}
+.lobby-frame header, .lobby-frame footer { position:relative; padding-inline:12px; }
+.lobby-frame header::before, .lobby-frame header::after {
+  content:''; position:absolute; bottom:-7px; width:13px; height:13px; color:rgb(var(--medical-600));
+  background:linear-gradient(currentColor,currentColor) center/100% 1px no-repeat,linear-gradient(currentColor,currentColor) center/1px 100% no-repeat;
+}
+.lobby-frame header::before { left:-6px; }
+.lobby-frame header::after { right:-6px; }
+.lobby-frame > .grid > section { padding-inline:10px; }
+.lobby-frame aside section h2 { font-size:12px; font-weight:700; color:rgb(var(--medical-700)); }
+@media (max-width: 359px) { .lobby-frame header h1 { font-size:19px; } }
 @media (pointer: coarse), (max-width: 767px) {
   input.text-sm, select.text-sm { font-size: 16px; }
 }

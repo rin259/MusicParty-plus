@@ -124,7 +124,7 @@
     <!-- 竖屏/移动端：独立纵向流式布局（普通模式下 width < 768，或沉浸模式下宽高比 < 0.8）。
          桌面那套绝对定位的歌词/遥测/封面在窄屏或竖屏沉浸下会互相压叠，改为封面 → 标题 → 歌词/曲目信息的自然顺序，内容可滚动。 -->
     <div v-else-if="isPortraitLayout" class="relative h-full overflow-y-auto mp-scroll">
-      <div aria-hidden="true" class="pointer-events-none absolute inset-0 opacity-40">
+      <div v-if="wallpaper.active" aria-hidden="true" class="pointer-events-none absolute inset-0 opacity-40">
         <div class="absolute inset-0 bg-[linear-gradient(rgb(var(--medical-900)/0.04)_1px,transparent_1px),linear-gradient(90deg,rgb(var(--medical-900)/0.04)_1px,transparent_1px)] bg-[size:32px_32px]"></div>
       </div>
 
@@ -133,6 +133,9 @@
 
         <!-- 封面 + 点赞 -->
         <div class="mobile-cover relative mx-auto w-full max-w-[min(52vw,min(11rem,26vh))]">
+          <div v-if="!wallpaper.active" aria-hidden="true" class="cover-guides">
+            <i v-for="n in 4" :key="n" class="mp-cross"></i>
+          </div>
           <svg v-if="!wallpaper.active && player.nowPlaying" aria-hidden="true" class="cover-dial pointer-events-none absolute text-accent" viewBox="0 0 200 200" fill="none">
             <circle cx="100" cy="100" r="94" stroke="currentColor" opacity=".28" stroke-width="5" stroke-dasharray=".8 4.2" pathLength="360" />
             <circle cx="100" cy="100" r="87" stroke="currentColor" opacity=".28" stroke-width=".8" />
@@ -157,7 +160,7 @@
             <div class="absolute left-0 top-0 z-20 bg-scrim/80 px-2 py-0.5 font-mono text-[10px] font-bold text-white">
               {{ !player.nowPlaying ? 'IDLE' : player.isPaused ? 'PAUSED' : 'PLAYING' }}
             </div>
-            <div v-if="isBursting" class="mp-like-wave absolute inset-1/4 z-30"></div>
+            <LikeBurst v-if="isBursting" />
           </button>
 
           <button
@@ -170,7 +173,7 @@
           </button>
 
           <!-- 点赞收到封面右下角：一处就够，不再在底部重复一行 -->
-          <div class="-mt-5 flex justify-end pr-2">
+          <div class="-mt-5 flex justify-end pr-2" :class="{ 'portrait-like': !wallpaper.active }">
             <button
                 type="button"
                 :disabled="!player.nowPlaying"
@@ -187,7 +190,7 @@
         </div>
 
         <!-- 曲目 -->
-        <div :key="player.nowPlaying?.music.id" class="mp-track-label text-center">
+        <div :key="player.nowPlaying?.music.id" class="mp-track-label portrait-title text-center">
           <h2 class="m-0 line-clamp-2 text-xl font-bold leading-tight tracking-tight text-medical-900">
             {{ player.nowPlaying?.music.name || '系统待机' }}
           </h2>
@@ -250,24 +253,22 @@
     </div>
 
     <!-- 桌面端：保留原有的舞台式绝对定位布局 -->
-    <div v-else class="relative flex h-full w-full items-center justify-center overflow-hidden">
+    <div v-else class="studio-stage relative flex h-full w-full items-center justify-center overflow-hidden" :class="{ 'studio-compact': height < 460 }">
 
     <!-- LAYER 0: 静态背景层 (最底层) -->
     <div class="absolute inset-0 z-0 pointer-events-none">
       <!-- 16 颗宽柔点光源：连续游走，各自响应一段连续频带 -->
       <canvas ref="lightsRef" aria-hidden="true" class="absolute inset-0 w-full h-full"></canvas>
-      <div class="absolute inset-0 bg-[linear-gradient(rgb(var(--medical-900)/0.04)_1px,transparent_1px),linear-gradient(90deg,rgb(var(--medical-900)/0.04)_1px,transparent_1px)] bg-[size:40px_40px]"></div>
+      <div class="studio-field absolute inset-0"></div>
       <!-- 频谱字标：取时频谱之思想（频率→位置、能量→强度、时间→余辉），落在本站字标上 -->
       <div aria-hidden="true" class="absolute inset-0 flex items-center justify-center select-none">
         <div ref="wordRef" class="spectral-word text-[12vw] font-bold tracking-tighter whitespace-nowrap blur-[3px]">
           <span v-for="(ch, i) in wordLetters" :key="i" class="spectral-letter">{{ ch === ' ' ? ' ' : ch }}</span>
         </div>
       </div>
-      <!-- 四角标记 -->
-      <div class="absolute top-10 left-10 w-8 h-8 border-t-2 border-l-2 border-medical-300"></div>
-      <div class="absolute top-10 right-10 w-8 h-8 border-t-2 border-r-2 border-medical-300"></div>
-      <div class="absolute bottom-10 left-10 w-8 h-8 border-b-2 border-l-2 border-medical-300"></div>
-      <div class="absolute bottom-10 right-10 w-8 h-8 border-b-2 border-r-2 border-medical-300"></div>
+      <div class="stage-bounds absolute inset-10">
+        <i v-for="n in 4" :key="n" class="mp-cross"></i>
+      </div>
     </div>
 
     <!-- LAYER 1: 动态视觉层 (Canvas) -->
@@ -337,6 +338,9 @@
     <!-- LAYER 3: 核心实体层 (封面) -->
     <div class="relative z-30 flex items-center justify-center pointer-events-auto">
       <div class="relative">
+        <div aria-hidden="true" class="cover-guides">
+          <i v-for="n in 4" :key="n" class="mp-cross"></i>
+        </div>
         <div
             v-if="player.nowPlaying?.enqueuedById"
             class="desktop-req-by absolute bottom-full right-0 z-20 mb-1.5 flex max-w-full items-center gap-2 font-mono text-[10px] text-accent-text select-none"
@@ -354,6 +358,7 @@
 
         <StudioCover
             ref="coverBoxRef"
+            :cover-class="height < 460 ? 'compact-art' : undefined"
             :is-hovering="isHovering"
             :is-bursting="isBursting"
             :has-liked="hasLiked"
@@ -459,6 +464,7 @@ import BedsideLyrics from './BedsideLyrics.vue';
 import BedsideMarquee from './BedsideMarquee.vue';
 import StudioCover from './StudioCover.vue';
 import TrackArtwork from './TrackArtwork.vue';
+import LikeBurst from './LikeBurst.vue';
 import PlayerControl from './PlayerControl.vue';
 import LyricStage from './LyricStage.vue';
 import SignalLight from './SignalLight.vue';
@@ -928,14 +934,75 @@ onUnmounted(() => {
   width: min(20rem, calc(100% - 1.5rem));
   margin: 0 auto .75rem;
 }
-.portrait-deck { padding-block: 50px 14px; }
-.portrait-deck .mobile-cover { margin-bottom: 15px; }
+.studio-compact :deep(.compact-art) {
+  width: clamp(88px, calc(100dvh - 228px - var(--inset-top) - var(--inset-bottom)), 196px);
+  aspect-ratio: 1;
+}
+.studio-compact .stage-bounds { inset-block: 20px; }
+.studio-stage .cover-guides::before { inset-inline: -24px; }
+.studio-stage .cover-guides::after { inset-block: -32px; }
+.studio-stage .desktop-req-by { margin-bottom: 15px; }
+.studio-field, .portrait-deck .cover-guides::before {
+  --grid: rgb(var(--medical-500) / .085);
+  background-image: linear-gradient(var(--grid) 1px, transparent 1px), linear-gradient(90deg,var(--grid) 1px, transparent 1px);
+  background-size: 40px 40px;
+  background-position: calc(50% + 20px) calc(50% + 20px);
+}
+.stage-bounds, .cover-guides {
+  --guide: rgb(var(--medical-500) / .31);
+  box-shadow: inset 0 0 0 1px var(--guide);
+  pointer-events: none;
+}
+.cover-guides {
+  position: absolute;
+  inset: -10px;
+  color: rgb(var(--accent-text));
+}
+.cover-guides::before, .cover-guides::after {
+  content: '';
+  position: absolute;
+  inset: 0 -50vw;
+  border-block: 1px dashed var(--guide);
+}
+.cover-guides::after { inset: -32px 0; border: 0; border-inline: 1px dashed var(--guide); }
+.mp-cross { position: absolute; width: 13px; height: 13px; transform: translate(-50%,-50%); background: linear-gradient(currentColor,currentColor) center/100% 1px no-repeat,linear-gradient(currentColor,currentColor) center/1px 100% no-repeat; }
+.mp-cross:nth-child(even) { left: 100%; }
+.mp-cross:nth-child(3), .mp-cross:nth-child(4) { top: 100%; }
+.portrait-deck {
+  --rail: min(20rem, calc(100% - 1.5rem));
+  padding-block: 50px 14px;
+  position: relative;
+  overflow: clip;
+}
+.portrait-deck .cover-guides { bottom: auto; aspect-ratio: 1; }
+.portrait-deck .cover-guides::after { inset: -80px 0 -36px; }
+.portrait-like { position:absolute; top:100%; right:calc(-1 * min(18vw, 76px)); margin:0; padding:0; transform:translateY(-100%); }
+.portrait-like button {
+  min-width:44px;
+  width:auto;
+  padding-inline:5px;
+  border-radius:0;
+  clip-path:polygon(0 0,100% 0,100% calc(100% - 8px),calc(100% - 8px) 100%,0 100%);
+}
+.portrait-like button:focus-visible { outline-offset:-3px; }
+.portrait-deck .portrait-title { width:var(--rail); margin-inline:auto; text-align:left; }
+.portrait-deck > button { background:rgb(var(--surface-1) / .8); padding-inline:10px; }
+.portrait-deck .portrait-title h2 { font-size:clamp(18px,5.6vw,24px); text-wrap:balance; }
+.portrait-deck .portrait-title > div { justify-content:flex-start; }
+.portrait-deck [data-portrait-lyric-box] { position:relative; }
+.portrait-deck [data-portrait-lyric-box] :deep(.bedside-lyric-primary) { font-size:14px; }
+.portrait-deck [data-portrait-lyric-box] :deep(.bedside-lyric-secondary) { font-size:11px; }
+.portrait-deck [data-portrait-lyric-box]::before, .portrait-deck [data-portrait-lyric-box]::after {
+  content:''; position:absolute; top:50%; width:7px; height:2px; background:rgb(var(--accent)); left:-4px;
+}
+.portrait-deck [data-portrait-lyric-box]::after { left:auto; right:-4px; }
+.portrait-deck .mobile-cover { margin-bottom:39px; }
 .cover-dial { width: 144%; left: -22%; top: 0; transform: translateY(-15.278%); }
 .dial-progress { transition: stroke-dashoffset 250ms linear; }
 .portrait-deck [data-portrait-lyric-box] { border-top: 2px solid rgb(var(--accent)); }
 @media (max-height: 760px) {
   .portrait-deck { gap: 6px; padding-block: 39px 8px; }
-  .portrait-deck .mobile-cover { max-width: min(48vw, 21dvh); margin-bottom: 10px; }
+  .portrait-deck .mobile-cover { max-width: min(48vw, 21dvh); margin-bottom: 34px; }
 }
 .wallpaper-console-compact .mobile-cover {
   max-width: min(72vw, 43dvh, 20rem);
@@ -1036,7 +1103,7 @@ onUnmounted(() => {
     max-height: calc(100% - 5rem);
     /* 封面宽度是 min(60vw, 14rem)，这里按它的实际占位让开，避免压到封面 */
     width: min(19rem, calc(50% - min(30vw, 7rem) - 4rem));
-    padding-right: .75rem;
+    padding-inline: .65rem .75rem;
     align-items: flex-start;
     justify-content: flex-start;
   }

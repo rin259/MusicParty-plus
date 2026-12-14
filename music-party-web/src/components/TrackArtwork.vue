@@ -36,23 +36,23 @@ function onError(event) {
 /* Keep the button, its HUD and the canvas anchored while the two plates cross. */
 .artwork-enter-active {
   z-index: 1;
-  animation: artwork-in 440ms var(--mp-settle);
+  animation: artwork-in 620ms cubic-bezier(.55,0,.16,1);
 }
 .artwork-enter-active::after {
   content: '';
   position: absolute;
   inset: -50%;
-  background: linear-gradient(135deg, transparent 46%, rgb(var(--accent) / .48) 49.8%, white 50%, transparent 50.3%);
-  animation: artwork-scan 440ms var(--mp-settle);
+  background: linear-gradient(135deg, transparent 40%, rgb(var(--accent) / .78) 48%, white 49.4% 50%, transparent 50.3%);
+  animation: artwork-scan 620ms cubic-bezier(.55,0,.16,1);
 }
-.artwork-leave-active { animation: artwork-out 440ms ease-in; }
+.artwork-leave-active { animation: artwork-out 620ms ease-out; }
 @keyframes artwork-in {
-  from { clip-path: polygon(0 0,0 0,0 0); transform: scale(1.09); }
-  to { clip-path: polygon(0 0,200% 0,0 200%); transform: scale(1); }
+  from { clip-path: polygon(0 0,0 0,0 0); }
+  to { clip-path: polygon(0 0,200% 0,0 200%); }
 }
 @keyframes artwork-scan {
   from { transform: translate(-25%,-25%); }
   to { transform: translate(25%,25%); }
 }
-@keyframes artwork-out { to { transform: scale(.94); opacity: .3; } }
+@keyframes artwork-out { to { transform: translate(12%,12%) scale(1.26); opacity: .28; } }
 </style>
