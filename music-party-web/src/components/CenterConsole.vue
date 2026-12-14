@@ -1,7 +1,7 @@
 // ... existing code ...
 <template>
   <div
-      class="relative w-full h-full"
+      data-console-stage class="relative w-full h-full"
       :class="{
           // 手机竖屏普通模式要让内容自己滚：根节点若锁 overflow-hidden，
           // 只会把歌词/队列裁掉，内层那个 overflow-y-auto 根本收不到溢出。
@@ -17,6 +17,7 @@
       <!-- LAYER 0: 继承方格网格与可视化点光源，不显示 MUSIC PARTY 字标 -->
       <div class="pointer-events-none absolute inset-0 z-0">
         <canvas ref="lightsRef" aria-hidden="true" class="absolute inset-0 h-full w-full"></canvas>
+        <div data-stage-grid class="absolute inset-0 bg-[linear-gradient(rgb(var(--medical-900)/0.04)_1px,transparent_1px),linear-gradient(90deg,rgb(var(--medical-900)/0.04)_1px,transparent_1px)] bg-[size:40px_40px]"></div>
       </div>
 
       <!-- LAYER 1: 声波圆弧（继承 AudioVisualizer，按 SVG 渐进间隔与左侧圆心排版） -->
@@ -124,6 +125,9 @@
     <!-- 竖屏/移动端：独立纵向流式布局（普通模式下 width < 768，或沉浸模式下宽高比 < 0.8）。
          桌面那套绝对定位的歌词/遥测/封面在窄屏或竖屏沉浸下会互相压叠，改为封面 → 标题 → 歌词/曲目信息的自然顺序，内容可滚动。 -->
     <div v-else-if="isPortraitLayout" class="relative h-full overflow-y-auto mp-scroll">
+      <div aria-hidden="true" class="pointer-events-none absolute inset-0 opacity-40">
+        <div data-stage-grid class="absolute inset-0 bg-[linear-gradient(rgb(var(--medical-900)/0.04)_1px,transparent_1px),linear-gradient(90deg,rgb(var(--medical-900)/0.04)_1px,transparent_1px)] bg-[size:32px_32px]"></div>
+      </div>
 
       <div class="relative z-10 flex min-h-full flex-col">
       <div class="mx-auto flex w-full flex-col gap-2.5 px-4" :class="wallpaper.active ? 'my-auto max-w-md pb-20 pt-3 md:pb-6' : 'portrait-deck'">
@@ -254,12 +258,18 @@
     <div class="absolute inset-0 z-0 pointer-events-none">
       <!-- 16 颗宽柔点光源：连续游走，各自响应一段连续频带 -->
       <canvas ref="lightsRef" aria-hidden="true" class="absolute inset-0 w-full h-full"></canvas>
+      <div data-stage-grid class="absolute inset-0 bg-[linear-gradient(rgb(var(--medical-900)/0.04)_1px,transparent_1px),linear-gradient(90deg,rgb(var(--medical-900)/0.04)_1px,transparent_1px)] bg-[size:40px_40px]"></div>
       <!-- 频谱字标：取时频谱之思想（频率→位置、能量→强度、时间→余辉），落在本站字标上 -->
       <div aria-hidden="true" class="absolute inset-0 flex items-center justify-center select-none">
         <div ref="wordRef" class="spectral-word text-[12vw] font-bold tracking-tighter whitespace-nowrap blur-[3px]">
           <span v-for="(ch, i) in wordLetters" :key="i" class="spectral-letter">{{ ch === ' ' ? ' ' : ch }}</span>
         </div>
       </div>
+      <!-- 四角标记 -->
+      <div class="absolute top-10 left-10 w-8 h-8 border-t-2 border-l-2 border-medical-300"></div>
+      <div class="absolute top-10 right-10 w-8 h-8 border-t-2 border-r-2 border-medical-300"></div>
+      <div class="absolute bottom-10 left-10 w-8 h-8 border-b-2 border-l-2 border-medical-300"></div>
+      <div class="absolute bottom-10 right-10 w-8 h-8 border-b-2 border-r-2 border-medical-300"></div>
     </div>
 
     <!-- LAYER 1: 动态视觉层 (Canvas) -->

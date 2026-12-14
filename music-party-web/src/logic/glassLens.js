@@ -34,33 +34,23 @@ function seekOptics(css, width, height) {
 // Reproduce only the section of the static registration plate underneath the lens.
 // The audio canvas remains live behind the clear centre, without readbacks.
 function boardOptics(host, css, box, width, height) {
-  const board = host.closest('.mp-board') || document.querySelector('.mp-board');
-  const bounds = board?.getBoundingClientRect() || document.documentElement.getBoundingClientRect();
-  const pitch = parseFloat(getComputedStyle(board || document.body, '::before').maskSize) || 72;
-  const x = (bounds.left + bounds.width / 2 - box.left) % pitch;
-  const y = (bounds.top + bounds.height / 2 - box.top) % pitch;
+  const grid = host.closest('[data-console-stage]').querySelector('[data-stage-grid]');
+  const bounds = grid.getBoundingClientRect();
+  const pitch = parseFloat(getComputedStyle(grid).backgroundSize);
+  const x = (bounds.left - box.left) % pitch;
+  const y = (bounds.top - box.top) % pitch;
   const paper = `rgb(${css.getPropertyValue('--medical-50')})`;
-  const ink = `rgb(${css.getPropertyValue('--medical-700')})`;
+  const ink = `rgb(${css.getPropertyValue('--medical-900')})`;
+  const alpha = .04 * Number(getComputedStyle(grid.parentElement).opacity);
   return {
     paint(back) {
       back.save();
       back.fillStyle = paper;
       back.fillRect(0, 0, width, height);
-      back.strokeStyle = ink;
-      back.globalAlpha = .085;
-      back.setLineDash([pitch / 24, pitch / 24]);
-      back.beginPath();
-      for (let i = x; i < width; i += pitch) { back.moveTo(i, 0); back.lineTo(i, height); }
-      for (let j = y; j < height; j += pitch) { back.moveTo(0, j); back.lineTo(width, j); }
-      back.stroke();
-      back.setLineDash([]);
-      back.globalAlpha = .18;
-      back.beginPath();
-      for (let i = x; i < width; i += pitch) for (let j = y; j < height; j += pitch) {
-        back.moveTo(i - 5, j); back.lineTo(i + 5, j);
-        back.moveTo(i, j - 5); back.lineTo(i, j + 5);
-      }
-      back.stroke();
+      back.fillStyle = ink;
+      back.globalAlpha = alpha;
+      for (let i = x; i < width; i += pitch) back.fillRect(i, 0, 1, height);
+      for (let j = y; j < height; j += pitch) back.fillRect(0, j, width, 1);
       back.restore();
     },
     refract: 18, magnify: 0, dispersion: .13, blurCenter: 0, blurEdge: 0, frost: 0,

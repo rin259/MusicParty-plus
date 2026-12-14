@@ -37,13 +37,16 @@ try {
     await page.route('**/api/music/lyric/**', route => route.fulfill({ json: { lrc: '', tlyric: '', ttml: '' } }));
     await page.goto(`http://127.0.0.1:${server.httpServer.address().port}/?room=bedside-demo`, { waitUntil: 'domcontentloaded' });
     await page.waitForSelector('.mp-glass-readout');
-    const board = await page.locator('.mp-board').evaluate(el => {
-      const grid = getComputedStyle(el, '::before');
-      return { repeat: grid.maskRepeat, image: grid.maskImage, width: parseFloat(grid.width), height: parseFloat(grid.height) };
+    const board = await page.locator('[data-stage-grid]').evaluate(el => {
+      const grid = getComputedStyle(el);
+      return { repeat: grid.backgroundRepeat, image: grid.backgroundImage, size: grid.backgroundSize,
+        opacity: getComputedStyle(el.parentElement).opacity, fillsStage: el.offsetWidth === el.parentElement.clientWidth && el.offsetHeight === el.parentElement.clientHeight };
     });
     assert.equal(board.repeat, 'repeat');
-    assert.notEqual(board.image, 'none');
-    assert.ok(board.width >= width - 16 && board.height >= 844);
+    assert.equal(board.image.match(/linear-gradient\(/g)?.length, 2);
+    assert.equal(board.size, width < 768 ? '32px 32px' : '40px 40px');
+    assert.equal(board.opacity, width < 768 ? '0.4' : '1');
+    assert.ok(board.fillsStage);
     if (!fallback) await page.waitForFunction(() => window.draws >= 2);
     const cards = page.locator('.mp-glass-readout');
     assert.equal(await cards.count(), width === 1440 ? 2 : 1);
