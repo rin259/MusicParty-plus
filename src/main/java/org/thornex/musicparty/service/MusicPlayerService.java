@@ -51,6 +51,16 @@ public class MusicPlayerService {
     private static final int MAX_SKIP_PER_ROUND = 64;
 
     private final AtomicReference<PlayableMusic> currentMusic = new AtomicReference<>(null);
+    public record ListenTrack(String id, PlayableMusic music, long started) {}
+    private volatile ListenTrack listenTrack;
+    private final Map<String, ListenTrack> recentListening = new java.util.concurrent.ConcurrentHashMap<>();
+
+    public ListenTrack listenTrack(String id, long now) {
+        ListenTrack current = listenTrack;
+        if (current != null && current.id().equals(id) && currentMusic.get() == current.music()) return current;
+        ListenTrack previous = recentListening.get(id);
+        return previous != null && now - previous.started() < 86_400_000 ? previous : null;
+    }
     private final AtomicReference<String> currentEnqueuerId = new AtomicReference<>(null);
     private final AtomicReference<String> currentEnqueuerName = new AtomicReference<>(null);
 
@@ -326,6 +336,11 @@ public class MusicPlayerService {
         // Everyone's receipt resets with the tally; the next state sync carries voted=false.
 
         // 重置计时器
+        long started = System.currentTimeMillis();
+        recentListening.values().removeIf(track -> started - track.started() > 86_400_000);
+        var track = new ListenTrack(java.util.UUID.randomUUID().toString(), music, started);
+        recentListening.put(track.id(), track);
+        listenTrack = track;
         currentMusic.set(music);
         currentEnqueuerId.set(queueItem.enqueuedBy().token());
         currentEnqueuerName.set(queueItem.enqueuedBy().name());
@@ -347,6 +362,7 @@ public class MusicPlayerService {
         PlayableMusic music = currentMusic.get();
         NowPlayingInfo infoToSend = null;
 
+        ListenTrack track = listenTrack;
         if (music != null) {
             infoToSend = new NowPlayingInfo(
                     music,
@@ -354,7 +370,9 @@ public class MusicPlayerService {
                     currentEnqueuerId.get(),
                     currentEnqueuerName.get(),
                     currentLikedUserIds,
-                    currentLikeMarkers
+                    currentLikeMarkers,
+                    track != null && track.music() == music ? track.id() : null,
+                    System.currentTimeMillis()
             );
         }
 

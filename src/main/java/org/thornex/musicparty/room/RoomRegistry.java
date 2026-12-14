@@ -191,6 +191,18 @@ public class RoomRegistry {
         return room;
     }
 
+    public synchronized void claimLegacyRoom(String roomId, String accountId) {
+        Room room = require(roomId);
+        if (room.ownedBy(accountId)) return;
+        if (room.isMain() || (room.ownerDeviceId() != null && room.ownerDeviceId().startsWith("acct-"))) {
+            throw new ApiRequestException("这个房间已有账号房主或无法认领");
+        }
+        Room next = room.withOwner(accountId);
+        var snapshot = metadataSnapshot().stream().map(item -> item.id().equals(roomId) ? next : item).toList();
+        persistence.saveRoomsStrict(snapshot);
+        rooms.put(roomId, next);
+    }
+
     public boolean hasPassword(String roomId) {
         Room room = rooms.get(roomId);
         if (room == null) return false;

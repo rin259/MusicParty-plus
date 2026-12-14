@@ -23,6 +23,7 @@ public class UserService {
 
     // 辅助索引：SessionId -> Token (用于快速查找当前发消息的是谁)
     private final Map<String, String> sessionToToken = new ConcurrentHashMap<>();
+    private final Map<String, Set<String>> connections = new HashMap<>();
 
     private final ApplicationEventPublisher eventPublisher;
     private final long leaveDelaySeconds;
@@ -60,7 +61,15 @@ public class UserService {
      * @param nameFront 前端传来的名字 (可能为空)
      * @return 最终确定的 User 对象
      */
-    public User handleConnect(String sessionId, String tokenFront, String nameFront) {
+    public synchronized User handleConnect(String sessionId, String tokenFront, String nameFront) {
+        return connect(sessionId, tokenFront, nameFront, false);
+    }
+
+    public synchronized User connectAccount(String sessionId, String accountId, String name) {
+        return connect(sessionId, accountId, name, true);
+    }
+
+    private User connect(String sessionId, String tokenFront, String nameFront, boolean account) {
         User user;
 
         // 1. 尝试找回老用户
@@ -79,20 +88,17 @@ public class UserService {
                 }
             }
 
-            log.info("User Reconnected: {} (Token: {}) -> New Session: {}", user.getName(), user.getToken(), sessionId);
-            // ... (保持原有逻辑)
-            if (user.getSessionId() != null) {
-                sessionToToken.remove(user.getSessionId());
-            }
+            if (account) user.setName(nameFront);
             user.setSessionId(sessionId);
         }
         // 2. 新用户注册
         else {
             String newToken = StringUtils.hasText(tokenFront) ? tokenFront : UUID.randomUUID().toString();
             String initialName = StringUtils.hasText(nameFront) ? nameFront : "游客";
-            initialName = deduplicateName(initialName);
+            if (!account) initialName = deduplicateName(initialName);
 
             user = new User(newToken, sessionId, initialName);
+            if (account) user.setGuest(false);
             usersByToken.put(newToken, user);
             log.info("New User Registered: {} (Token: {})", initialName, newToken);
             // 注意：新注册的游客不发加入日志，只有改名后才发
@@ -100,20 +106,28 @@ public class UserService {
 
         user.setLastActiveTime(System.currentTimeMillis());
         sessionToToken.put(sessionId, user.getToken());
+        connections.computeIfAbsent(user.getToken(), key -> new LinkedHashSet<>()).add(sessionId);
         eventPublisher.publishEvent(new UserCountChangeEvent(this, getOnlineUserSummaries().size()));
         return user;
     }
 
-    public Optional<User> disconnectUser(String sessionId) {
+    public synchronized Optional<User> disconnectUser(String sessionId) {
         String token = sessionToToken.remove(sessionId);
         if (token == null) return Optional.empty();
 
         User user = usersByToken.get(token);
         if (user != null) {
+            Set<String> active = connections.get(token);
+            active.remove(sessionId);
+            if (!active.isEmpty()) {
+                user.setSessionId(active.iterator().next());
+                return Optional.empty();
+            }
+            connections.remove(token);
             // 🟢 关键修复：多标签页支持
             // 只有当断开的 Session ID 等于用户当前的主 Session ID 时，才认为用户真的掉线了
             // 如果不等，说明用户已经连接了新的 Session (比如打开了新标签页，关闭了旧标签页)，此时忽略旧连接的断开
-            if (sessionId.equals(user.getSessionId())) {
+            if (user.getSessionId() != null) {
                 user.setSessionId(null); // 标记离线
                 user.setLastActiveTime(System.currentTimeMillis());
                 log.info("User Offline (Pending Confirmation): {}", user.getName());
@@ -121,6 +135,7 @@ public class UserService {
                 // Keep the user counted during the grace period, then confirm the leave.
                 String userToken = user.getToken();
                 ScheduledFuture<?> future = scheduler.schedule(() -> {
+                    synchronized (this) {
                     if (user.getSessionId() == null) {
                         pendingLeaveEvents.remove(userToken);
                         log.info("User Leave Confirmed: {}", user.getName());
@@ -128,6 +143,7 @@ public class UserService {
                             eventPublisher.publishEvent(new SystemMessageEvent(this, SystemMessageEvent.Level.INFO, PlayerAction.USER_LEAVE, userToken, null));
                         }
                         eventPublisher.publishEvent(new UserCountChangeEvent(this, getOnlineUserSummaries().size()));
+                    }
                     }
                 }, leaveDelaySeconds, TimeUnit.SECONDS);
                 pendingLeaveEvents.put(userToken, future);
@@ -153,6 +169,7 @@ public class UserService {
 
     // 🟢 改名逻辑：增加查重
     public boolean renameUser(String sessionId, String newName) {
+        if (newName == null || sessionToToken.getOrDefault(sessionId, "").startsWith("acct-")) return false;
         return getUserBySession(sessionId).map(user -> {
             String rawName = newName.trim();
             // 使用一个新的变量 finalName，确保它不被修改
@@ -239,7 +256,7 @@ public class UserService {
                 .collect(Collectors.toSet());
     }
 
-    public void cleanupExpiredUsers() {
+    public synchronized void cleanupExpiredUsers() {
         long now = System.currentTimeMillis();
         int initialSize = usersByToken.size();
 

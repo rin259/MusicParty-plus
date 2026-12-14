@@ -49,12 +49,12 @@ class SocketService {
             },
 
             // 监听非正常关闭 (如网络中断、服务器重启)
-            onWebSocketClose: () => {
+            onWebSocketClose: (event) => {
                 if (this.client !== client) return;
                 console.warn('WebSocket connection closed.');
                 this.connected = false;
                 // 触发断开回调，让 Store 感知状态变化
-                if (callbacks.onDisconnect) callbacks.onDisconnect();
+                if (callbacks.onDisconnect) callbacks.onDisconnect(event);
             },
 
             onDisconnect: () => {

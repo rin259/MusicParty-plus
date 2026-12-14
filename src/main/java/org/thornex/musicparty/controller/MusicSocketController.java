@@ -178,7 +178,7 @@ public class MusicSocketController {
         RoomRuntime runtime = runtime(sessionId);
         if (runtime == null) return new UserSummary(sessionId, sessionId, "Unknown", true);
         return runtime.users().getUser(sessionId)
-                .map(u -> new UserSummary(u.getToken(), u.getSessionId(), u.getName(), u.isGuest()))
+                .map(u -> new UserSummary(u.getToken(), sessionId, u.getName(), u.isGuest()))
                 .orElse(new UserSummary(sessionId, sessionId, "Unknown", true));
     }
 

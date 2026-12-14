@@ -1,11 +1,4 @@
 import client from './client';
-import { STORAGE_KEYS } from '../constants/keys';
-import { headerValue } from '../logic/roomHeaders.js';
-
-const deviceHeaders = () => ({
-    'X-Device-Id': localStorage.getItem(STORAGE_KEYS.TOKEN) || '',
-    'X-User-Name': headerValue(localStorage.getItem(STORAGE_KEYS.USERNAME))
-});
 
 const mailPath = (id) => `/api/rooms/${encodeURIComponent(id)}/mail`;
 
@@ -19,11 +12,11 @@ export const roomMailApi = {
 };
 
 export const roomsApi = {
-    mine: () => client.get('/api/rooms/mine', { headers: deviceHeaders() }),
-    list: () => client.get('/api/rooms', { headers: deviceHeaders() }),
-    info: (id, signal) => client.get(`/api/rooms/${encodeURIComponent(id)}`, { headers: deviceHeaders(), signal }),
-    create: (payload) => client.post('/api/rooms', payload, { headers: deviceHeaders() }),
-    update: (id, payload) => client.patch(`/api/rooms/${encodeURIComponent(id)}`, payload, { headers: deviceHeaders() }),
-    remove: (id) => client.delete(`/api/rooms/${encodeURIComponent(id)}`, { headers: deviceHeaders() }),
+    mine: () => client.get('/api/rooms/mine'),
+    list: () => client.get('/api/rooms'),
+    info: (id, signal) => client.get(`/api/rooms/${encodeURIComponent(id)}`, { signal }),
+    create: (payload) => client.post('/api/rooms', payload),
+    update: (id, payload) => client.patch(`/api/rooms/${encodeURIComponent(id)}`, payload),
+    remove: (id) => client.delete(`/api/rooms/${encodeURIComponent(id)}`),
     verify: (id, password, signal) => client.post(`/api/rooms/${encodeURIComponent(id)}/verify`, { password }, { signal })
 };

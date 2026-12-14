@@ -44,6 +44,7 @@ import { ref, computed, watch, onMounted, onUnmounted } from 'vue';
 import { usePlayerStore } from '../stores/player';
 import { useUiStore } from '../stores/ui';
 import { useAudio } from '../composables/useAudio';
+import { useListening } from '../composables/useListening';
 import {
   createAudioOutput,
   needsSilentChannel,
@@ -79,6 +80,8 @@ const {
 });
 
 const audioSrc = computed(() => player.nowPlaying?.music.url || '');
+useListening(audioRef, player, () => ui.volume > 0 && !isBuffering.value && !output?.blocked
+  && (graph ? graph.context.state === 'running' : !audioRef.value?.muted));
 
 // 同步状态到 playerStore
 watch(localProgress, (val) => {

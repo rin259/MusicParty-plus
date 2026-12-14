@@ -9,6 +9,8 @@ import org.springframework.messaging.simp.stomp.StompHeaderAccessor;
 import org.springframework.messaging.support.ChannelInterceptor;
 import org.springframework.messaging.support.MessageHeaderAccessor;
 import org.springframework.stereotype.Component;
+import org.thornex.musicparty.account.AccountService;
+import org.thornex.musicparty.account.AccountSocket;
 import org.thornex.musicparty.room.Room;
 import org.thornex.musicparty.room.RoomRegistry;
 import org.thornex.musicparty.room.RoomSessions;
@@ -26,20 +28,37 @@ public class WebSocketAuthInterceptor implements ChannelInterceptor {
     private final RoomRegistry roomRegistry;
     private final RoomSessions roomSessions;
     private final String adminPassword;
+    private final AccountService accounts;
 
     public WebSocketAuthInterceptor(RoomRegistry roomRegistry, RoomSessions roomSessions,
-                                    AppProperties appProperties) {
+                                    AppProperties appProperties, AccountService accounts) {
         this.roomRegistry = roomRegistry;
         this.roomSessions = roomSessions;
         this.adminPassword = appProperties.getAdminPassword();
+        this.accounts = accounts;
     }
 
     @Override
     public Message<?> preSend(Message<?> message, MessageChannel channel) {
         StompHeaderAccessor accessor = MessageHeaderAccessor.getAccessor(message, StompHeaderAccessor.class);
-        if (accessor == null || !StompCommand.CONNECT.equals(accessor.getCommand())) {
-            return message;
+        if (accessor == null || accessor.getCommand() == null) return message;
+        var command = accessor.getCommand();
+        if (command == StompCommand.SEND || command == StompCommand.SUBSCRIBE) {
+            String room = roomSessions.boundRoom(accessor.getSessionId());
+            String target = accessor.getDestination();
+            if (room == null || target == null || (command == StompCommand.SEND && !target.startsWith("/app/"))
+                    || (command == StompCommand.SUBSCRIBE && !(target.startsWith("/topic/r/" + room + "/")
+                    || target.startsWith("/user/queue/") || target.equals("/app/user/me") || target.equals("/app/chat/history")))) {
+                throw new MessageDeliveryException("ROOM_ACCESS_DENIED");
+            }
         }
+        if (command != StompCommand.CONNECT && command != StompCommand.SEND && command != StompCommand.SUBSCRIBE) return message;
+        var attributes = accessor.getSessionAttributes();
+        String id = attributes == null ? null : (String) attributes.get(AccountSocket.SESSION);
+        if (id != null && command != StompCommand.SUBSCRIBE) {
+            if (accounts.resolveId(id) == null) throw new MessageDeliveryException("ACCOUNT_SESSION_ENDED");
+        }
+        if (command != StompCommand.CONNECT) return message;
 
         String roomId = accessor.getFirstNativeHeader("room-id");
         if (roomId == null || roomId.isBlank()) roomId = Room.MAIN_ROOM_ID;
@@ -56,6 +75,7 @@ public class WebSocketAuthInterceptor implements ChannelInterceptor {
         }
 
         roomSessions.bind(accessor.getSessionId(), roomId);
+        if (id != null) roomSessions.bindAccount(accessor.getSessionId(), id);
         log.info("WebSocket Authenticated: session {} -> room {}", accessor.getSessionId(), roomId);
         return message;
     }

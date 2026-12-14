@@ -6,6 +6,7 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
+import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.ControllerAdvice;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.context.request.async.AsyncRequestTimeoutException;
@@ -85,6 +86,13 @@ public class GlobalExceptionHandler {
                 "message", String.valueOf(ex.getMessage()),
                 "status", HttpStatus.BAD_GATEWAY.value()
         ));
+    }
+
+    @ExceptionHandler(org.springframework.web.server.ResponseStatusException.class)
+    public ResponseEntity<?> handleResponseStatus(org.springframework.web.server.ResponseStatusException error) {
+        return ResponseEntity.status(error.getStatusCode()).headers(error.getHeaders())
+                .body(Map.of("status", error.getStatusCode().value(), "message",
+                        error.getReason() == null ? "请求无法完成" : error.getReason()));
     }
 
     @ExceptionHandler(Exception.class)

@@ -1,10 +1,12 @@
 package org.thornex.musicparty.controller;
 
 import com.fasterxml.jackson.databind.JsonNode;
+import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 import org.thornex.musicparty.dto.PlayerEvent;
+import org.thornex.musicparty.account.AccountHttp;
 import org.thornex.musicparty.dto.RoomCreateRequest;
 import org.thornex.musicparty.dto.RoomSummary;
 import org.thornex.musicparty.dto.RoomUpdateRequest;
@@ -23,8 +25,6 @@ import java.util.Map;
 /**
  * 房间入口 API。
  *
- * <p>身份 = 设备凭证（X-Device-Id，浏览器 localStorage 里的 mp_user_token）。
- * 创建房间必须带 X-User-Name（游客没有名字，必须先起名）。
  */
 @RestController
 @RequestMapping("/api/rooms")
@@ -34,14 +34,21 @@ public class RoomController {
     private final SimpMessagingTemplate messagingTemplate;
     private final RoomMailSettings roomMailSettings;
     private final org.thornex.musicparty.service.PasswordAttemptLimiter limiter;
+    private final AccountHttp accounts;
 
     public RoomController(RoomRegistry roomRegistry, SimpMessagingTemplate messagingTemplate,
                           RoomMailSettings roomMailSettings,
-                          org.thornex.musicparty.service.PasswordAttemptLimiter limiter) {
+                          org.thornex.musicparty.service.PasswordAttemptLimiter limiter, AccountHttp accounts) {
         this.roomRegistry = roomRegistry;
         this.messagingTemplate = messagingTemplate;
         this.roomMailSettings = roomMailSettings;
         this.limiter = limiter;
+        this.accounts = accounts;
+    }
+
+    private String viewer(HttpServletRequest request) {
+        var session = accounts.session(request, true);
+        return session == null ? null : session.profile().id();
     }
 
     private RoomSummary summary(Room room, String deviceId) {
@@ -60,7 +67,8 @@ public class RoomController {
 
     /** 公共房间目录（不含默认房）：其他设备创建的房间也能被发现。 */
     @GetMapping
-    public List<RoomSummary> list(@RequestHeader(value = "X-Device-Id", required = false) String deviceId) {
+    public List<RoomSummary> list(HttpServletRequest request) {
+        String deviceId = viewer(request);
         return roomRegistry.listAll().stream()
                 .filter(room -> !room.isMain() && room.listed())
                 .map(room -> summary(room, deviceId))
@@ -69,9 +77,10 @@ public class RoomController {
                 .toList();
     }
 
-    /** 我的房间（按设备）+ 默认房。 */
+    /** 我的房间 + 默认房。 */
     @GetMapping("/mine")
-    public List<RoomSummary> mine(@RequestHeader(value = "X-Device-Id", required = false) String deviceId) {
+    public List<RoomSummary> mine(HttpServletRequest request) {
+        String deviceId = viewer(request);
         List<RoomSummary> out = new ArrayList<>();
         Room main = roomRegistry.get(Room.MAIN_ROOM_ID);
         if (main != null) out.add(summary(main, deviceId));
@@ -85,26 +94,19 @@ public class RoomController {
     }
 
     @GetMapping("/{id}")
-    public ResponseEntity<RoomSummary> info(@PathVariable String id,
-                                            @RequestHeader(value = "X-Device-Id", required = false) String deviceId) {
+    public ResponseEntity<RoomSummary> info(@PathVariable String id, HttpServletRequest request) {
         Room room = roomRegistry.get(id);
         if (room == null) return ResponseEntity.notFound().build();
-        return ResponseEntity.ok(summary(room, deviceId));
+        return ResponseEntity.ok(summary(room, viewer(request)));
     }
 
     @PostMapping
-    public ResponseEntity<?> create(@RequestHeader(value = "X-Device-Id", required = false) String deviceId,
-                                    @RequestHeader(value = "X-User-Name", required = false) String encodedUserName,
+    public ResponseEntity<?> create(HttpServletRequest http,
                                     @RequestBody RoomCreateRequest request) {
-        if (deviceId == null || deviceId.isBlank()) {
-            throw new ApiRequestException("设备凭证缺失，请刷新页面后重试");
-        }
-        // 前端对 header 做了 percent-encode（XHR 只接受 ISO-8859-1，中文直接塞会抛异常）
-        String userName = decodeHeader(encodedUserName);
-        if (userName == null || userName.isBlank() || isGuestName(userName)) {
-            return ResponseEntity.status(HttpStatus.BAD_REQUEST)
-                    .body(Map.of("code", "NAME_REQUIRED", "message", "创建房间前请先给自己取一个名字"));
-        }
+        AccountHttp.protect(http);
+        var profile = accounts.require(http, true).profile();
+        String deviceId = profile.id();
+        String userName = profile.name();
         String roomName = request.name() == null ? "" : request.name().trim();
         if (roomName.isEmpty()) roomName = userName.trim() + " 的房间";
         if (roomName.length() > 30) roomName = roomName.substring(0, 30);
@@ -115,9 +117,10 @@ public class RoomController {
     }
 
     @PatchMapping("/{id}")
-    public ResponseEntity<?> update(@PathVariable String id,
-                                    @RequestHeader(value = "X-Device-Id", required = false) String deviceId,
+    public ResponseEntity<?> update(@PathVariable String id, HttpServletRequest http,
                                     @RequestBody RoomUpdateRequest request) {
+        AccountHttp.protect(http);
+        String deviceId = accounts.require(http, true).profile().id();
         Room room = roomRegistry.get(id);
         if (room == null) return ResponseEntity.notFound().build();
         if (!room.ownedBy(deviceId)) {
@@ -158,8 +161,9 @@ public class RoomController {
     }
 
     @DeleteMapping("/{id}")
-    public ResponseEntity<?> delete(@PathVariable String id,
-                                    @RequestHeader(value = "X-Device-Id", required = false) String deviceId) {
+    public ResponseEntity<?> delete(@PathVariable String id, HttpServletRequest http) {
+        AccountHttp.protect(http);
+        String deviceId = accounts.require(http, true).profile().id();
         Room room = roomRegistry.get(id);
         if (room == null) return ResponseEntity.notFound().build();
         if (room.isMain()) {
@@ -200,19 +204,6 @@ public class RoomController {
         return ResponseEntity.status(HttpStatus.FORBIDDEN).body(Map.of("valid", false));
     }
 
-    /**
-     * 还原前端 percent-encode 过的 header 值。纯 ASCII 的名字解码后不变；
-     * 老客户端直接发原始值（含孤立的 % 等）时解码会失败，此时按原样使用。
-     */
-    private static String decodeHeader(String value) {
-        if (value == null || value.isEmpty()) return value;
-        try {
-            return java.net.URLDecoder.decode(value, java.nio.charset.StandardCharsets.UTF_8);
-        } catch (IllegalArgumentException ignored) {
-            return value;
-        }
-    }
-
     private String normalizePassword(String raw) {
         if (raw == null || raw.isEmpty()) return null;
         if (raw.length() < 4) throw new ApiRequestException("房间密码至少 4 位");
@@ -220,8 +211,4 @@ public class RoomController {
         return raw;
     }
 
-    private boolean isGuestName(String name) {
-        String value = name.trim().toLowerCase();
-        return value.startsWith("guest") || name.trim().startsWith("游客");
-    }
 }

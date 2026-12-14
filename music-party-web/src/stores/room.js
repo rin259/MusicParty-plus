@@ -23,7 +23,6 @@ const roomError = (error, fallback) => {
 const passwordError = (code, room) => Object.assign(new Error(code), { code, room });
 
 export const useRoomStore = defineStore('room', () => {
-    const deviceId = computed(() => localStorage.getItem(STORAGE_KEYS.TOKEN) || '');
 
     const myRooms = ref([]);
     const publicRooms = ref([]);
@@ -59,7 +58,7 @@ export const useRoomStore = defineStore('room', () => {
         loading.value = true;
         error.value = '';
         try {
-            // mine = 默认房 + 本设备创建；list = 其他设备创建的房间
+            // mine includes the main room and the signed-in account's rooms.
             const [mine, all] = await Promise.all([roomsApi.mine(), roomsApi.list()]);
             myRooms.value = mine || [];
             const known = new Set(myRooms.value.map((room) => room.id));
@@ -174,7 +173,7 @@ export const useRoomStore = defineStore('room', () => {
     const clearError = () => { error.value = ''; };
 
     return {
-        deviceId, rooms, myRooms, publicRooms, roomId, info, entered, loading, error,
+        rooms, myRooms, publicRooms, roomId, info, entered, loading, error,
         currentName, hasPassword,
         passwordFor, rememberPassword, forgetPassword,
         loadRooms, createRoom, updateRoom, enter, leave, reject, clearError, deleteRoom

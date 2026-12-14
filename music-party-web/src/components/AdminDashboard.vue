@@ -190,6 +190,7 @@
                 </div>
               </div>
 
+              <AdminRoomClaims :admin-password="adminStore.adminPassword" />
               <AdminMailSettings :admin-password="adminStore.adminPassword" />
 
               <!-- Section: Credentials -->
@@ -254,6 +255,7 @@ import AdminMailSettings from './AdminMailSettings.vue';
 import AdminYoutubeSettings from './AdminYoutubeSettings.vue';
 import AdminPreparationPanel from './AdminPreparationPanel.vue';
 import AdminPlatformAuth from './admin/AdminPlatformAuth.vue';
+import AdminRoomClaims from './admin/AdminRoomClaims.vue';
 import { useFocusTrap } from '../composables/useFocusTrap';
 import {
   Settings, X, Pause, Play, SkipForward, ListOrdered, Repeat1, Shuffle,

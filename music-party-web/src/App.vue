@@ -19,6 +19,7 @@
     <!-- Keep the same media element/context across room switches, and capture
          the landing-page join gesture before its asynchronous room request. -->
     <AudioEngine />
+    <AccountPanel />
     <AboutPage :open="showAbout" @close="showAbout = false" />
     <RoomLanding v-if="!roomStore.entered" @open-about="showAbout = true" />
 
@@ -62,7 +63,7 @@
 </template>
 
 <script setup>
-import { onUnmounted, ref, watch, nextTick } from 'vue';
+import { onMounted, onUnmounted, ref, watch, nextTick } from 'vue';
 import { VolumeX } from 'lucide-vue-next';
 import { useEventListener, useMediaQuery } from '@vueuse/core';
 import { usePlayerStore } from './stores/player';
@@ -72,6 +73,8 @@ import { useAdminStore } from './stores/admin';
 import { useChatStore } from './stores/chat';
 import { useRoomStore } from './stores/room';
 import { useWallpaperStore } from './stores/wallpaper.js';
+import { useAccountStore } from './stores/account';
+import AccountPanel from './components/AccountPanel.vue';
 import AboutPage from './components/AboutPage.vue';
 import ConnectionBanner from './components/ConnectionBanner.vue';
 import { setPageScrollable } from './utils/viewport';
@@ -110,6 +113,19 @@ const chatStore = useChatStore();
 const roomStore = useRoomStore();
 const appearanceStore = useAppearanceStore();
 const wallpaper = useWallpaperStore();
+const account = useAccountStore();
+const refreshAccount = () => account.refresh().catch(() => {});
+onMounted(refreshAccount);
+useEventListener(window, 'pageshow', refreshAccount);
+useEventListener(window, 'focus', refreshAccount);
+useEventListener(window, 'storage', event => {
+  if (event.key === 'mp_account_changed') refreshAccount();
+});
+watch(() => [account.sessionId, account.profile?.name], ([session, name], [previous, oldName]) => {
+  if (session === previous && name === oldName) return;
+  if (roomStore.entered) player.refreshIdentity();
+  else roomStore.loadRooms();
+});
 const disposeAndroidShell = installAndroidShellSync();
 let lastMonetCover = null;
 watch(
@@ -165,6 +181,7 @@ watch(
 
 const exitImmersive = () => {
   if (!(wallpaper.active && roomStore.entered)) return false;
+  if (account.opened) { account.close(); return true; }
   if (showAbout.value) { showAbout.value = false; return true; }
   if (appearanceStore.isOpen) { appearanceStore.cancel(); return true; }
   if (showRoomSwitcher.value) { showRoomSwitcher.value = false; return true; }
@@ -210,6 +227,7 @@ useEventListener(window, 'music-party:replay-tutorial', async () => {
 // 键盘可达性(antislop R-32)：Escape 自上而下关闭最上层浮层
 useEventListener(window, 'keydown', (e) => {
   if (e.key !== 'Escape') return;
+  if (account.opened) return;
   if (showAbout.value) { e.preventDefault(); showAbout.value = false; return; }
   if (appearanceStore.isOpen) return; // native appearance dialog owns Escape, not the room below it
   if (showRoomSwitcher.value) return; // the native switch dialog owns Escape, not the room below it

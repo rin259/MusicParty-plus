@@ -2,37 +2,12 @@ import { defineStore } from 'pinia';
 import { ref, computed } from 'vue';
 import { STORAGE_KEYS } from '../constants/keys';
 
-const generateToken = () => {
-    return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, function(c) {
-        var r = Math.random() * 16 | 0, v = c == 'x' ? r : (r & 0x3 | 0x8);
-        return v.toString(16);
-    });
-}
-
-let storedToken = localStorage.getItem(STORAGE_KEYS.TOKEN);
-if (!storedToken) {
-    storedToken = generateToken();
-    localStorage.setItem(STORAGE_KEYS.TOKEN, storedToken);
-}
-const userToken = ref(storedToken);
-
-// 原生壳在页面加载后会核对设备 id；若与本地不同会改成它持有的一份并通知这里，
-// 重载一次让模块级 token、socket 头与各组件都切过去。只在真的不同才重载，避免循环。
-if (typeof window !== 'undefined') {
-    window.addEventListener('mp-identity-restored', () => {
-        const current = localStorage.getItem(STORAGE_KEYS.TOKEN);
-        if (current && current !== storedToken) window.location.reload();
-    });
-}
-
-const storageName = localStorage.getItem(STORAGE_KEYS.USERNAME);
-const currentUser = ref({
-    name: storageName || '游客',
-    sessionId: ''
-});
+import { useAccountStore } from './account';
 
 export const useUserStore = defineStore('user', () => {
     const onlineUsers = ref([]);
+    const account = useAccountStore();
+    const userToken = ref(null);
 
     const isAuthPassed = ref(false);
 
@@ -73,8 +48,14 @@ export const useUserStore = defineStore('user', () => {
      * 逻辑：对比服务器认为的名字 (serverName) 和我本地存储的名字
      * serverIsGuest: 后端返回的当前是否为游客状态
      */
-    const initUser = (sessionId, serverName, serverIsGuest) => {
+    const initUser = (sessionId, serverName, serverIsGuest, actor) => {
         currentUser.value.sessionId = sessionId;
+        userToken.value = actor || null;
+        if (account.profile) {
+            currentUser.value.name = account.profile.name;
+            isGuest.value = false;
+            return;
+        }
 
         // 1. 同步名字
         if (serverName) {

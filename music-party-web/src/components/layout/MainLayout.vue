@@ -9,6 +9,7 @@ import TrackArtwork from '../TrackArtwork.vue';
 import SignalRail from '../SignalRail.vue';
 import RoomMailDialog from '../RoomMailDialog.vue';
 import { useUserStore } from '../../stores/user';
+import { useAccountStore } from '../../stores/account';
 import { useUiStore } from '../../stores/ui';
 import { usePlayerStore } from '../../stores/player';
 import { useRoomStore } from '../../stores/room';
@@ -28,6 +29,7 @@ const emit = defineEmits(['search', 'switch-room', 'open-about']);
 // 引导重看：App.vue 负责真正的重放，这里只广播意图
 const replayTutorial = () => window.dispatchEvent(new CustomEvent('music-party:replay-tutorial'));
 const userStore = useUserStore();
+const account = useAccountStore();
 const uiStore = useUiStore();
 const playerStore = usePlayerStore();
 const roomStore = useRoomStore();
@@ -285,6 +287,7 @@ const handleSearchClick = () => {
         <button @click="replayTutorial" class="hidden xl:flex flex items-center justify-center w-11 h-11 border border-medical-200 bg-medical-50 hover:bg-medical-100 text-medical-600 transition-colors rounded-sm" title="重看新手引导" aria-label="重看新手引导">
           <Sparkles class="w-4 h-4" />
         </button>
+        <button type="button" @click="account.open()" class="hidden xl:flex min-h-11 items-center border border-medical-200 bg-medical-50 px-2 text-xs font-bold hover:border-accent hover:text-accent-text">账号</button>
         <button @click="emit('open-about')" class="hidden xl:flex flex items-center justify-center w-11 h-11 border border-medical-200 bg-medical-50 hover:bg-medical-100 text-medical-600 transition-colors rounded-sm" title="使用说明" aria-label="使用说明">
           <CircleHelp class="w-4 h-4" />
         </button>
@@ -423,7 +426,8 @@ const handleSearchClick = () => {
             <ImageIcon class="w-4 h-4" aria-hidden="true" />
             <span>{{ wallpaper.active ? '退出沉浸' : '沉浸壁纸' }}</span>
           </button>
-          <button type="button" @click="emit('open-about')" class="col-span-2 flex items-center justify-center gap-2 min-h-11 p-3 border border-medical-200 text-medical-600"><CircleHelp class="w-4 h-4" /><span class="text-xs font-bold">使用说明</span></button>
+          <button type="button" @click="account.open()" class="flex items-center justify-center min-h-11 p-3 border border-medical-200 text-xs font-bold text-medical-600">账号</button>
+          <button type="button" @click="emit('open-about')" class="flex items-center justify-center gap-2 min-h-11 p-3 border border-medical-200 text-medical-600"><CircleHelp class="w-4 h-4" /><span class="text-xs font-bold">使用说明</span></button>
           <button type="button" @click="replayTutorial" class="col-span-2 flex items-center justify-center gap-2 min-h-11 p-3 border border-medical-200 text-medical-600"><Sparkles class="h-4 w-4" /><span class="text-xs font-bold">重看新手引导</span></button>
           <button @click="appearanceStore.open" class="col-span-2 flex items-center justify-center gap-2 min-h-11 p-3 border border-accent/40 bg-accent/5 text-accent-text"><Palette class="w-4 h-4" /><span class="text-xs font-bold">自定义主题</span></button>
         </div>
@@ -548,6 +552,7 @@ const handleSearchClick = () => {
           <span class="text-xs tracking-widest uppercase">切换房间 · {{ roomStore.currentName }}</span>
         </button>
 
+        <button type="button" @click="account.open()" class="flex w-full min-h-11 items-center justify-center border border-medical-200 text-xs font-bold text-medical-600 hover:border-accent hover:text-accent-text">账号</button>
         <button type="button" @click="emit('open-about')" class="flex w-full min-h-11 items-center justify-center gap-2 border border-medical-200 text-xs font-bold text-medical-600 hover:border-accent hover:text-accent-text"><CircleHelp class="h-4 w-4" />使用说明</button>
 
         <button type="button" @click="replayTutorial" class="flex w-full min-h-11 items-center justify-center gap-2 border border-medical-200 text-xs font-bold text-medical-600 hover:border-accent hover:text-accent-text"><Sparkles class="h-4 w-4" />重看新手引导</button>

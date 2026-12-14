@@ -11,6 +11,7 @@ import { WS_DEST } from '../constants/api';
 import { STORAGE_KEYS } from '../constants/keys';
 import { normalizeLyricPayload } from '../utils/parser';
 import { createCommandGate } from '../logic/commandGate';
+import { useAccountStore } from './account';
 
 export const usePlayerStore = defineStore('player', () => {
     // === 1. State ===
@@ -83,6 +84,8 @@ export const usePlayerStore = defineStore('player', () => {
 
     const userStore = useUserStore();
     const roomStore = useRoomStore();
+    const account = useAccountStore();
+    const clockOffset = ref(null);
     // 指令节流：冷却期内的点击直接抛弃，不排队、不补送；被抛弃的也不刷新基准。
     // 间隔贴着后端的 CONTROL_COOLDOWN_MS(1000) 走并留 50ms 余裕，每一下送出去
     // 都落在后端的放行窗口内，不会先白送再被「操作太快」拒掉。
@@ -144,6 +147,7 @@ export const usePlayerStore = defineStore('player', () => {
 
         // 记录服务器发来的进度和收到包的时间
         if (state.nowPlaying) {
+            if (Number.isFinite(state.nowPlaying.serverTime)) clockOffset.value = state.nowPlaying.serverTime - performance.now();
             remotePosition.value = state.nowPlaying.currentPosition;
             lastSyncTime.value = Date.now();
         } else {
@@ -163,8 +167,6 @@ export const usePlayerStore = defineStore('player', () => {
         const roomId = roomStore.roomId || 'main';
         const authHeaders = {
             'user-name': localStorage.getItem(STORAGE_KEYS.USERNAME) || '游客',
-            'user-token': userStore.userToken,
-            'device-id': userStore.userToken,
             'room-id': roomId,
             'room-password': roomStore.passwordFor(roomId) || ''
         };
@@ -175,16 +177,28 @@ export const usePlayerStore = defineStore('player', () => {
         // 补充 UserMe 的特殊处理 (因为它需要用到 renameUser，如果放在 socketHandler 会导致循环依赖)
         subscriptions[WS_DEST.USER_ME] = (me) => {
             // me: { token, sessionId, name, isGuest }
-            userStore.initUser(me.sessionId, me.name, me.isGuest);
+            userStore.initUser(me.sessionId, me.name, me.isGuest, me.token);
         };
 
         subscriptions[WS_DEST.USER_ME_UPDATE] = (me) => {
-            userStore.initUser(me.sessionId, me.name, me.isGuest);
+            userStore.initUser(me.sessionId, me.name, me.isGuest, me.token);
         };
 
         const callbacks = createSocketCallbacks();
+        const disconnected = callbacks.onDisconnect;
+        callbacks.onDisconnect = (event) => {
+            disconnected?.();
+            if (event?.code === 4001) account.refresh().catch(() => {});
+        };
 
         socketService.connect(authHeaders, callbacks, subscriptions);
+    };
+
+    const refreshIdentity = () => {
+        socketService.disconnect();
+        connected.value = false;
+        userStore.currentUser.sessionId = '';
+        connect();
     };
 
     const tryReconnect = (force = false) => {
@@ -322,6 +336,7 @@ export const usePlayerStore = defineStore('player', () => {
     };
 
     const renameUser = (newName) => {
+        if (account.profile) { account.openSettings(); return; }
         socketService.send(WS_DEST.USER_RENAME, { newName });
         // userStore.saveName(newName) removed; relying on backend sync
     };
@@ -392,7 +407,7 @@ nowPlaying, queue, isPaused, playMode, isShuffle, isRepeatOne, isListLoop, isFai
         localProgress, isBuffering, isErrorState, audioBlocked, streamListenerCount, streamActive,
         isVoteSkipEnabled, voteSkipThreshold, voteSkipWaitTime, currentVotes, eligibleUsers, hasVoted,
         playHistory,
-        connect, disconnect, tryReconnect, resetRoomState, getCurrentProgress, syncState,
+        connect, disconnect, tryReconnect, refreshIdentity, clockOffset, resetRoomState, getCurrentProgress, syncState,
         playNext, togglePause, cyclePlayMode,
         enqueue, enqueuePlaylist, enqueueAlbum, topSong, removeSong,
         enqueueStates, pendingEnqueues, importJobs, applyEnqueueResult, applyImportProgress,

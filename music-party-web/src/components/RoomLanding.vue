@@ -9,6 +9,7 @@
           </div>
         </div>
         <div class="flex items-center gap-2">
+          <button type="button" class="flex h-11 w-11 items-center justify-center border border-medical-200 bg-surface-1 text-medical-600 hover:border-accent hover:text-accent-text" aria-label="账号" title="账号" @click="account.open()"><UserRound class="h-4 w-4" /></button>
           <button type="button" class="flex h-11 w-11 items-center justify-center border border-medical-200 bg-surface-1 text-medical-600 hover:border-accent hover:text-accent-text" aria-label="使用说明" title="使用说明" @click="$emit('open-about')"><CircleHelp class="h-4 w-4" /></button>
           <button type="button" class="flex h-11 w-11 items-center justify-center border border-medical-200 bg-surface-1 text-medical-600 hover:border-accent hover:text-accent-text" aria-label="自定义主题" title="自定义主题" @click="appearanceStore.open"><Palette class="h-4 w-4" /></button>
         </div>
@@ -41,7 +42,7 @@
         <!-- 创建 / 加入 -->
         <aside class="min-w-0 space-y-5 lg:min-h-0 lg:overflow-y-auto lg:pr-1 mp-scroll">
           <!-- 名字 -->
-          <section class="border border-medical-200 bg-surface-1 p-4">
+          <section v-if="!account.profile" class="border border-medical-200 bg-surface-1 p-4">
             <div class="mb-2 flex items-baseline justify-between gap-2">
               <h2 class="m-0 font-mono text-[10px] tracking-[0.18em] text-medical-500">名字</h2>
               <span v-if="hasName" class="font-mono text-[9px] text-accent-text">READY</span>
@@ -87,11 +88,11 @@
             <button
                 type="button"
                 @click="createRoom"
-                :disabled="busy || !canCreate" :aria-busy="creating"
+                :disabled="busy" :aria-busy="creating"
                 class="flex min-h-11 w-full items-center justify-center gap-2 bg-accent px-3 text-xs font-bold text-accent-fg transition-colors hover:bg-accent-hover disabled:opacity-50"
             >
               <Plus class="h-4 w-4" />
-              {{ creating ? '正在创建…' : '创建并进入' }}
+              {{ creating ? '正在创建…' : account.profile ? '创建并进入' : '登录后创建' }}
             </button>
           </section>
 
@@ -220,7 +221,8 @@
 
 <script setup>
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue';
-import { ArrowRight, Plus, RefreshCw, Palette, CircleHelp } from 'lucide-vue-next';
+import { ArrowRight, Plus, RefreshCw, Palette, CircleHelp, UserRound } from 'lucide-vue-next';
+import { useAccountStore } from '../stores/account';
 import { useRoomStore } from '../stores/room';
 import { useWallpaperStore } from '../stores/wallpaper.js';
 import { useToast } from '../composables/useToast';
@@ -234,6 +236,7 @@ import { revealOnFocus, setPageScrollable } from '../utils/viewport';
 import { useAppearanceStore } from '../stores/appearance';
 
 const emit = defineEmits(['enter', 'open-about']);
+const account = useAccountStore();
 const roomStore = useRoomStore();
 const wallpaper = useWallpaperStore();
 const userStore = useUserStore();
@@ -273,8 +276,6 @@ useFocusTrap(deleteTarget, deleteDialog);
 useFocusTrap(pendingRoom, passwordDialog);
 
 const hasName = computed(() => !!profileName.value && !isGuestName(profileName.value));
-const canCreate = computed(() => hasName.value);
-const deviceShort = computed(() => (roomStore.deviceId || '').slice(0, 8));
 
 // 密码/删除确认弹层打开时锁住背后的 landing 滚动；关闭/进入房间后交回 App 控制
 watch([pendingRoom, deleteTarget, editTarget], ([pending, deletingRoom, editingRoom]) => {
@@ -441,7 +442,7 @@ function cancelPassword() {
 }
 
 async function createRoom() {
-  if (!applyName()) return;
+  if (!account.profile) { account.open(createRoom); return; }
   creating.value = true;
   busy.value = true;
   roomStore.clearError();
@@ -454,7 +455,10 @@ async function createRoom() {
     await enterRoom(room.id, password);
   } catch (error) {
     const payload = error?.response?.data;
-    roomStore.error = payload?.message || '创建房间失败';
+    if (error.response?.status === 401) {
+      await account.refresh().catch(() => {});
+      account.open(createRoom);
+    } else roomStore.error = payload?.message || '创建房间失败';
   } finally {
     creating.value = false;
     busy.value = false;

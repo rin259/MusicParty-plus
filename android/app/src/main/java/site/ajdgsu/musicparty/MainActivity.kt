@@ -200,7 +200,6 @@ class MainActivity : AppCompatActivity() {
                 // 只认第一层文档结束，iframe 不算
                 pushInsets() // 页面刚载入时 insets 早于文档就绪，这里补推一次
                 if (url != "about:blank") syncWebShellUi()
-                ensureIdentity()
                 persistProfile()
                 if (view.url?.let { sameHost(android.net.Uri.parse(it), App.instance.roomUrl ?: "") } != false) {
                     if (clearHistoryOnNextFinish) {
@@ -497,30 +496,12 @@ class MainActivity : AppCompatActivity() {
     }
 
 
-    /**
-     * 身份种子。
-     *
-     * 设备 id 就是网页的 mp_user_token，服务端拿它判房主（删房、改房、机房上限）。
-     * 它只存在网页 localStorage 里，而 App 一旦清数据/换 WebView 就会生成新值，
-     * 房主随即丢失。所以原生这边存一份，每次进页都写回去。
-     */
+    /** Restore the guest nickname. Account sessions stay in the WebView cookie store. */
     private fun seedIdentity() {
-        val token = ServerStore.deviceId(this)
         val name = ServerStore.userName(this)
         webView.evaluateJavascript(
-            "(function(){var l=window.localStorage;l.setItem('mp_user_token','$token');" +
-                "if(!l.getItem('mp_username'))l.setItem('mp_username','${escapeJs(name)}');})()",
-            null
-        )
-    }
-
-    /** 页面若已自行生成了不同 token，纠正回去，保证与服务端认得的房主一致。 */
-    private fun ensureIdentity() {
-        val token = ServerStore.deviceId(this)
-        webView.evaluateJavascript(
             "(function(){var l=window.localStorage;" +
-                "if(l.getItem('mp_user_token')!=='$token'){l.setItem('mp_user_token','$token');}" +
-                "window.dispatchEvent(new Event('mp-identity-restored'));})()",
+                "if(!l.getItem('mp_username'))l.setItem('mp_username','${escapeJs(name)}');})()",
             null
         )
     }
@@ -533,7 +514,7 @@ class MainActivity : AppCompatActivity() {
     private fun persistProfile() {
         webView.evaluateJavascript(
             "(function(){try{" +
-                "var l=window.localStorage,out={t:l.getItem('mp_user_token'),n:l.getItem('mp_username'),p:{}};" +
+                "var l=window.localStorage,out={n:l.getItem('mp_username'),p:{}};" +
                 "for(var i=0;i<l.length;i++){var k=l.key(i);" +
                 "if(k&&k.indexOf('mp_room_password')===0)out.p[k]=l.getItem(k);}" +
                 "AndroidBridge.saveIdentity(JSON.stringify(out));}catch(e){}})()",
@@ -592,7 +573,10 @@ class MainActivity : AppCompatActivity() {
         applySystemBars()
     }
 
-    override fun onPause() = super.onPause()
+    override fun onPause() {
+        super.onPause()
+        android.webkit.CookieManager.getInstance().flush()
+    }
     override fun onStop() = super.onStop()
 
     override fun onDestroy() {
@@ -629,7 +613,7 @@ class MainActivity : AppCompatActivity() {
             }
         }
 
-        /** 网页 → 原生身份存档（设备 id / 昵称 / 各房密码）。 */
+        /** Store the guest nickname and room passwords for the native launcher. */
         @android.webkit.JavascriptInterface
         fun saveIdentity(json: String) {
             runCatching {
@@ -644,7 +628,6 @@ class MainActivity : AppCompatActivity() {
                 }
                 Identity.sync(
                     this@MainActivity,
-                    obj.optString("t").takeIf { it.isNotBlank() },
                     obj.optString("n").takeIf { it.isNotBlank() },
                     passwords
                 )

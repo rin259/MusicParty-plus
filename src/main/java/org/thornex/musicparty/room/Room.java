@@ -56,6 +56,10 @@ public record Room(
         return new Room(id, newName, ownerDeviceId, passwordHash, visibility, createdAt, lastActiveAt, summonCooldownHours);
     }
 
+    public Room withOwner(String account) {
+        return new Room(id, name, account, passwordHash, visibility, createdAt, lastActiveAt, summonCooldownHours);
+    }
+
     public Room withPasswordHash(String newHash) {
         return new Room(id, name, ownerDeviceId, newHash, visibility, createdAt, lastActiveAt, summonCooldownHours);
     }

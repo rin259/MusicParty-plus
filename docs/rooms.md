@@ -4,9 +4,9 @@
 
 | 概念 | 说明 |
 |---|---|
-| 设备凭证 | 浏览器 localStorage 里的 `mp_user_token`（UUID）。**不是硬件指纹**：清空存储 = 换设备，房主身份随之丢失。 |
+| 房主 | 房间归账号所有。登录任一设备即可管理。旧房间由站务在管理终端生成一次性认领码，再由原房主登录并认领。 |
 | 房间码 | 8 位小写字母数字（去掉易混淆字符），`?room=xxxxxxxx`，房间码即邀请凭证。 |
-| 名字 | `mp_username`。**创建房间必须已有名字**；只加入房间可以先当游客（首次点歌时再起名）。 |
+| 名字 | 账号使用自己的显示昵称。游客可直接入房，首次点歌时设置访客昵称。 |
 | 可见性 | `public` 出现在公共房间目录；`unlisted` 只能通过房间码/邀请链接进入。旧房间缺省为 public。 |
 | 可选密码 | 每个房间独立，PBKDF2-HMAC-SHA256（120k 次）加盐哈希，落盘不含明文。 |
 
@@ -39,8 +39,7 @@ CONNECT headers：
 
 ```
 room-id: <房间码>            # 缺省 main（兼容旧客户端）
-device-id: <UUID>            # 缺省回退到 user-token
-user-name: <名字>
+user-name: <访客名字>        # 已登录时使用账号昵称
 room-password: <密码或空>
 ```
 
@@ -63,10 +62,10 @@ room-password: <密码或空>
 
 | 方法 | 路径 | 说明 |
 |---|---|---|
-| GET | `/api/rooms/mine` | 当前设备拥有的房间 + 默认房。需 `X-Device-Id`。 |
+| GET | `/api/rooms/mine` | 当前账号拥有的房间 + 默认房。 |
 | GET | `/api/rooms` | 公共房间目录（只含 `public`；密码房带锁，仍可凭密码进入）。 |
 | GET | `/api/rooms/{id}` | 公开摘要：名称、是否有密码、可见性、在线数、是否房主；unlisted 可凭码访问。 |
-| POST | `/api/rooms` | 创建。需 `X-Device-Id` + `X-User-Name`（游客名会被拒绝）。body `{name?, password?}`。 |
+| POST | `/api/rooms` | 登录后创建。body `{name?, password?}`。 |
 | PATCH | `/api/rooms/{id}` | 房主修改名称、可见性、房间密码和召唤冷却。 |
 | DELETE | `/api/rooms/{id}` | 房主关闭房间（默认房不可删）；先向房间广播 `ROOM_CLOSED`，在线成员回到待机页。 |
 | POST | `/api/rooms/{id}/verify` | 加入前密码预校验。 |
@@ -101,3 +100,9 @@ data/rooms/{roomId}.json     # 队列、历史、聊天快照（tmp + rename 原
 - 房间码就是邀请凭证：进入房间后，桌面头部 `INVITE` / 移动端菜单「邀请 / 房间码」可分享或复制邀请链接。
 - 公共目录会列出有密码的房间（锁图标），这是有意的：房间码/密码仍是进入凭证。
 - 旧标签页仍订阅旧的全局 topic，升级后需要刷新一次。
+
+## 账号与聆听
+
+账号会话、设备、认领票据和个人聆听区段保存在 `data/accounts/musicparty.sqlite`。备份时用 SQLite 的在线备份功能，或在停止应用后备份整个数据卷。反向代理上的 HTTPS 站点应将 `BASE_URL` 设为站点的完整公开地址（含非标准端口）。
+
+用户注册后可保存一次性恢复码，或从「账号 → 设备」撤销设备。聆听记录由本人开启。房间历史与个人聆听分开，既有曲目队列不会自动成为个人记录。

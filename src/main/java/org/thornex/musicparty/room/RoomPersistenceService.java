@@ -72,6 +72,11 @@ public class RoomPersistenceService {
         }
     }
 
+    public synchronized void saveRoomsStrict(List<Room> rooms) {
+        try { writeAtomically(indexFile(), objectMapper.writeValueAsBytes(rooms)); }
+        catch (IOException error) { throw new IllegalStateException("Could not persist room ownership", error); }
+    }
+
     public synchronized RuntimeSnapshot loadSnapshot(String roomId) {
         File file = snapshotFile(roomId);
         if (!file.exists() && Room.MAIN_ROOM_ID.equals(roomId)) {
