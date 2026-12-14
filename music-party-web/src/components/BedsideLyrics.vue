@@ -312,6 +312,10 @@ async function syncLayout({ instant = false, oldSlice = [], direction = 1 } = {}
     const now = performance.now();
     const activeIds = new Set(slice.map(item => item.id));
     const blurEnabled = useBlur.value;
+    const visualsFor = (distance) => {
+        const visual = computeBedsideLyricVisuals(distance, { blur: blurEnabled });
+        return isPortrait.value ? { ...visual, opacity: 1 } : visual;
+    };
 
     if (instant) {
         stopLoop();
@@ -319,7 +323,7 @@ async function syncLayout({ instant = false, oldSlice = [], direction = 1 } = {}
         springs.clear();
         slice.forEach((item, i) => {
             const y = targets[i];
-            const vis = computeBedsideLyricVisuals(item.distance, { blur: blurEnabled });
+            const vis = visualsFor(item.distance);
             const state = {
                 height: heights[i],
                 p: y, v: 0, goal: y, nextGoal: y, at: 0,
@@ -367,7 +371,7 @@ async function syncLayout({ instant = false, oldSlice = [], direction = 1 } = {}
     const enterOffset = enterOffsetPx.value;
     slice.forEach((item, i) => {
         const y = targets[i];
-        const vis = computeBedsideLyricVisuals(item.distance, { blur: blurEnabled });
+        const vis = visualsFor(item.distance);
         // Radiate Bloom wave from the newly active focus line outward
         const cascadeRank = direction >= 0
             ? Math.max(0, item.distance >= 0 ? item.distance : Math.abs(item.distance) - 1)
@@ -511,6 +515,9 @@ onUnmounted(() => {
 .bedside-lyrics-viewport.is-portrait .bedside-lyric-row {
   transform-origin: center center;
   will-change: transform, opacity;
+}
+.is-portrait .bedside-lyric-row :deep(.word-sync-token[data-word-state="unlit"]) {
+  color: rgb(var(--medical-600));
 }
 
 .bedside-lyrics-viewport:not(.is-portrait) .bedside-lyric-row.is-active .bedside-lyric-primary:not(:has(.word-sync-line)),

@@ -231,7 +231,7 @@ html.theme-transition *::after {
 .mp-mark { clip-path: polygon(0 0,100% 0,100% 72.22%,72.22% 100%,0 100%); }
 .mp-panel-heading { min-height: 84px; }
 .mp-panel-heading h2 { display:flex; align-items:center; gap:6px; }
-.mp-panel-heading h2::before { content:''; width:3px; height:13px; background:rgb(var(--accent)); }
+.mp-panel-heading h2 span { font-variant-numeric: tabular-nums; }
 .mp-count { animation: toast-bump 240ms var(--mp-settle); }
 .mp-track-label { animation: mp-track-in 420ms var(--mp-settle); }
 @keyframes mp-track-in {

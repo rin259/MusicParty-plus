@@ -74,20 +74,7 @@
                 aria-label="房间名" @focus="revealOnFocus"
                 class="mb-1.5 min-h-11 w-full border border-medical-200 bg-medical-50 px-2.5 text-sm text-medical-900 outline-none placeholder:text-medical-500 focus:border-accent"
             />
-            <div class="mb-1.5 grid grid-cols-2 gap-1" role="group" aria-label="房间可见性">
-              <button
-                  type="button"
-                  @click="createVisibility = 'public'"
-                  class="min-h-11 border px-2 font-mono text-[10px] font-bold tracking-[0.08em] transition-colors"
-                  :class="createVisibility === 'public' ? 'border-accent bg-accent/10 text-accent-text' : 'border-medical-200 bg-medical-50 text-medical-600 hover:border-medical-300'"
-              >PUBLIC · 房间列表可见</button>
-              <button
-                  type="button"
-                  @click="createVisibility = 'unlisted'"
-                  class="min-h-11 border px-2 font-mono text-[10px] font-bold tracking-[0.08em] transition-colors"
-                  :class="createVisibility === 'unlisted' ? 'border-accent bg-accent/10 text-accent-text' : 'border-medical-200 bg-medical-50 text-medical-600 hover:border-medical-300'"
-              >LINK ONLY · 仅房间码</button>
-            </div>
+            <RoomVisibility v-model="createVisibility" class="mb-2" />
             <input
                 v-model="createPassword"
                 type="password"
@@ -143,11 +130,7 @@
         <label class="mb-1 block font-mono text-[10px] tracking-[0.14em] text-medical-500" for="edit-room-name">NAME</label>
         <input id="edit-room-name" v-model="editName" maxlength="30" @focus="revealOnFocus" class="mb-3 min-h-11 w-full border border-medical-200 bg-medical-50 px-2.5 text-sm text-medical-900 outline-none focus:border-accent" />
 
-        <div class="mb-1 font-mono text-[10px] tracking-[0.14em] text-medical-500">VISIBILITY</div>
-        <div class="mb-3 grid grid-cols-2 gap-1" role="group" aria-label="房间可见性">
-          <button type="button" @click="editVisibility = 'public'" class="min-h-11 border px-2 font-mono text-[10px] font-bold transition-colors" :class="editVisibility === 'public' ? 'border-accent bg-accent/10 text-accent-text' : 'border-medical-200 bg-medical-50 text-medical-600'">PUBLIC</button>
-          <button type="button" @click="editVisibility = 'unlisted'" class="min-h-11 border px-2 font-mono text-[10px] font-bold transition-colors" :class="editVisibility === 'unlisted' ? 'border-accent bg-accent/10 text-accent-text' : 'border-medical-200 bg-medical-50 text-medical-600'">LINK ONLY</button>
-        </div>
+        <RoomVisibility v-model="editVisibility" class="mb-3" />
 
         <label class="mb-1 block text-xs text-medical-600" for="edit-room-summon-cooldown">召唤冷却</label>
         <select id="edit-room-summon-cooldown" v-model="editSummonCooldownHours" :disabled="editSaving" @focus="revealOnFocus" class="mb-3 min-h-11 w-full border border-medical-200 bg-medical-50 px-2.5 text-sm text-medical-900 outline-none focus:border-accent disabled:opacity-50">
@@ -224,20 +207,10 @@
 </template>
 
 <style scoped>
-.lobby-frame { --gutter: 1rem; }
-@media (min-width: 768px) { .lobby-frame { --gutter: 2rem; } }
-.lobby-frame {
-  background: linear-gradient(rgb(var(--medical-300) / .65) 0 0) left var(--gutter) top / 1px 100% no-repeat,
-              linear-gradient(rgb(var(--medical-300) / .65) 0 0) right var(--gutter) top / 1px 100% no-repeat;
-}
-.lobby-frame header, .lobby-frame footer { position:relative; padding-inline:12px; }
-.lobby-frame header::before, .lobby-frame header::after {
-  content:''; position:absolute; bottom:-7px; width:13px; height:13px; color:rgb(var(--medical-600));
-  background:linear-gradient(currentColor,currentColor) center/100% 1px no-repeat,linear-gradient(currentColor,currentColor) center/1px 100% no-repeat;
-}
-.lobby-frame header::before { left:-6px; }
-.lobby-frame header::after { right:-6px; }
-.lobby-frame > .grid > section { padding-inline:10px; }
+.lobby-frame aside section { border-radius: 8px; }
+.lobby-frame aside button, .lobby-frame input:not([type="checkbox"]), .lobby-frame select { border-radius: 6px; }
+.lobby-frame aside button { font-size: 13px; }
+.lobby-frame input:focus, .lobby-frame select:focus { box-shadow: 0 0 0 3px rgb(var(--accent) / .16); }
 .lobby-frame aside section h2 { font-size:12px; font-weight:700; color:rgb(var(--medical-700)); }
 @media (max-width: 359px) { .lobby-frame header h1 { font-size:19px; } }
 @media (pointer: coarse), (max-width: 767px) {
@@ -253,6 +226,7 @@ import { useWallpaperStore } from '../stores/wallpaper.js';
 import { useToast } from '../composables/useToast';
 import { useFocusTrap } from '../composables/useFocusTrap';
 import RoomDirectory from './RoomDirectory.vue';
+import RoomVisibility from './RoomVisibility.vue';
 import { useUserStore } from '../stores/user';
 import { STORAGE_KEYS } from '../constants/keys';
 import { revealOnFocus, setPageScrollable } from '../utils/viewport';
