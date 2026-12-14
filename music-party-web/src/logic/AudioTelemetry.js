@@ -61,7 +61,6 @@ export class AudioTelemetry {
             return {
                 ...band,
                 row,
-                head: row?.querySelector('.telem-head'),
                 trail: row?.querySelector('.telem-trail'),
                 bar: row?.querySelector('.telem-bar') || null,
                 peakEl: row?.querySelector('.telem-peak') || null,
@@ -154,10 +153,6 @@ export class AudioTelemetry {
             row.row?.style.setProperty('--strike', row.strike.toFixed(2));
             if (row.bar) row.bar.style.transform = `scaleX(${fill.toFixed(3)})`;
             if (row.trail) row.trail.style.transform = `scaleX(${peak.toFixed(3)})`;
-            if (row.head) {
-                row.head.style.transform = `translateX(${(fill * 100).toFixed(1)}%)`;
-                row.head.style.opacity = fill > 0 ? '1' : '0';
-            }
             if (row.peakEl) {
                 row.peakEl.style.transform = `translateX(${(peak * 100).toFixed(1)}%)`;
                 row.peakEl.style.opacity = peak > 0 ? '1' : '0';

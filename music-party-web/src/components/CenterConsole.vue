@@ -402,10 +402,9 @@
 
           <div v-for="band in telemetryBands" :key="band.key" :data-band="band.key" class="flex items-center gap-2">
             <span class="w-8 shrink-0 text-[9px] tracking-[0.12em]">{{ band.label }}</span>
-            <span class="telem-track relative h-2 flex-1 overflow-hidden">
+            <span class="relative h-1.5 flex-1 overflow-hidden bg-medical-200/70">
               <span class="telem-trail"></span>
               <span class="telem-bar"></span>
-              <span class="telem-head"></span>
               <span class="telem-peak"></span>
             </span>
             <span class="telem-value w-10 shrink-0 text-right text-[10.5px] tabular-nums text-medical-800">---</span>
@@ -1005,44 +1004,31 @@ onUnmounted(() => {
   background: linear-gradient(90deg, transparent, rgb(var(--accent)) 94%, transparent 94%);
   animation: mp-scan-pass 540ms var(--mp-blend) both;
 }
-.telem-track {
-  background: rgb(var(--medical-200) / .72);
-}
-.telem-track::after {
-  content: ''; position: absolute; inset: 0;
-  background: repeating-linear-gradient(90deg, transparent 0 calc(5% - 1px), rgb(var(--surface-1) / .72) calc(5% - 1px) 5%);
-}
 .telem-trail, .telem-bar {
   position: absolute;
   inset: 0;
   transform-origin: left center;
   transform: scaleX(0);
   background: rgb(var(--accent));
-  opacity: .9;
+  opacity: 0.85;
   /* 数据 12.5Hz，补齐到下一帧的平滑插值；纯合成层，成本很低 */
   transition: transform 80ms linear;
 }
 .telem-trail { opacity: .24; }
-.telem-head, .telem-peak {
-  position: absolute;
-  inset-block: 0;
-  left: 0;
-  width: calc(100% - 2px);
-  z-index: 1;
-  opacity: 0;
-  border-left: 2px solid rgb(var(--medical-900));
-  transition: transform 80ms linear, opacity 100ms linear;
-}
-.telem-head { border-color: rgb(var(--accent-text)); }
-.telem-peak::before {
-  content: ''; position: absolute; inset: 0 auto 0 -4px; width: 6px;
-  border-block: 1px solid rgb(var(--medical-900));
-}
 [data-band] { position: relative; }
 [data-band]::before {
   content: ''; position: absolute; left: -8px; width: 3px; height: 100%;
   background: rgb(var(--accent)); transform: scaleY(var(--strike, 0));
   transition: transform 100ms var(--mp-settle);
+}
+.telem-peak {
+  position: absolute;
+  top: -1px;
+  bottom: -1px;
+  left: 0;
+  width: calc(100% - 1px);
+  border-left: 1px solid rgb(var(--medical-900) / .75);
+  transition: transform 80ms linear;
 }
 .spectral-word { display: flex; align-items: center; justify-content: center; }
 .spectral-letter { display: inline-block; transform-origin: center; color: rgb(var(--medical-200)); opacity: .34; }
