@@ -67,11 +67,22 @@ try {
   assert.ok(bounds.x >= 0 && bounds.x + bounds.width <= 390 && bounds.height <= 840);
   if (process.env.MP_ACCOUNT_TEST_CAPTURE) await mobile.locator('dialog.account-panel').screenshot({ path: `${process.env.MP_ACCOUNT_TEST_CAPTURE}-mobile.png` });
   await mobile.setViewportSize({ width: 320, height: 640 });
-  await mobile.route('**/api/account/listening?**', route => route.fulfill({ json: {
-    milliseconds: 987654321000, plays: 12345678, tracks: 9876543,
-    days: Object.fromEntries(Array.from({ length: 30 }, (_, index) => [`2026-01-${String(index + 1).padStart(2, '0')}`, 60000])),
-    songs: [], artists: [], history: [], more: false
-  } }));
+  const records = Array.from({ length: 21 }, (_, index) => ({
+    playback: `qa-${index}`, title: `听歌记录 ${index + 1}`, artists: 'QA Artist',
+    at: Date.now() - index * 60_000, milliseconds: 60_000
+  }));
+  await mobile.route('**/api/account/listening?**', route => {
+    const params = new URL(route.request().url()).searchParams;
+    const offset = Number(params.get('offset'));
+    const limit = Number(params.get('limit'));
+    const filtered = records.filter(record => record.title.includes(params.get('query') || ''));
+    return route.fulfill({ json: {
+      milliseconds: 987654321000, plays: 12345678, tracks: 9876543,
+      days: Object.fromEntries(Array.from({ length: 30 }, (_, index) => [`2026-01-${String(index + 1).padStart(2, '0')}`, 60000])),
+      songs: [{ label: 'QA Song', count: 1, milliseconds: 60_000 }], artists: [],
+      history: filtered.slice(offset, offset + limit), historyTotal: filtered.length, more: offset + limit < filtered.length
+    } });
+  });
   await mobile.getByRole('button', { name: '近 7 天', exact: true }).click();
   await mobile.locator('.account-trend button').last().waitFor({ state: 'attached' });
   const profileLayout = await mobile.locator('dialog.account-panel').evaluate(dialog => {
@@ -91,6 +102,29 @@ try {
   assert.equal(profileLayout.separator, profileLayout.neutralSeparator);
   assert.ok(Math.abs(profileLayout.underlineWidth - profileLayout.activeWidth) < 1);
   assert.ok(profileLayout.tapWidths.every(width => width >= 44));
+  const pager = mobile.getByRole('navigation', { name: '播放记录分页' });
+  const rows = mobile.locator('.account-history-row');
+  const nextPage = pager.getByRole('button', { name: '下一页' });
+  assert.equal(await rows.count(), 10);
+  await nextPage.click();
+  await pager.getByText('第 2 / 3 页').waitFor();
+  assert.equal(await rows.count(), 10);
+  assert.ok((await rows.first().textContent()).includes('听歌记录 11'));
+  await nextPage.click();
+  await pager.getByText('第 3 / 3 页').waitFor();
+  assert.equal(await rows.count(), 1);
+  assert.equal(await nextPage.getAttribute('aria-disabled'), 'true');
+  const rankSort = mobile.getByLabel('排行榜排序');
+  await rankSort.selectOption('count');
+  await mobile.locator('.account-history-row').waitFor();
+  await pager.getByRole('button', { name: '上一页' }).click();
+  await pager.getByText('第 2 / 3 页').waitFor();
+  const historySearch = mobile.getByLabel('搜索聆听记录');
+  await historySearch.fill('21');
+  await historySearch.press('Enter');
+  await pager.waitFor({ state: 'hidden' });
+  assert.equal(await rows.count(), 1);
+  assert.ok((await rows.first().textContent()).includes('听歌记录 21'));
   await mobile.unroute('**/api/account/listening?**');
 
   const room = await api(desktop, '/api/rooms', { method: 'POST', data: { name: 'Account QA', password: 'qa-room', visibility: 'unlisted' } });

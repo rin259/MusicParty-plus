@@ -66,7 +66,16 @@
              </div>
            </section>
           <div v-if="summary?.songs.length" class="space-y-2">
-             <div class="flex flex-wrap items-center justify-between gap-2"><h3 class="text-sm font-bold">排行榜</h3><select v-model="order" class="account-input" aria-label="排行榜排序"><option value="time">按时长</option><option value="count">按次数</option></select></div>
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <h3 class="text-sm font-bold">排行榜</h3>
+                <div class="account-sort">
+                  <select v-model="order" class="account-input" aria-label="排行榜排序">
+                    <option value="time">按时长</option>
+                    <option value="count">按次数</option>
+                  </select>
+                  <ChevronDown class="size-4" aria-hidden="true" />
+                </div>
+              </div>
               <div v-change="order" class="account-ranks grid gap-3">
               <section v-for="rank in ranks" :key="rank.label" class="min-w-0 border-t border-medical-200 py-2">
                  <h4 class="text-xs font-bold text-medical-700">{{ rank.label }}</h4>
@@ -77,7 +86,7 @@
             </div>
           </div>
           <section class="space-y-2" aria-labelledby="listening-history">
-            <h3 id="listening-history" class="text-sm font-bold">播放记录</h3>
+            <h3 id="listening-history" ref="historyHeading" tabindex="-1" class="text-sm font-bold">播放记录</h3>
             <form class="account-filters" @submit.prevent="searchHistory">
               <div class="grid min-w-0 grid-cols-[minmax(0,1fr)_auto]">
                 <input v-model="queryDraft" class="account-input w-full min-w-0" maxlength="100" type="search" placeholder="歌曲或歌手" aria-label="搜索聆听记录" />
@@ -88,8 +97,8 @@
                 <button v-if="date" type="button" class="account-button account-icon" aria-label="清除日期" title="清除日期" @click="date = ''"><X class="size-4" aria-hidden="true" /></button>
               </div>
             </form>
-            <p v-if="summary && !history.length" class="py-3 text-sm text-medical-600">{{ query || date ? '没有符合条件的记录。' : account.profile.recordingSince ? '听过的歌曲会出现在这里。' : '开启记录后，听过的歌曲会出现在这里。' }}</p>
-            <ul class="divide-y divide-medical-200">
+            <p v-if="summary && !history.length && !loading" class="py-3 text-sm text-medical-600">{{ query || date ? '没有符合条件的记录。' : account.profile.recordingSince ? '听过的歌曲会出现在这里。' : '开启记录后，听过的歌曲会出现在这里。' }}</p>
+            <ul v-change.fade="historyPage" class="divide-y divide-medical-200" :aria-busy="loading">
               <li v-for="item in history" :key="item.playback" class="account-history-row py-2">
                 <div class="min-w-0">
                   <div class="account-track-title text-sm font-bold" :title="item.title">{{ item.title }}</div>
@@ -102,7 +111,16 @@
                 <p class="account-history-meta flex flex-wrap gap-x-2 text-xs text-medical-600"><time :datetime="new Date(item.at).toISOString()">{{ dateTime(item.at) }}</time><span>{{ duration(item.milliseconds) }}</span></p>
               </li>
             </ul>
-            <button v-if="summary?.more" type="button" class="account-button" :disabled="loading || busy" @click="loadHistory(true)">更多记录</button>
+            <p v-if="historyPageError" role="alert" class="text-xs text-danger">{{ historyPageError }}</p>
+            <nav v-if="historyPages > 1" class="account-pagination" aria-label="播放记录分页">
+              <button type="button" class="account-button account-icon" aria-label="上一页" title="上一页" :aria-disabled="loading || busy || historyPage <= 1" @click="goToHistoryPage(historyPage - 1)">
+                <ChevronLeft class="size-4" aria-hidden="true" />
+              </button>
+              <span class="text-center text-xs tabular-nums text-medical-700" aria-live="polite">第 {{ historyPage }} / {{ historyPages }} 页</span>
+              <button type="button" class="account-button account-icon" aria-label="下一页" title="下一页" :aria-disabled="loading || busy || historyPage >= historyPages" @click="goToHistoryPage(historyPage + 1)">
+                <ChevronRight class="size-4" aria-hidden="true" />
+              </button>
+            </nav>
           </section>
           <div class="flex flex-wrap justify-between gap-2 border-t border-medical-200">
             <a class="account-text-button" :href="`${listeningPath}/export`" download>导出记录</a>
@@ -151,8 +169,8 @@
 
 <script setup>
 import { vChange } from '../logic/interfaceMotion.js';
-import { computed, onBeforeUnmount, ref, watch } from 'vue';
-import { ListPlus, Search, Trash2, X } from 'lucide-vue-next';
+import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue';
+import { ChevronDown, ChevronLeft, ChevronRight, ListPlus, Search, Trash2, X } from 'lucide-vue-next';
 import client from '../api/client';
 import { accountPath, useAccountStore } from '../stores/account';
 import { usePlayerStore } from '../stores/player';
@@ -180,7 +198,12 @@ const visiblePassword = ref(false);
 const recoveryCode = ref('');
 const summary = ref(null);
 const devices = ref([]);
-const history = ref([]);
+const historyPageSize = 10;
+const historyPage = ref(1);
+const historyPageError = ref('');
+const historyHeading = ref(null);
+const history = computed(() => summary.value?.history ?? []);
+const historyPages = computed(() => Math.max(1, Math.ceil((summary.value?.historyTotal ?? 0) / historyPageSize)));
 const days = ref(30);
 const date = ref('');
 const dateFilter = ref(null);
@@ -258,28 +281,50 @@ function signIn() {
 
 function savedRecovery() { recoveryCode.value = ''; account.continueAction(); }
 
-async function loadHistory(append = false) {
+async function loadHistory(page = 1, preserveOnError = false) {
   historyRequest?.abort();
   const controller = new AbortController();
   historyRequest = controller;
   const id = ++requestId;
   loading.value = true;
   error.value = '';
+  historyPageError.value = '';
   try {
-    const result = await client.get(listeningPath, { signal: controller.signal, params: { days: days.value, date: date.value || undefined,
-      query: query.value, order: order.value, zone: Intl.DateTimeFormat().resolvedOptions().timeZone, offset: append ? history.value.length : 0 } });
-    if (id !== requestId) return;
-    summary.value = result;
-    history.value = append ? [...history.value, ...result.history] : result.history;
-  } catch (failure) {
-    if (id !== requestId || controller.signal.aborted) return;
-    if (!append) {
-      summary.value = null;
-      history.value = [];
+    const params = { days: days.value, date: date.value || undefined, query: query.value,
+      order: order.value, zone: Intl.DateTimeFormat().resolvedOptions().timeZone, limit: historyPageSize };
+    while (true) {
+      const result = await client.get(listeningPath, { signal: controller.signal,
+        params: { ...params, offset: (page - 1) * historyPageSize } });
+      if (id !== requestId) return false;
+      const lastPage = Math.max(1, Math.ceil((result.historyTotal ?? result.history.length) / historyPageSize));
+      if (page <= lastPage) {
+        summary.value = result;
+        historyPage.value = page;
+        return true;
+      }
+      // The last page may disappear after a deletion on this or another device.
+      page = lastPage;
     }
-    error.value = message(failure);
+  } catch (failure) {
+    if (id !== requestId || controller.signal.aborted) return false;
+    if (preserveOnError) {
+      historyPageError.value = `无法切换播放记录，${message(failure)}`;
+    } else {
+      summary.value = null;
+      historyPage.value = 1;
+      error.value = message(failure);
+    }
+    return false;
   }
   finally { if (id === requestId) loading.value = false; }
+}
+
+async function goToHistoryPage(page) {
+  if (loading.value || busy.value || page < 1 || page > historyPages.value) return;
+  if (!await loadHistory(page, true)) return;
+  await nextTick();
+  historyHeading.value?.focus({ preventScroll: true });
+  historyHeading.value?.scrollIntoView({ block: 'start', behavior: 'instant' });
 }
 
 async function loadDevices() {
@@ -339,10 +384,14 @@ function claim() {
 
 function erase() {
   return run(async () => {
-    await client.delete(confirm.value === 'history' ? listeningPath : `${listeningPath}/${encodeURIComponent(confirm.value)}`);
+    const clearAll = confirm.value === 'history';
+    await client.delete(clearAll ? listeningPath : `${listeningPath}/${encodeURIComponent(confirm.value)}`);
     confirm.value = null;
     await account.refresh();
-    await loadHistory();
+    if (account.opened && account.profile && tab.value === 'listening' && await loadHistory(clearAll ? 1 : historyPage.value)) {
+      await nextTick();
+      if (document.activeElement === document.body) historyHeading.value?.focus();
+    }
   });
 }
 
@@ -369,7 +418,8 @@ watch(() => account.profile?.id, () => {
   historyRequest?.abort();
   loading.value = false;
   summary.value = null;
-  history.value = devices.value = [];
+  devices.value = [];
+  historyPage.value = 1;
   name.value = account.profile?.name || '';
   tab.value = 'listening';
   days.value = 30;
@@ -388,8 +438,11 @@ watch([() => account.opened, () => account.profile?.id, tab], () => {
   }
   if (tab.value === 'devices') loadDevices();
 });
-watch([() => account.opened, () => account.profile?.id, tab, days, date, query, order], () => {
-  if (account.opened && account.profile && tab.value === 'listening') loadHistory();
+watch([() => account.opened, () => account.profile?.id, tab, days, date, query, order], (current, previous) => {
+  if (account.opened && account.profile && tab.value === 'listening') {
+    const onlyOrderChanged = current.slice(0, -1).every((value, index) => value === previous[index]);
+    loadHistory(onlyOrderChanged ? historyPage.value : 1);
+  }
 });
 onBeforeUnmount(() => historyRequest?.abort());
 </script>
@@ -465,6 +518,11 @@ onBeforeUnmount(() => historyRequest?.abort());
 @container account-body (min-width: 19.5rem) { .account-trend button { flex-basis: calc(100% / 7); } }
 @container account-body (min-width: 28rem) { .account-trend button { flex-basis: 10%; } }
 .account-filters { display: grid; gap: .5rem; }
+.account-sort { position: relative; max-inline-size: 100%; }
+.account-sort select { appearance: none; max-inline-size: 100%; padding-inline-end: 2.25rem; }
+.account-sort svg { position: absolute; inset-inline-end: .65rem; top: 50%; transform: translateY(-50%); pointer-events: none; }
+.account-pagination { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: .5rem; border-block-start: 1px solid rgb(var(--medical-200)); padding-block-start: .5rem; }
+.account-pagination [aria-disabled='true'] { opacity: .55; cursor: default; }
 .account-rank-row { display: grid; grid-template-columns: minmax(0, 1fr) fit-content(50%); align-items: center; width: 100%; min-height: 2.75rem; gap: .5rem; }
 .account-history-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; column-gap: .375rem; row-gap: .25rem; }
 .account-history-actions { grid-column: 2; grid-row: 1 / span 2; }

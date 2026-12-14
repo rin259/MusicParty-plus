@@ -39,7 +39,7 @@ public class ListeningController {
                 String room, boolean counted) {}
     record Rank(String label, String detail, long milliseconds, int count) {}
     record Summary(long milliseconds, int plays, int tracks, Map<LocalDate, Long> days, List<Rank> songs,
-                   List<Rank> artists, List<Play> history, boolean more) {}
+                   List<Rank> artists, List<Play> history, boolean more, int historyTotal) {}
 
     @PostMapping
     @ResponseStatus(HttpStatus.NO_CONTENT)
@@ -79,13 +79,15 @@ public class ListeningController {
     Summary summary(@RequestParam(defaultValue = "30") int days, @RequestParam(defaultValue = "UTC") String zone,
                     @RequestParam(defaultValue = "") String query, @RequestParam(required = false) LocalDate date,
                     @RequestParam(defaultValue = "time") String order, @RequestParam(defaultValue = "0") int offset,
+                    @RequestParam(defaultValue = "50") int limit,
                     HttpServletRequest request, HttpServletResponse response) {
         String account = http.require(request, true).profile().id();
         ZoneId timezone = zone(zone);
         long since = since(days, date, timezone);
         long until = date == null ? Long.MAX_VALUE : date.plusDays(1).atStartOfDay(timezone).toInstant().toEpochMilli();
         response.setHeader("Cache-Control", "no-store");
-        return summarize(segments(account, since, until), since, until, timezone, query, order, Math.max(0, offset), 50);
+        return summarize(segments(account, since, until), since, until, timezone, query, order,
+                Math.max(0, offset), Math.clamp(limit, 1, 50));
     }
 
     @GetMapping("/export")
@@ -178,7 +180,8 @@ public class ListeningController {
         Comparator<Rank> ranking = ("count".equals(order) ? Comparator.comparingInt(Rank::count) : Comparator.comparingLong(Rank::milliseconds))
                 .reversed().thenComparing(Rank::label);
         return new Summary(total, count, songs.size(), trend, songs.values().stream().sorted(ranking).limit(10).toList(),
-                artists.values().stream().sorted(ranking).limit(10).toList(), history.subList(from, end), end < history.size());
+                artists.values().stream().sorted(ranking).limit(10).toList(), history.subList(from, end),
+                end < history.size(), history.size());
     }
 
     private static void add(Map<String, Rank> ranks, String key, String title, String detail, long time, boolean count) {
