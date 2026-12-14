@@ -5,6 +5,10 @@ export default {
     "./src/**/*.{vue,js,ts,jsx,tsx}",
   ],
   theme: {
+    // Medical uses square panels and controls. Reserve full rounding for circles and switches.
+    borderRadius: {
+      none: '0', sm: '0', DEFAULT: '0', md: '0', lg: '0', xl: '0', full: '9999px'
+    },
     extend: {
       colors: {
         // 定义“医疗白”风格色板 - 修复版，补全了所有色阶

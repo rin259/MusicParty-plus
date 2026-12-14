@@ -36,7 +36,7 @@
             <span class="truncate">{{ toast.title }}</span>
             <span
                 v-if="toast.count > 1"
-                class="flex-shrink-0 px-1.5 py-0.5 rounded-full bg-accent/10 border border-accent/30 text-accent-text text-[10px] font-bold leading-none"
+                class="flex-shrink-0 px-1.5 py-0.5 bg-accent/10 border border-accent/30 text-accent-text text-[10px] font-bold leading-none"
             >×{{ toast.count }}</span>
           </div>
           <div v-if="toast.message" class="text-xs text-medical-500 truncate">{{ toast.message }}</div>

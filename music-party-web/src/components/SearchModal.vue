@@ -1012,14 +1012,12 @@ watch(() => props.isOpen, async (val) => {
   animation: search-arrive 250ms var(--mp-settle);
   --search-start: translateY(38px);
   height: 100%;
-  border-radius: 1rem 1rem 0 0;
 }
 @media (min-width: 768px) {
   .search-sheet {
     --search-start: translateY(12px) scale(.975);
     height: 80%;
     max-height: 80%;
-    border-radius: 0;
   }
 }
 

@@ -82,7 +82,7 @@
                 type="button"
                 data-bedside-interactive
                 @click="$emit('search')"
-                class="bedside-add-btn flex min-h-9 min-w-[6.5rem] shrink-0 items-center justify-center rounded-full bg-accent px-4 text-xs font-bold text-accent-fg shadow-sm transition-colors hover:bg-accent-hover whitespace-nowrap"
+                class="bedside-add-btn flex min-h-9 min-w-[6.5rem] shrink-0 items-center justify-center bg-accent px-4 text-xs font-bold text-accent-fg shadow-sm transition-colors hover:bg-accent-hover whitespace-nowrap"
             >
               添加歌曲
             </button>
@@ -133,6 +133,7 @@
 
         <!-- 封面 + 点赞 -->
         <div class="mobile-cover relative mx-auto w-full max-w-[min(52vw,min(11rem,26vh))]">
+          <div v-if="!wallpaper.active" aria-hidden="true" class="cover-guides"></div>
           <svg v-if="!wallpaper.active && player.nowPlaying" aria-hidden="true" class="cover-dial pointer-events-none absolute text-accent" viewBox="0 0 200 200" fill="none">
             <circle cx="100" cy="100" r="94" stroke="currentColor" opacity=".28" stroke-width="5" stroke-dasharray=".8 4.2" pathLength="360" />
             <circle cx="100" cy="100" r="87" stroke="currentColor" opacity=".28" stroke-width=".8" />
@@ -278,9 +279,10 @@
     <div class="absolute inset-0 z-20 pointer-events-none">
       <!-- 左侧：同步歌词 -->
       <!-- 桌面同时钉住上下沿：只让歌词区自己缩，LYRIC_SYSTEM 标题不会被内容顶出视口 -->
-      <div class="console-lyrics absolute font-mono transition-all duration-300">
+      <div class="console-lyrics absolute font-mono transition-colors duration-300" :class="{ 'track-readout': !parsedLyrics.length }">
         <div class="console-lyrics-head text-[10px] text-accent-text mb-1 tracking-widest border-b border-accent/30 pb-1">
-          {{ parsedLyrics.length ? 'LYRIC_SYSTEM' : (player.nowPlaying ? 'TRACK_DATA · NO LYRIC' : 'TRACK_DATA') }}
+          <span>{{ parsedLyrics.length ? 'LYRIC_SYSTEM' : 'TRACK_DATA' }}</span>
+          <span v-if="!parsedLyrics.length && player.nowPlaying" class="whitespace-nowrap">NO LYRIC</span>
         </div>
         <div class="console-lyrics-body space-y-1 text-xs font-normal leading-tight flex flex-col justify-end">
           <template v-if="parsedLyrics.length === 0">
@@ -322,7 +324,7 @@
     <div aria-hidden="true" class="absolute inset-0 z-20 overflow-hidden pointer-events-none">
       <!-- 统一单侧弹出：原 lane%5 对双轨渲染导致 3/5 的弹幕被静默丢弃 -->
       <TransitionGroup name="danmaku" tag="div" class="danmaku-lane left-[4%] md:left-[8%]">
-        <div v-for="message in danmakuMessages" :key="message.instanceId" class="danmaku-item max-w-[38vw] md:max-w-[30vw] truncate rounded-full border border-white/50 bg-scrim/75 px-3 py-1.5 text-xs text-white shadow-lg backdrop-blur-sm">
+        <div v-for="message in danmakuMessages" :key="message.instanceId" class="danmaku-item max-w-[38vw] md:max-w-[30vw] truncate border border-white/50 bg-scrim/75 px-3 py-1.5 text-xs text-white shadow-lg backdrop-blur-sm">
           <span class="mr-1.5 text-accent font-bold">{{ userStore.resolveName(message.userId, message.userName) }}</span>{{ message.content }}
         </div>
       </TransitionGroup>
@@ -331,6 +333,7 @@
     <!-- LAYER 3: 核心实体层 (封面) -->
     <div class="relative z-30 flex items-center justify-center pointer-events-auto">
       <div class="relative">
+        <div aria-hidden="true" class="cover-guides"></div>
         <div
             v-if="player.nowPlaying?.enqueuedById"
             class="desktop-req-by absolute bottom-full right-0 z-20 mb-1.5 flex max-w-full items-center gap-2 font-mono text-[10px] text-accent-text select-none"
@@ -348,7 +351,7 @@
 
         <StudioCover
             ref="coverBoxRef"
-            :cover-class="height < 460 ? 'compact-art' : undefined"
+            cover-class="stage-art"
             :is-hovering="isHovering"
             :is-bursting="isBursting"
             :has-liked="hasLiked"
@@ -924,8 +927,16 @@ onUnmounted(() => {
   width: min(20rem, calc(100% - 1.5rem));
   margin: 0 auto .75rem;
 }
-.studio-compact :deep(.compact-art) {
-  width: clamp(88px, calc(100dvh - 228px - var(--inset-top) - var(--inset-bottom)), 196px);
+.studio-stage {
+  --art-size: clamp(196px, 26vh, 288px);
+  --guide-offset: 8px;
+  --guide-tail: 16px;
+}
+.studio-compact {
+  --art-size: clamp(88px, calc(100dvh - 228px - var(--inset-top) - var(--inset-bottom)), 196px);
+}
+.studio-stage :deep(.stage-art) {
+  width: var(--art-size);
   aspect-ratio: 1;
 }
 .portrait-deck {
@@ -952,7 +963,22 @@ onUnmounted(() => {
 .portrait-deck .mobile-cover { margin-bottom:39px; }
 .cover-dial { width: 144%; left: -22%; top: 0; transform: translateY(-15.278%); }
 .dial-progress { transition: stroke-dashoffset 250ms linear; }
-.portrait-deck [data-portrait-lyric-box] { border-radius: 6px; }
+/* Keep the guides local to the artwork, clear of TRACK_DATA and the requester. */
+.cover-guides {
+  position: absolute;
+  inset: calc(-1 * var(--guide-offset, 8px));
+  pointer-events: none;
+  color: rgb(var(--medical-500) / .42);
+}
+.cover-guides::before, .cover-guides::after {
+  content: '';
+  position: absolute;
+}
+.cover-guides::before { inset: 0 calc(-1 * var(--guide-tail, 16px)); border-block: 1px dashed; }
+.cover-guides::after { inset: -20px 0; border-inline: 1px dashed; }
+.desktop-req-by { margin-bottom: 12px; }
+.portrait-deck .cover-guides::before { inset-inline: -50vw; }
+.portrait-deck .cover-guides::after { inset-block: -48px -16px; }
 @media (max-height: 760px) {
   .portrait-deck { gap: 6px; padding-block: 39px 8px; }
   .portrait-deck .mobile-cover { max-width: min(48vw, 21dvh); margin-bottom: 34px; }
@@ -1054,13 +1080,24 @@ onUnmounted(() => {
     bottom: 2.5rem;
     height: auto;
     max-height: calc(100% - 5rem);
-    /* 封面宽度是 min(60vw, 14rem)，这里按它的实际占位让开，避免压到封面 */
-    width: min(19rem, calc(50% - min(30vw, 7rem) - 4rem));
+    /* 从封面定位线末端到歌词/曲目信息栏留出 12px。 */
+    width: min(19rem, calc(50% - var(--art-size) / 2 - var(--guide-offset) - var(--guide-tail) - 2.5rem - 12px));
     padding-inline: .65rem .75rem;
     align-items: flex-start;
     justify-content: flex-start;
   }
   .console-lyrics > .console-lyrics-head { display: block; flex-shrink: 0; }
+  .console-lyrics.track-readout {
+    padding-block: .5rem;
+    background: rgb(var(--medical-50) / .92);
+  }
+  .track-readout > .console-lyrics-head {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    width: 100%;
+    column-gap: .5rem;
+  }
   /* 视口自己也跟随内容；这里只给天花板，别用 h-full（父层是 auto 会算成 0） */
   .console-lyrics .lyric-stage-viewport { max-height: calc(100dvh - 12rem); font-size: 11px; }
   .console-lyrics-head { font-size: 9px; }

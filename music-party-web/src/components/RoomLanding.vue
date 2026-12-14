@@ -207,8 +207,7 @@
 </template>
 
 <style scoped>
-.lobby-frame aside section { border-radius: 8px; }
-.lobby-frame aside button, .lobby-frame input:not([type="checkbox"]), .lobby-frame select { border-radius: 6px; }
+.lobby-frame input:not([type="checkbox"]), .lobby-frame select { border-radius: 0; }
 .lobby-frame aside button { font-size: 13px; }
 .lobby-frame input:focus, .lobby-frame select:focus { box-shadow: 0 0 0 3px rgb(var(--accent) / .16); }
 .lobby-frame aside section h2 { font-size:12px; font-weight:700; color:rgb(var(--medical-700)); }

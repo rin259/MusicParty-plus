@@ -111,12 +111,12 @@
                 v-else-if="item.msg.type === 'LIKE'"
                 class="flex justify-center my-1"
             >
-              <div class="bg-accent/5 border border-accent/20 text-accent-text px-3 py-1 rounded-full text-[11px] font-bold flex items-center gap-1 shadow-sm">
+              <div class="bg-accent/5 border border-accent/20 text-accent-text px-3 py-1 text-[11px] font-bold flex items-center gap-1 shadow-sm">
                 <Zap class="w-3 h-3 fill-accent stroke-accent"/>
                 <span>{{ item.msg.content }}</span>
                 <span
                     v-if="item.count > 1"
-                    class="ml-0.5 px-1.5 py-0.5 rounded-full bg-accent/10 border border-accent/30 text-[10px] leading-none"
+                    class="ml-0.5 px-1.5 py-0.5 bg-accent/10 border border-accent/30 text-[10px] leading-none"
                 >×{{ item.count }}</span>
               </div>
             </div>
