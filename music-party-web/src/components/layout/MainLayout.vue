@@ -445,7 +445,7 @@ const handleSearchClick = () => {
         </div>
       </aside>
 
-      <main class="mp-panel-in flex-1 bg-medical-100/30 relative flex flex-col overflow-hidden z-10 min-w-0">
+      <main class="stage-arrival flex-1 bg-medical-100/30 relative flex flex-col overflow-hidden z-10 min-w-0">
         <slot></slot>
       </main>
 
@@ -474,7 +474,7 @@ const handleSearchClick = () => {
         <div class="absolute top-0 left-0 w-full h-full bg-[repeating-linear-gradient(45deg,transparent,transparent_20px,rgb(var(--medical-900)/0.03)_20px,rgb(var(--medical-900)/0.03)_21px)]"></div>
       </div>
 
-      <div class="mp-panel-in relative z-10 mx-auto w-full max-w-lg flex flex-col items-center gap-6 md:gap-10 py-6 pb-[max(1.5rem,var(--inset-bottom))]">
+      <div class="lite-arrival relative z-10 mx-auto w-full max-w-lg flex flex-col items-center gap-6 md:gap-10 py-6 pb-[max(1.5rem,var(--inset-bottom))]">
         <!-- 头部状态 (文案简化) -->
         <div class="flex items-center gap-3 text-[11px] text-medical-500 tracking-[0.2em] uppercase font-sans">
           <Activity class="w-3 h-3 text-accent-text animate-pulse" />
@@ -579,6 +579,17 @@ const handleSearchClick = () => {
 <style scoped>
 :global(html:has(.wallpaper-layout)) { scrollbar-gutter: auto; }
 .wallpaper-layout:focus { outline: none; }
+.stage-arrival { animation: stage-restore 390ms var(--mp-settle); }
+.wallpaper-layout .stage-arrival { animation: stage-expand 460ms var(--mp-settle); }
+@keyframes stage-restore { from { opacity: .45; clip-path: inset(0 12%); } to { clip-path: inset(0); } }
+@keyframes stage-expand { from { opacity: .55; clip-path: inset(9% 0); } to { clip-path: inset(0); } }
+.lite-arrival > * { animation: deck-arrive 380ms var(--mp-settle) backwards; }
+.lite-arrival > :nth-child(2) { animation-delay: 35ms; }
+.lite-arrival > :nth-child(3) { animation-delay: 75ms; }
+.lite-arrival > :nth-child(n+4) { animation-delay: 105ms; }
+@keyframes deck-arrive { from { opacity: 0; translate: 0 24px; scale: .96; } }
+:not(.wallpaper-layout) > [data-wallpaper-edge="bottom"] { animation: player-arrive 360ms var(--mp-settle); }
+@keyframes player-arrive { from { opacity: .25; translate: 0 18px; } }
 .wallpaper-layout [data-wallpaper-edge] {
   position: absolute;
   z-index: 48;

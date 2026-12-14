@@ -13,14 +13,14 @@
   <div
       v-else
       class="w-full font-sans transition-colors duration-500"
-      :class="roomStore.entered && !showAbout ? 'h-app overflow-hidden' : 'min-h-app overflow-x-hidden'"
+      :class="roomStore.entered ? 'h-app overflow-hidden' : 'min-h-app overflow-x-hidden'"
   >
     <!-- 0. 房间选择 / 创建（landing） -->
     <!-- Keep the same media element/context across room switches, and capture
          the landing-page join gesture before its asynchronous room request. -->
     <AudioEngine />
-    <AboutPage v-if="showAbout" @close="showAbout = false" />
-    <RoomLanding v-else-if="!roomStore.entered" @open-about="showAbout = true" />
+    <AboutPage :open="showAbout" @close="showAbout = false" />
+    <RoomLanding v-if="!roomStore.entered" @open-about="showAbout = true" />
 
     <template v-else>
       <!-- 断线提示：只改播放条标题的话，壁纸/精简模式下根本看不见 -->
@@ -210,7 +210,7 @@ useEventListener(window, 'music-party:replay-tutorial', async () => {
 // 键盘可达性(antislop R-32)：Escape 自上而下关闭最上层浮层
 useEventListener(window, 'keydown', (e) => {
   if (e.key !== 'Escape') return;
-  if (showAbout.value) { showAbout.value = false; return; }
+  if (showAbout.value) { e.preventDefault(); showAbout.value = false; return; }
   if (appearanceStore.isOpen) return; // native appearance dialog owns Escape, not the room below it
   if (showRoomSwitcher.value) return; // the native switch dialog owns Escape, not the room below it
   if (adminStore.showAuthModal) { adminStore.showAuthModal = false; return; }

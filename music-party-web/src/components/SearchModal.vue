@@ -118,7 +118,7 @@
       <div class="flex-1 overflow-hidden flex flex-col md:flex-row relative">
 
         <!-- 左侧：我的歌单 / 绑定 -->
-        <div v-if="supportsPlaylists" class="md:w-1/3 md:h-auto flex-shrink-0 border-b md:border-b-0 md:border-r border-medical-200 flex-col bg-surface-1 transition-all"
+        <div v-if="supportsPlaylists" class="playlist-pane md:w-1/3 md:h-auto flex-shrink-0 border-b md:border-b-0 md:border-r border-medical-200 flex-col bg-surface-1"
              :class="mobileView === 'playlists' ? 'flex w-full h-full' : 'hidden md:flex'"
         >
           <div class="p-2 md:p-3 bg-medical-100 text-xs font-bold text-medical-600 flex justify-between items-center font-sans">
@@ -1009,6 +1009,12 @@ watch(() => props.isOpen, async (val) => {
  * 外层遮罩已让开安全区，这里用相对父层的百分比；不能再写 dvh / vh ——
  * 它们相对视窗，会比父层高出一截、顶到状态栏下面。
  */
+@media (max-width: 767px) {
+  .playlist-pane { --pane-x: -18%; }
+  [data-testid="search-results-pane"] { --pane-x: 24%; }
+  .playlist-pane, [data-testid="search-results-pane"] { animation: pane-arrive 335ms var(--mp-settle); }
+}
+@keyframes pane-arrive { from { opacity: .15; transform: translateX(var(--pane-x)); } }
 .search-sheet {
   --search-start: translateY(24px);
   height: 100%;

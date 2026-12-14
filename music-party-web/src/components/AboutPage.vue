@@ -1,12 +1,12 @@
 <template>
-  <div class="h-app w-full overflow-y-auto bg-medical-50 text-medical-900 mp-scroll">
-    <div class="mp-panel-in mx-auto max-w-3xl px-4 py-6 md:px-8">
+  <dialog ref="guidePage" aria-labelledby="guide-heading" class="guide-page bg-medical-50 text-medical-900 mp-scroll" @cancel.prevent="$emit('close')">
+    <div class="mx-auto max-w-3xl px-4 py-6 md:px-8">
       <header class="flex items-center justify-between gap-3 border-b border-medical-200 pb-4">
         <div>
           <div class="mb-2 flex items-center gap-2 font-mono text-xs text-medical-600">
             <span class="h-3 w-3 bg-accent"></span>MUSIC PARTY
           </div>
-          <h1 class="m-0 text-2xl font-bold">使用说明</h1>
+          <h1 id="guide-heading" class="mp-lock m-0 text-2xl font-bold">使用说明</h1>
         </div>
         <button type="button" class="flex min-h-11 items-center gap-2 border border-medical-200 bg-surface-1 px-3 text-sm hover:border-accent hover:text-accent-text" @click="$emit('close')">
           <X class="h-4 w-4" aria-hidden="true" />关闭
@@ -52,13 +52,31 @@
         </div>
       </details>
     </div>
-  </div>
+  </dialog>
 </template>
 
 <script setup>
 import { ExternalLink, X } from 'lucide-vue-next';
+import { ref, watch } from 'vue';
 
+const props = defineProps({ open: Boolean });
 defineEmits(['close']);
+const guidePage = ref(null);
+watch(() => props.open, (open, _, onCleanup) => {
+  const page = guidePage.value;
+  if (open) {
+    if (!page.open) page.showModal();
+    page.scrollTop = 0;
+    page.classList.add('guide-visible');
+    return;
+  }
+  page.classList.remove('guide-visible');
+  const finish = () => { if (!props.open) page.close(); };
+  const exit = page.getAnimations().find(a => a.transitionProperty === 'transform');
+  if (!exit) return finish();
+  exit.onfinish = exit.oncancel = finish;
+  onCleanup(() => { exit.onfinish = exit.oncancel = null; });
+}, { flush: 'post' });
 
 const guide = [
   {
@@ -86,3 +104,23 @@ const credits = [
   { role: '功能贡献', name: 'WhEN', contact: 'QQ 3960003260' }
 ];
 </script>
+
+<style scoped>
+.guide-page {
+  position: fixed; inset: 0; margin: 0; border: 0;
+  width: 100vw; height: 100%; max-width: none; max-height: none;
+  padding: var(--inset-top) var(--inset-right) var(--inset-bottom) var(--inset-left);
+  overflow-y: auto; overscroll-behavior: contain;
+  transform: translateX(100%);
+  transition: transform 250ms var(--mp-exit);
+}
+.guide-page.guide-visible { transform: translateX(0); transition: transform 410ms cubic-bezier(.18,.76,.22,1); }
+@starting-style { .guide-page.guide-visible { transform: translateX(100%); } }
+.guide-page::backdrop { background: rgb(var(--scrim) / .32); opacity: 0; transition: opacity 240ms var(--mp-blend); }
+.guide-visible::backdrop { opacity: 1; }
+.guide-page[open] > div { animation: none; }
+.guide-visible section, .guide-visible details { animation: guide-reveal 360ms 80ms var(--mp-settle) backwards; }
+.guide-visible section:nth-of-type(2) { animation-delay: 120ms; }
+.guide-visible #sec-credits, .guide-visible details { animation-delay: 155ms; }
+@keyframes guide-reveal { from { opacity: 0; transform: translateX(28px); } }
+</style>
