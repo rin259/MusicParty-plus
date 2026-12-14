@@ -21,6 +21,7 @@ function start(event) {
   event.currentTarget.setPointerCapture(event.pointerId);
   pointerId = event.pointerId;
   dragging.value = true;
+  lens.value.sample(event);
 }
 function stretch(event) {
   if (event.pointerId === pointerId) lens.value.sample(event);

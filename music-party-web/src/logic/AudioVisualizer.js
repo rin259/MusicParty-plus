@@ -21,12 +21,12 @@ export const logFrequencyPosition = (position, minFrequency = 45, maxFrequency =
 );
 
 /**
- * AnalyserNode 默认 dB 窗：-100..-30 dB 映射到 0..255。
+ * AnalyserNode 使用 -100..-6 dB 映射到 0..255。
  * 还原线性幅度以真实反映物理声压动态（动态范围达 ~10 倍）。
  */
 // analyser 的 dB 窗必须与 audioGraph 里设置的一致，否则换算出来的线性幅度是错的
 const ANALYSER_MIN_DB = -100;
-const ANALYSER_MAX_DB = -6;
+export const ANALYSER_MAX_DB = -6;
 const BYTE_TO_AMP = (() => {
     const table = new Float32Array(256);
     for (let i = 0; i < 256; i++) {

@@ -9,6 +9,7 @@
 <script setup>
 import { onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import GlassLayer from './GlassLayer.vue';
+import { contact, driveLens } from '../../logic/lensMotion.js';
 
 const props = defineProps({ active: Boolean, press: Boolean, selected: Boolean, both: Boolean });
 const anchor = ref(null);
@@ -34,12 +35,13 @@ onMounted(() => {
   const button = anchor.value.parentElement;
   const on = (name, fn) => button.addEventListener(name, fn, { signal: events.signal, passive: true });
   on('pointerdown', e => {
-    if (e.button !== 0 || button.disabled) return;
+    if (!e.isPrimary || e.button !== 0 || button.disabled) return;
     held.value = true;
+    contact(button, e, 1, anchor.value);
     flash();
   });
   for (const event of ['pointerup', 'pointerleave', 'pointercancel', 'blur']) {
-    on(event, () => { held.value = false; });
+    on(event, () => { held.value = false; driveLens(anchor.value); });
   }
   on('click', e => { if (!e.detail) flash(); });
 });

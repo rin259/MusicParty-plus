@@ -23,6 +23,16 @@ async function checkBackdrop(card) {
   const start = await capture();
   await card.evaluate(el => { el.previousSibling.style.backgroundPosition = '5px'; });
   const moved = await capture();
+  const interactive = await card.evaluate(el => !el.classList.contains('chamfer-tl'));
+  if (interactive) {
+    await card.evaluate(el => {
+      const r = el.getBoundingClientRect();
+      el.dispatchEvent(new PointerEvent('pointerdown', { isPrimary:true, buttons:1, clientX:r.left+60, clientY:r.top+r.height/2 }));
+      el.style.setProperty('--contact-light', '0'); // measure refraction independently of highlights
+    });
+  }
+  const pressed = interactive ? await capture() : moved;
+  if (interactive) await card.dispatchEvent('pointercancel');
   const bend = await card.evaluate(el => {
     const bend = el.style.getPropertyValue('--mp-bend');
     el.style.setProperty('--mp-bend', 'none');
@@ -33,7 +43,7 @@ async function checkBackdrop(card) {
     el.previousSibling.remove();
     el.style.removeProperty('--glass-face');
     el.style.setProperty('--mp-bend', bend);
-    const [a,b,c] = await Promise.all(frames.map(async frame => {
+    const [a,b,c,d] = await Promise.all(frames.map(async frame => {
       const img = new Image();
       img.src = `data:image/png;base64,${frame}`;
       await img.decode();
@@ -51,8 +61,10 @@ async function checkBackdrop(card) {
     };
     // Fractional card widths can land a single sample on the same stripe.
     const rim = [0,1,2,3,4].reduce((sum,x) => sum + delta(b,c,x), 0) / 5;
-    return [delta(a,b,18), delta(b,c,18), rim];
-  }, { bend, frames: [start,moved,flat] });
+    const local = [40,41,42,43,44].reduce((sum,x) => sum + delta(b,d,x), 0) / 5;
+    return [delta(a,b,18), delta(b,c,18), rim, local, delta(b,d,150)];
+  }, { bend, frames: [start,moved,flat,pressed] });
+  if (interactive) assert.ok(differences[3] > 15 && differences[4] < 10, `local contact, stable far field: ${differences}`);
   assert.ok(differences[0] > 50 && differences[1] < 10 && differences[2] > 30, `live centre, stable centre, bent edge: ${differences}`);
 }
 
@@ -132,9 +144,33 @@ try {
       await page.mouse.down();
       await page.mouse.move(820, 440, { steps: 5 });
       await page.waitForSelector('#tutorial-chat canvas', { state: 'visible', timeout: 4000 });
+      await page.mouse.move(chat.x + 20, chat.y + 20);
       await page.mouse.up();
       await page.waitForSelector('#tutorial-chat canvas', { state: 'detached' });
       assert.equal(await page.locator('#tutorial-chat').getAttribute('aria-expanded'), 'false');
+      const levels = await page.evaluate(async () => {
+        const data = new Uint8Array(1024).fill(110);
+        data.fill(185,0,13); data.fill(150,13,107);
+        data[4] = 253; data[65] = 222; data[300] = 197;
+        const { AudioTelemetry } = await import('/src/logic/AudioTelemetry.js');
+        const meter = new AudioTelemetry();
+        const root = document.querySelector('[data-band]').parentElement.cloneNode(true);
+        meter.attach(root);
+        meter.setSpectrum({data,sampleRate:48000,fftSize:2048});
+        const start = meter.lastSpectrumAt;
+        meter.render(start + 100);
+        const levels = Array.from(root.querySelectorAll('[data-band]'), row => {
+          const value = selector => Number(row.querySelector(selector).style.transform.match(/[\d.]+/)[0]);
+          return [value('.telem-bar'),value('.telem-trail'),value('.telem-peak') / 100];
+        });
+        meter.render(start + 4000);
+        return { levels, released: Array.from(root.querySelectorAll('.telem-peak'), e => e.style.opacity) };
+      });
+      const bands = levels.levels;
+      assert.equal(bands.length, 3);
+      assert.ok(bands.every(([fill,trail,peak]) => fill > 0 && fill < trail && Math.abs(trail - peak) < .002), JSON.stringify(bands));
+      assert.ok(bands[0][2] > bands[1][2] && bands[1][2] > bands[2][2]);
+      assert.deepEqual(levels.released, ['0','0','0']);
     }
     const search = page.getByRole('button', { name: '添加歌曲', exact: true });
     await search.click();

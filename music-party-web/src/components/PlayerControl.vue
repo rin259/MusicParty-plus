@@ -497,6 +497,7 @@ const startSeek = (event) => {
   if (!nowPlaying.value || !player.connected || !event.isPrimary || event.button !== 0 || isSeeking.value) return;
   seekPointer = event.pointerId;
   isSeeking.value = true;
+  seekLens.value.sample(event);
   progressTrackRef.value?.setPointerCapture(event.pointerId);
   updateSeekPreview(event);
 };

@@ -12,6 +12,7 @@ button:has(> .mp-lens):enabled:active { scale:.965; transition:scale 80ms var(--
   color:rgb(var(--medical-700));
 }
 .mp-glass-readout .text-medical-500 { color:rgb(var(--medical-600)); }
+.mp-glass-readout:not(.chamfer-tl)[data-lens-ready] { pointer-events:auto; }
 [data-lens-ready]:is(.mp-glass-readout,button),
 :is(button,span):has(> .mp-cue[data-lens-ready]:not(.source-cue)) { background-color:transparent !important; }
 .mp-glass-readout.chamfer-tl[data-lens-ready] { clip-path:none; }
@@ -28,6 +29,20 @@ button:has(> .mp-lens):enabled:active { scale:.965; transition:scale 80ms var(--
   backdrop-filter:var(--mp-bend);
 }
 button[data-lens-ready] > svg { filter:drop-shadow(0 1px 1px rgb(0 0 0 / .55)); }
+[data-lens-ready]:not(.chamfer-tl)::after {
+  content:'';
+  position:absolute;
+  inset:0;
+  z-index:-1;
+  pointer-events:none;
+  border-radius:inherit;
+  background:radial-gradient(circle min(48px, 6rem) at var(--contact-x,50%) var(--contact-y,50%), rgb(255 255 255 / .32), transparent 75%);
+  opacity:var(--contact-light,0);
+  transition:opacity 145ms var(--mp-blend);
+}
+.mp-glass-readout:not(.chamfer-tl)[data-lens-ready]::after {
+  background:radial-gradient(circle 65px at var(--contact-x,50%) var(--contact-y,50%), rgb(var(--accent) / .19), transparent);
+}
 @media (forced-colors:active) {
   .mp-lens, [data-lens-ready]::before { display:none; }
   .mp-glass-readout { border:1px solid CanvasText; }

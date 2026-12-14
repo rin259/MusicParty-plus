@@ -10,31 +10,16 @@
 <script setup>
 import { onBeforeUnmount, ref, watch } from 'vue';
 import GlassLayer from './GlassLayer.vue';
+import { dragMotion } from '../../logic/lensMotion.js';
 
 const props = defineProps({ active: Boolean, volume: Boolean, position: String });
 const optic = ref(null);
-let lastX, lastTime, settle;
-
-// Stretch the rendered texture around the exact input position. The WebGL
-// surface keeps its original size even when the pointer changes direction.
-function sample({ clientX, timeStamp }) {
-  if (optic.value && lastTime != null) {
-    const velocity = (clientX - lastX) / Math.max(8, timeStamp - lastTime);
-    const stretch = Math.min(.14, Math.abs(velocity) * .09);
-    optic.value.style.transform = `scale(${1 + stretch}, ${1 - stretch * .5})`;
-    clearTimeout(settle);
-    settle = setTimeout(reset, 70);
-  }
-  lastX = clientX;
-  lastTime = timeStamp;
+const motion = dragMotion();
+function sample(event) {
+  motion.sample(event, optic.value, optic.value, props.volume);
 }
-function reset() {
-  clearTimeout(settle);
-  lastTime = null;
-  optic.value?.style.removeProperty('transform');
-}
-watch(() => props.active, reset);
-onBeforeUnmount(reset);
+watch(() => props.active, active => { if (!active) motion.reset(); });
+onBeforeUnmount(motion.reset);
 defineExpose({ sample });
 </script>
 
@@ -53,9 +38,10 @@ defineExpose({ sample });
   inset:0;
   isolation:isolate;
   border-radius:inherit;
-  transition:transform 165ms var(--mp-settle);
+  transform:var(--drag-shape, none);
+  transition:transform 210ms cubic-bezier(.2,1.4,.32,1);
 }
-.optic[style*="transform"] { transition:transform 55ms var(--mp-touch); }
+.optic[style*="--drag-shape"] { transition:transform 55ms var(--mp-touch); }
 .mp-seek-lens .optic:not([data-lens-ready]) { background:rgb(var(--surface-1)); }
 .mp-seek-lens::after {
   content:'';

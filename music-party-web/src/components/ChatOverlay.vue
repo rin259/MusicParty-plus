@@ -181,7 +181,7 @@
       @click="handleClick"
       :aria-label="chatStore.unreadCount > 0 ? `打开聊天，${chatStore.unreadCount} 条未读` : '打开聊天'"
       :aria-expanded="chatStore.isOpen"
-      :style="launcherStyle"
+      :style="{ left: `${x}px`, top: `${y}px` }"
       class="fixed left-0 top-0 z-[72] flex h-11 w-11 touch-none select-none items-center justify-center overflow-hidden rounded-sm border transition-[color,background-color,border-color,box-shadow,transform] cursor-move"
       :class="chatStore.unreadCount > 0
           ? 'bg-accent border-accent text-accent-fg shadow-[0_0_15px_rgb(var(--accent)/0.6)] scale-110'
@@ -199,6 +199,7 @@
 <script setup>
 import { computed, nextTick, onUnmounted, ref, watch } from 'vue';
 import GlassCue from './ui/GlassCue.vue';
+import { dragMotion } from '../logic/lensMotion.js';
 import { useChatStore } from '../stores/chat';
 import { usePlayerStore } from '../stores/player';
 import { useUserStore } from '../stores/user';
@@ -263,16 +264,26 @@ const clampToViewport = (pos) => {
 };
 
 const draggingLauncher = ref(false);
-const { x, y, style: launcherStyle } = useDraggable(launcherRef, {
+const motion = dragMotion();
+function endDrag() {
+  draggingLauncher.value = false;
+  motion.reset();
+}
+onUnmounted(motion.reset);
+const { x, y } = useDraggable(launcherRef, {
   initialValue: readPosition(),
   preventDefault: true,
   onMove(position, event) {
     clampToViewport(position);
     draggingLauncher.value = !!event.buttons && (draggingLauncher.value || Math.max(Math.abs(event.clientX - startDragPos.x), Math.abs(event.clientY - startDragPos.y)) > 5);
+    if (draggingLauncher.value) {
+      moved = true;
+      motion.sample(event, launcherRef.value, launcherRef.value.querySelector('.mp-cue'));
+    }
   },
-  onEnd() { draggingLauncher.value = false; }
+  onEnd: endDrag
 });
-useEventListener(window, ['pointercancel', 'blur'], () => { draggingLauncher.value = false; });
+useEventListener(window, ['pointercancel', 'blur'], endDrag);
 
 let saveTimer = 0;
 const persistPosition = () => {
@@ -290,13 +301,16 @@ watch([windowWidth, windowHeight], () => {
 
 // === 2. 点击与防误触 ===
 let startDragPos = { x: 0, y: 0 };
+let moved = false;
 const handlePointerDown = (e) => {
+  moved = false;
+  motion.sample(e);
   startDragPos = { x: e.clientX, y: e.clientY };
 };
 const handleClick = (e) => {
   const dx = Math.abs(e.clientX - startDragPos.x);
   const dy = Math.abs(e.clientY - startDragPos.y);
-  if (dx > 5 || dy > 5) return; // 位移过大视为拖拽
+  if (e.detail && (moved || dx > 5 || dy > 5)) return;
 
   if (userStore.isGuest) {
     userStore.setPostNameAction(() => {
@@ -548,6 +562,12 @@ onUnmounted(() => {
 </script>
 
 <style scoped>
+#tutorial-chat {
+  transform: var(--drag-shape, scale(var(--tw-scale-x), var(--tw-scale-y)));
+  transition-timing-function: cubic-bezier(.18,1.45,.32,1);
+  transition-duration: 240ms;
+}
+#tutorial-chat[style*="--drag-shape"] { transition: transform 60ms var(--mp-touch); }
 .chat-scroll::-webkit-scrollbar {
   width: 4px;
 }

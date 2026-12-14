@@ -1,5 +1,6 @@
 // Vue host adapter. The upstream MIT engine is unmodified, pinned in vendor/liquid-glass.
 import { DESIGN_HEIGHT, getGlassEngine, SPRINGS, stepSpring, surfaceColorOf } from '../vendor/liquid-glass/engine.ts';
+import { bindLens, contact, driveLens } from './lensMotion.js';
 
 const mounted = new Map();
 const resize = new ResizeObserver(entries => {
@@ -15,6 +16,22 @@ const theme = new MutationObserver(() => {
 // Distort the composited pixels behind the WebGL material. The map describes
 // the bevel, never the scene. It changes only when the glass changes size.
 let nextId = 0;
+// A reusable radial normal field. Transparent perimeter blends into the bevel.
+let pressureMap;
+function pressureTexture() {
+  if (pressureMap) return pressureMap;
+  const canvas = document.createElement('canvas');
+  canvas.width = canvas.height = 64;
+  const ctx = canvas.getContext('2d');
+  const pixels = ctx.createImageData(64, 64);
+  for (let i = 0; i < 4096; i++) {
+    const x = (i % 64 - 31.5) / 32, y = (Math.floor(i / 64) - 31.5) / 32;
+    pixels.data.set([128 - 180*x, 128 - 180*y, 0, 255 * Math.max(0, 1 - x*x - y*y) ** 2], i * 4);
+  }
+  ctx.putImageData(pixels, 0, 0);
+  pressureMap = canvas.toDataURL();
+  return pressureMap;
+}
 function liveOptics(host) {
   const ns = 'http://www.w3.org/2000/svg';
   const svg = document.createElementNS(ns, 'svg');
@@ -25,12 +42,34 @@ function liveOptics(host) {
   svg.setAttribute('aria-hidden', 'true');
   svg.innerHTML = `<filter id="${id}" x="0" y="0" width="100%" height="100%" color-interpolation-filters="sRGB">
     <feImage width="100%" height="100%" preserveAspectRatio="none" result="map"/>
-    <feDisplacementMap in="SourceGraphic" in2="map" xChannelSelector="R" yChannelSelector="G"/>
+    <feImage x="-200" width="1" height="1" result="contact"/>
+    <feComposite in="contact" in2="map" operator="over" result="field"/>
+    <feDisplacementMap in="SourceGraphic" in2="field" xChannelSelector="R" yChannelSelector="G"/>
   </filter>`;
   document.body.appendChild(svg);
   const image = svg.querySelector('feImage');
   const displacement = svg.querySelector('feDisplacementMap');
-  let size;
+  const spot = svg.querySelector('[result="contact"]');
+  spot.setAttribute('href', pressureTexture());
+  let size, width, height, scale, sample = [0, .5, .5];
+  function bend(force, x, y) {
+    sample = [force, x, y];
+    if (!size) return;
+    if (!host.classList.contains('chamfer-tl')) {
+      if (force) {
+        host.style.setProperty('--contact-x', `${x * 100}%`);
+        host.style.setProperty('--contact-y', `${y * 100}%`);
+      }
+      host.style.setProperty('--contact-light', String(force));
+    }
+    const diameter = Math.min(96, Math.max(width, height) * 1.3) * Math.sqrt(force);
+    spot.setAttribute('width', String(diameter || 1));
+    spot.setAttribute('height', String(diameter || 1));
+    spot.setAttribute('x', String(force ? width*x - diameter/2 : -200));
+    spot.setAttribute('y', String(height*y - diameter/2));
+    displacement.setAttribute('scale', String(scale * (1 + force * .72)));
+  }
+  const unbind = bindLens(host, bend);
   return {
     update(w, h, radius) {
       const key = `${w}:${h}:${radius}`;
@@ -60,13 +99,18 @@ function liveOptics(host) {
         }
       }
       ctx.putImageData(pixels, 0, 0);
-      displacement.setAttribute('scale', String(depth * .92));
+      width = w; height = h; scale = depth * .92;
+      bend(...sample);
       image.setAttribute('width', String(w));
       image.setAttribute('height', String(h));
       image.setAttribute('href', map.toDataURL());
       host.style.setProperty('--mp-bend', `url(#${id})`);
     },
-    remove() { svg.remove(); host.style.removeProperty('--mp-bend'); }
+    remove() {
+      unbind();
+      svg.remove();
+      for (const prop of ['--mp-bend','--contact-x','--contact-y','--contact-light']) host.style.removeProperty(prop);
+    }
   };
 }
 
@@ -121,12 +165,25 @@ export function mountLens(host, canvas, { seek, card, cue } = {}, onReady) {
   if (view.button) {
     const on = (name, fn) => host.addEventListener(name, fn, { signal: events.signal, passive: true });
     on('pointerenter', e => { hover = e.pointerType !== 'touch'; refresh(); });
-    on('pointerdown', () => { pressed = true; refresh(); });
-    on('pointerleave', () => { hover = pressed = false; engine.wake(); });
+    on('pointerdown', e => {
+      if (!e.isPrimary || e.button || host.disabled) return;
+      pressed = true; contact(host, e, 1); refresh();
+    });
+    on('pointerleave', () => { hover = pressed = false; driveLens(host); engine.wake(); });
     for (const name of ['pointerup', 'pointercancel', 'lostpointercapture', 'blur']) {
-      on(name, () => { pressed = false; engine.wake(); });
+      on(name, () => { pressed = false; driveLens(host); engine.wake(); });
     }
     on('transitionend', e => { if (e.target === host && e.propertyName === 'background-color') refresh(); });
+  }
+  if (card && !host.classList.contains('chamfer-tl')) {
+    const track = e => {
+      if (!view.visible || !e.isPrimary) return;
+      contact(host, e, e.buttons ? .85 : .48);
+    };
+    for (const name of ['pointerenter','pointermove','pointerdown','pointerup','pointercancel','pointerleave']) {
+      host.addEventListener(name, name === 'pointerleave' || name === 'pointercancel' || name === 'pointerup'
+        ? () => driveLens(host) : track, { signal: events.signal, passive: true });
+    }
   }
   const state = new MutationObserver(refresh);
   state.observe(host, { attributes: true, attributeFilter: ['class', 'disabled', 'aria-pressed'] });
@@ -134,7 +191,10 @@ export function mountLens(host, canvas, { seek, card, cue } = {}, onReady) {
   mounted.set(host, { refresh, show(visible) {
     view.visible = visible;
     if (visible) refresh();
-    else hover = pressed = false;
+    else {
+      hover = pressed = false;
+      if (view.button || (card && !host.classList.contains('chamfer-tl'))) driveLens(host);
+    }
   } });
   resize.observe(host);
   visibility.observe(host);
