@@ -80,6 +80,8 @@ try {
     return {
       overflow: dialog.scrollWidth - dialog.clientWidth,
       separator: getComputedStyle(active).borderInlineStartColor,
+      underlineWidth: parseFloat(getComputedStyle(active, '::after').width),
+      activeWidth: active.clientWidth,
       neutralSeparator: getComputedStyle(ranges[2]).borderInlineStartColor,
       tapWidths: [...ranges, ...dialog.querySelectorAll('.account-trend button')].map(button => button.getBoundingClientRect().width),
       metricsFit: [...dialog.querySelectorAll('.account-metrics dd')].every(value => value.scrollWidth <= value.clientWidth + 1)
@@ -87,6 +89,7 @@ try {
   });
   assert.ok(profileLayout.overflow <= 1 && profileLayout.metricsFit, JSON.stringify(profileLayout));
   assert.equal(profileLayout.separator, profileLayout.neutralSeparator);
+  assert.ok(Math.abs(profileLayout.underlineWidth - profileLayout.activeWidth) < 1);
   assert.ok(profileLayout.tapWidths.every(width => width >= 44));
   await mobile.unroute('**/api/account/listening?**');
 

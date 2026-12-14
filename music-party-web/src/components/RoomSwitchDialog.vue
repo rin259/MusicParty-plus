@@ -34,7 +34,7 @@
         </div>
       </header>
 
-      <div class="mp-scroll min-h-0 overflow-y-auto overscroll-contain p-4 sm:p-5">
+      <div v-change.fade="pendingRoom" class="mp-scroll min-h-0 overflow-y-auto overscroll-contain p-4 sm:p-5">
         <p v-if="roomStore.error || passwordError" role="alert" class="mb-3 border border-danger/40 bg-danger-bg px-3 py-2 text-xs text-danger">
           {{ passwordError || roomStore.error }}
         </p>
@@ -80,6 +80,7 @@
 </template>
 
 <script setup>
+import { vChange } from '../logic/interfaceMotion.js';
 import { nextTick, onBeforeUnmount, onMounted, ref } from 'vue';
 import { Home, RefreshCw, X } from 'lucide-vue-next';
 import { useRoomStore } from '../stores/room';

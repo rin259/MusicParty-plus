@@ -1,6 +1,7 @@
 <!-- src/components/layout/MainLayout.vue -->
 <script setup>
 import VolumeSlider from '../ui/VolumeSlider.vue';
+import { disableLeavingPanel, vChange } from '../../logic/interfaceMotion.js';
 import { computed, nextTick, ref, onMounted, onUnmounted, watch } from 'vue';
 import { ChevronDown, Search, Users, UserRound, ListMusic, Ellipsis, Maximize2, Volume2, Activity, Share2, MessageSquare, Mail, BellRing, Palette, Image as ImageIcon, CircleHelp, Play, Pause, Lock } from 'lucide-vue-next';
 import UserList from '../UserList.vue';
@@ -188,11 +189,13 @@ watch(() => wallpaper.active, () => {
 const handleSearchClick = () => {
   emit('search');
 }
+
 </script>
 
 <template>
   <div
       ref="layout"
+      v-change.readout="roomStore.roomId"
       class="flex h-full min-h-0 w-full flex-col relative overflow-hidden bg-medical-50"
       :class="{ 'wallpaper-layout': wallpaper.active }"
       :style="wallpaper.active ? offsets : undefined"
@@ -383,13 +386,13 @@ const handleSearchClick = () => {
         <QueueList />
       </aside>
 
-      <Transition name="slide-fade">
+      <Transition name="slide-fade" @before-leave="disableLeavingPanel">
         <div v-if="mobileQueueOpen" class="xl:hidden absolute inset-0 bg-surface-1 z-30 overflow-y-auto">
           <QueueList dismissible @close="mobileQueueOpen = false" />
         </div>
       </Transition>
 
-      <Transition name="slide-fade">
+      <Transition name="slide-fade" @before-leave="disableLeavingPanel">
         <div v-if="mobileUserOpen" class="xl:hidden absolute inset-0 bg-medical-50 z-30 overflow-y-auto">
           <UserList dismissible @close="mobileUserOpen = false" />
         </div>
@@ -618,6 +621,8 @@ const handleSearchClick = () => {
 }
 
 .slide-fade-enter-active { transition: transform 280ms var(--mp-settle), opacity 190ms var(--mp-settle); }
-.slide-fade-leave-active { transition: transform 190ms var(--mp-exit), opacity 170ms var(--mp-blend); pointer-events: none; }
-.slide-fade-enter-from, .slide-fade-leave-to { transform: translateY(18px); opacity: 0; }
+.slide-fade-leave-active { transition: opacity 190ms var(--mp-blend); }
+.slide-fade-leave-active > * { transition: transform 190ms var(--mp-exit); }
+.slide-fade-enter-from, .slide-fade-leave-to > * { transform: translateY(18px); }
+.slide-fade-enter-from, .slide-fade-leave-to { opacity: 0; }
 </style>

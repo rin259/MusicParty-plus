@@ -129,6 +129,7 @@
     </NavigationPanel>
 
     <!-- 房主编辑房间 -->
+    <Transition name="mp-overlay" @before-leave="disableLeavingPanel">
     <div v-if="editTarget" class="fixed inset-x-0 top-[var(--inset-top)] bottom-[var(--inset-bottom)] z-[150] flex items-center justify-center bg-scrim/80 p-4">
       <div ref="editDialog" @keydown.esc.stop="editTarget = null" role="dialog" aria-modal="true" aria-labelledby="room-edit-title" class="w-[calc(100vw-2rem)] max-w-sm max-h-[calc(100dvh-2rem)] overflow-y-auto border border-medical-200 bg-surface-1 p-6 shadow-2xl chamfer-br mp-scroll">
         <h2 id="room-edit-title" class="m-0 text-xl font-bold tracking-tighter text-medical-900">ROOM SETTINGS</h2>
@@ -166,7 +167,9 @@
       </div>
     </div>
 
+    </Transition>
     <!-- 房主关闭房间确认 -->
+    <Transition name="mp-overlay" @before-leave="disableLeavingPanel">
     <div v-if="deleteTarget" class="fixed inset-x-0 top-[var(--inset-top)] bottom-[var(--inset-bottom)] z-[150] flex items-center justify-center bg-scrim/80 p-4">
       <div ref="deleteDialog" @keydown.esc.stop="deleteTarget = null" role="dialog" aria-modal="true" aria-labelledby="room-delete-title" class="w-[calc(100vw-2rem)] max-w-sm max-h-full overflow-y-auto border border-medical-200 bg-surface-1 p-6 shadow-2xl chamfer-br">
         <h2 id="room-delete-title" class="m-0 text-xl font-bold tracking-tighter text-medical-900">CLOSE ROOM</h2>
@@ -188,7 +191,9 @@
       </div>
     </div>
 
+    </Transition>
     <!-- 密码弹层 -->
+    <Transition name="mp-overlay" @before-leave="disableLeavingPanel">
     <div v-if="pendingRoom" class="fixed inset-x-0 top-[var(--inset-top)] bottom-[var(--inset-bottom)] z-[140] flex items-center justify-center bg-scrim/80 p-4">
       <div ref="passwordDialog" @keydown.esc.stop="cancelPassword" role="dialog" aria-modal="true" aria-labelledby="room-pass-title" class="w-[calc(100vw-2rem)] max-w-sm max-h-[calc(100dvh-2rem)] overflow-y-auto border border-medical-200 bg-surface-1 p-6 shadow-2xl chamfer-br mp-scroll">
         <h2 id="room-pass-title" class="m-0 text-xl font-bold tracking-tighter text-medical-900">ROOM LOCKED</h2>
@@ -213,6 +218,7 @@
         </div>
       </div>
     </div>
+    </Transition>
   </div>
 </template>
 
@@ -228,6 +234,7 @@
 </style>
 
 <script setup>
+import { disableLeavingPanel } from '../logic/interfaceMotion.js';
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue';
 import { ArrowRight, Plus, RefreshCw, Palette, CircleHelp, UserRound, Ellipsis } from 'lucide-vue-next';
 import NavigationPanel from './layout/NavigationPanel.vue';

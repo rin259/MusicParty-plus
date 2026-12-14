@@ -1,23 +1,33 @@
 <template>
   <Teleport to="body">
+    <!-- Leave the hit area in place until the closing panel is gone. -->
+    <Transition leave-active-class="transition-opacity duration-150" leave-to-class="opacity-0">
+      <div
+          v-if="isModal && chatStore.isOpen"
+          aria-hidden="true"
+          class="fixed inset-0 z-[76]"
+          @click="chatStore.isOpen = false"
+      ></div>
+    </Transition>
     <Transition
         enter-active-class="transition-[transform,opacity] duration-[240ms] ease-out"
         enter-from-class="opacity-0 scale-[.98]"
         enter-to-class="opacity-100 scale-100"
-        leave-active-class="transition-[transform,opacity] duration-150 ease-in"
+        leave-active-class="pointer-events-none transition-[transform,opacity] duration-150 ease-in"
         leave-from-class="opacity-100 scale-100"
         leave-to-class="opacity-0 scale-[.98]"
+        @before-leave="panel => { panel.inert = true }"
         @after-enter="() => scrollToBottom(true)"
     >
       <div
           v-if="chatStore.isOpen"
           ref="panelRef"
           role="dialog"
-          :aria-modal="isMobile ? 'true' : 'false'"
+          :aria-modal="isModal"
           aria-label="聊天窗口"
           tabindex="-1"
-          class="fixed z-[72] flex flex-col overflow-hidden border border-medical-200 bg-surface-1 shadow-2xl chamfer-br outline-none"
-          :class="isMobile ? '' : 'w-[340px]'"
+          class="fixed flex flex-col overflow-hidden border border-medical-200 bg-surface-1 shadow-2xl chamfer-br outline-none"
+          :class="[isModal ? 'z-[76]' : 'z-[72]', { 'w-[340px]': !isMobile }]"
           :style="panelStyle"
       >
         <!-- Header（面板不再拖拽；拖拽只发生在 launcher 上） -->
@@ -50,6 +60,7 @@
         <!-- 3. Messages List -->
         <div
             ref="msgListRef"
+            v-change.fade="activeTab"
             @scroll.passive="handleScroll"
             class="flex-1 min-h-0 overflow-y-auto overscroll-contain p-3 space-y-4 bg-medical-50 chat-scroll mp-scroll"
             aria-live="polite"
@@ -197,6 +208,7 @@
 
 
 <script setup>
+import { vChange } from '../logic/interfaceMotion.js';
 import { computed, nextTick, onUnmounted, ref, watch } from 'vue';
 import GlassCue from './ui/GlassCue.vue';
 import { dragMotion } from '../logic/lensMotion.js';
@@ -206,7 +218,7 @@ import { useUserStore } from '../stores/user';
 import { useUiStore } from '../stores/ui';
 import { useWallpaperStore } from '../stores/wallpaper.js';
 import { useToast } from '../composables/useToast';
-import { useDraggable, useEventListener, useWindowSize } from '@vueuse/core';
+import { useDraggable, useEventListener, useMediaQuery, useWindowSize } from '@vueuse/core';
 import { autoUpdate, flip, offset, shift, size, useFloating } from '@floating-ui/vue';
 import { ChevronDown, MessageSquare, Send, Terminal, X, Zap } from 'lucide-vue-next';
 import SignalRail from './SignalRail.vue';
@@ -226,12 +238,14 @@ const vv = useVisualViewport();
 
 // 新增: 创建一个计算属性来判断是否为移动端
 const isMobile = computed(() => windowWidth.value < 768);
+const coarsePointer = useMediaQuery('(pointer: coarse)');
+const isModal = computed(() => isMobile.value || coarsePointer.value);
 
 const inputContent = ref('');
 const msgListRef = ref(null);
 const launcherRef = ref(null);
 const panelRef = ref(null);
-useFocusTrap(computed(() => isMobile.value && chatStore.isOpen), panelRef);
+useFocusTrap(computed(() => isModal.value && chatStore.isOpen), panelRef);
 
 const activeTab = ref('CHAT'); // 'CHAT' | 'SYSTEM'
 
@@ -381,7 +395,7 @@ const panelStyle = computed(() => {
 
 // === 4. 焦点与外部点击 ===
 watch(() => chatStore.isOpen, async (open) => {
-  if (isMobile.value) return;
+  if (isModal.value) return;
   await nextTick();
   if (open) {
     panelRef.value?.focus({ preventScroll: true });
@@ -391,7 +405,7 @@ watch(() => chatStore.isOpen, async (open) => {
 });
 
 useEventListener(document, 'pointerdown', (event) => {
-  if (!chatStore.isOpen) return;
+  if (isModal.value || !chatStore.isOpen) return;
   const target = event.target;
   if (panelRef.value?.contains(target) || launcherRef.value?.contains(target) || target.closest('#tutorial-chat-mobile')) return;
   chatStore.toggleChat();

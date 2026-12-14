@@ -33,7 +33,9 @@ try {
         const context = await browser.newContext({
             userAgent: MOBILE_UA,
             viewport: { width: 390, height: 844 },
-            colorScheme: 'dark'
+            colorScheme: 'dark',
+            hasTouch: true,
+            isMobile: true
         });
         await context.route('https://fonts.googleapis.com/**', route => route.abort());
         await context.route('https://fonts.gstatic.com/**', route => route.abort());
@@ -85,6 +87,43 @@ try {
         assert.equal((await page.locator('[data-portrait-volume] span').textContent())?.trim(), '0%');
         await page.locator('[data-portrait-volume] button').click();
         assert.equal((await page.locator('[data-portrait-volume] span').textContent())?.trim(), '80%');
+
+        // A tap outside mobile chat dismisses it without also toggling playback.
+        const playback = page.getByRole('button', { name: /^(播放|暂停)$/ });
+        const playbackLabel = await playback.getAttribute('aria-label');
+        await page.getByRole('button', { name: '聊天', exact: true }).tap();
+        const chat = page.getByRole('dialog', { name: '聊天窗口' });
+        await chat.waitFor();
+        const playBox = await playback.boundingBox();
+        const playX = playBox.x + playBox.width / 2;
+        const playY = playBox.y + playBox.height / 2;
+        await page.touchscreen.tap(playX, playY);
+        await chat.waitFor({ state: 'detached' });
+        assert.equal(await playback.getAttribute('aria-label'), playbackLabel);
+        await page.touchscreen.tap(playX, playY);
+        await page.getByRole('button', { name: playbackLabel === '暂停' ? '播放' : '暂停', exact: true }).waitFor();
+
+        // The search scrim keeps covering the player while its controls leave.
+        await page.getByRole('button', { name: '添加歌曲', exact: true }).tap();
+        const search = page.getByRole('dialog', { name: '添加歌曲' });
+        await search.getByRole('button', { name: '关闭搜索' }).tap();
+        const searchExit = await page.locator('.search-leave-active').evaluate((overlay, { x, y }) => ({
+            controlsInert: overlay.firstElementChild.inert,
+            interceptsTap: document.elementFromPoint(x, y) === overlay
+        }), { x: playX, y: playY });
+        assert.deepEqual(searchExit, { controlsInert: true, interceptsTap: true });
+        await page.locator('.search-sheet').waitFor({ state: 'detached' });
+
+        await page.getByRole('button', { name: '打开队列' }).tap();
+        await page.getByRole('button', { name: '关闭播放队列' }).tap();
+        const queueExit = await page.locator('.slide-fade-leave-active').evaluate(overlay => {
+            const bounds = overlay.getBoundingClientRect();
+            return {
+                controlsInert: overlay.firstElementChild.inert,
+                coversTopEdge: document.elementFromPoint(bounds.left + bounds.width / 2, bounds.top + 1) === overlay
+            };
+        });
+        assert.deepEqual(queueExit, { controlsInert: true, coversTopEdge: true });
 
         assert.deepEqual(errors, []);
         await context.close();

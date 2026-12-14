@@ -1,5 +1,5 @@
 <template>
-  <Transition name="search">
+  <Transition name="search" @before-leave="overlay => { overlay.firstElementChild.inert = true }">
   <div v-if="isOpen" class="fixed inset-x-0 top-[var(--inset-top)] bottom-[var(--inset-bottom)] z-[80] bg-scrim/80 flex items-end md:items-center justify-center p-0 md:p-4">
     <div
         ref="dialogRef"
@@ -212,7 +212,7 @@
             <span :key="listMode" class="mp-lock font-bold text-sm text-medical-800">{{ albumSearchMode ? 'ALBUM SEARCH' : (listMode === 'search' ? 'SEARCH RESULTS' : 'PLAYLIST DETAILS') }}</span>
           </div>
 
-          <div ref="contentScrollRef" @scroll="onContentScroll" class="flex-1 overflow-y-auto p-2 md:p-4">
+          <div ref="contentScrollRef" v-change.fade="`${platform}:${listMode}:${currentPlaylistId}:${currentAlbumId}:${lastQuery}`" @scroll="onContentScroll" class="flex-1 overflow-y-auto p-2 md:p-4">
             <div v-if="loading && songs.length === 0 && albums.length === 0" class="py-10 text-center font-mono text-[10px] tracking-[0.14em]">
               <div class="flex items-center justify-center gap-1.5 text-accent-text">
                 <SignalRail active />
@@ -370,6 +370,7 @@
 </template>
 
 <script setup>
+import { vChange } from '../logic/interfaceMotion.js';
 import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue';
 import { usePlayerStore } from '../stores/player';
 import { useUserStore } from '../stores/user';
@@ -1032,7 +1033,7 @@ watch(() => props.isOpen, async (val) => {
 
 
 .search-enter-active { transition: opacity 280ms var(--mp-settle); }
-.search-leave-active { transition: opacity 165ms var(--mp-blend); pointer-events: none; }
+.search-leave-active { transition: opacity 165ms var(--mp-blend); }
 .search-enter-active .search-sheet { transition: transform 280ms var(--mp-settle); }
 .search-leave-active .search-sheet { transition: transform 165ms var(--mp-exit); }
 .search-enter-from, .search-leave-to { opacity: 0; }

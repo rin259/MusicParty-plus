@@ -18,7 +18,7 @@
         <button type="button" class="account-button" @click="savedRecovery">已保存</button>
       </div>
 
-      <form v-if="!account.profile" class="grid gap-3" @submit.prevent="signIn">
+      <form v-if="!account.profile" v-change="mode" class="grid gap-3" @submit.prevent="signIn">
         <label class="account-label">账号名<input v-model="username" autocomplete="username" autocapitalize="none" spellcheck="false" minlength="3" maxlength="32" required /></label>
         <label v-if="mode === 'register'" class="account-label">显示昵称<input v-model="name" autocomplete="nickname" maxlength="32" /></label>
         <label v-if="mode === 'recover'" class="account-label">恢复码<input v-model.trim="code" autocomplete="off" autocapitalize="none" maxlength="32" required /></label>
@@ -41,12 +41,12 @@
           <button v-for="item in tabs" :key="item.key" type="button" :aria-current="tab === item.key ? 'page' : undefined" @click="tab = item.key">{{ item.label }}</button>
         </nav>
 
-        <div v-if="tab === 'listening'" class="space-y-4">
+        <div v-if="tab === 'listening'" class="mp-content-in space-y-4" style="--mp-origin: -8px 0">
           <div class="account-period" role="group" aria-label="统计范围">
             <button v-for="range in ranges" :key="range.days" type="button" :aria-pressed="days === range.days && !date" @click="days = range.days; date = ''">{{ range.label }}</button>
           </div>
            <div class="divide-y divide-medical-200 border-y border-medical-200" :aria-busy="loading">
-             <dl class="account-metrics">
+             <dl v-change.readout="summary" class="account-metrics">
                <div><dt>聆听时长</dt><dd class="text-accent-text">{{ summary ? duration(summary.milliseconds) : '—' }}</dd></div>
                <div><dt>有效播放</dt><dd>{{ summary ? summary.plays.toLocaleString() : '—' }}</dd></div>
                <div><dt>不同歌曲</dt><dd>{{ summary ? summary.tracks.toLocaleString() : '—' }}</dd></div>
@@ -67,7 +67,7 @@
            </section>
           <div v-if="summary?.songs.length" class="space-y-2">
              <div class="flex flex-wrap items-center justify-between gap-2"><h3 class="text-sm font-bold">排行榜</h3><select v-model="order" class="account-input" aria-label="排行榜排序"><option value="time">按时长</option><option value="count">按次数</option></select></div>
-             <div class="account-ranks grid gap-3">
+              <div v-change="order" class="account-ranks grid gap-3">
               <section v-for="rank in ranks" :key="rank.label" class="min-w-0 border-t border-medical-200 py-2">
                  <h4 class="text-xs font-bold text-medical-700">{{ rank.label }}</h4>
                  <button v-for="(item, index) in rank.rows" :key="index" type="button" class="account-rank-row text-left text-sm hover:text-accent-text" @click="queryDraft = item.label; searchHistory()">
@@ -110,7 +110,7 @@
           </div>
         </div>
 
-        <div v-else-if="tab === 'devices'" class="space-y-3">
+        <div v-else-if="tab === 'devices'" class="mp-content-in space-y-3">
           <p class="text-sm text-medical-600">每台设备独立登录。关闭另一台设备的会话后，它可以继续以游客身份听歌。</p>
           <ul class="divide-y divide-medical-200">
             <li v-for="device in devices" :key="device.id" class="flex items-center justify-between gap-2 py-2">
@@ -121,7 +121,7 @@
           <button v-if="devices.some(item => !item.current)" type="button" class="account-button" :disabled="busy" @click="revoke('others')">退出其他设备</button>
         </div>
 
-        <div v-else class="space-y-5">
+        <div v-else class="mp-content-in space-y-5">
           <form class="space-y-2" @submit.prevent="rename">
             <label class="account-label">显示昵称<input v-model="name" autocomplete="nickname" maxlength="32" required /></label>
             <button class="account-button" :disabled="busy">保存昵称</button>
@@ -150,6 +150,7 @@
 </template>
 
 <script setup>
+import { vChange } from '../logic/interfaceMotion.js';
 import { computed, onBeforeUnmount, ref, watch } from 'vue';
 import { ListPlus, Search, Trash2, X } from 'lucide-vue-next';
 import client from '../api/client';
@@ -430,28 +431,39 @@ onBeforeUnmount(() => historyRequest?.abort());
   line-height: 1.25;
   overflow-wrap: anywhere;
 }
-.account-period button { font-size: .75rem; }
+.account-period button { font-size: .75rem; font-variant-numeric: tabular-nums; }
 .account-period button + button { border-inline-start: 1px solid rgb(var(--medical-200)); }
 .account-period button:hover, .account-tabs button:hover, .account-trend button:hover { background: rgb(var(--medical-100)); }
 .account-period button[aria-pressed='true'], .account-tabs button[aria-current], .account-trend button[aria-pressed='true'] {
   color: rgb(var(--accent-text));
   background: rgb(var(--accent) / .05);
 }
-.account-period button[aria-pressed='true']::after, .account-tabs button[aria-current]::after {
+.account-period button::after, .account-tabs button::after {
   content: '';
   position: absolute;
-  inset: auto .3rem 0;
+  inset: auto 0 0;
   border-bottom: 2px solid currentColor;
+  transform: scaleX(0);
+  opacity: 0;
+  transition: transform 190ms var(--mp-settle), opacity 125ms var(--mp-blend);
   pointer-events: none;
 }
+.account-period button[aria-pressed='true']::after, .account-tabs button[aria-current]::after {
+  transform: scaleX(1);
+  opacity: 1;
+}
+.account-body > [role='group'], .account-history-row, .account-trend button { animation: mp-panel-in 195ms var(--mp-settle); }
 .account-panel :is(button, a, input, select):focus-visible { outline-offset: -3px; }
+.account-panel :is(.account-period, .account-tabs) button:focus-visible { outline-offset: -5px; }
 .account-metrics { display: grid; }
 .account-metrics > div { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.65fr); align-items: baseline; gap: .5rem; min-width: 0; padding: .55rem .1rem; }
 .account-metrics > div + div { border-block-start: 1px solid rgb(var(--medical-200)); }
 .account-metrics dt { color: rgb(var(--medical-600)); font-size: .75rem; }
 .account-metrics dd { margin: 0; text-align: end; overflow-wrap: anywhere; font-weight: 700; font-variant-numeric: tabular-nums; line-height: 1.25; }
-.account-trend { display: flex; gap: .125rem; overflow-x: auto; overscroll-behavior-inline: contain; }
-.account-trend button { display: flex; flex: 1 0 2.75rem; flex-direction: column; align-items: center; justify-content: end; gap: .25rem; min-height: 4.25rem; padding: .3rem .2rem; }
+.account-trend { display: flex; overflow-x: auto; overscroll-behavior-inline: contain; scroll-snap-type: x proximity; }
+.account-trend button { display: flex; flex: 1 0 max(2.75rem, 20%); scroll-snap-align: start; flex-direction: column; align-items: center; justify-content: end; gap: .25rem; min-height: 4.25rem; padding: .3rem .2rem; }
+@container account-body (min-width: 19.5rem) { .account-trend button { flex-basis: calc(100% / 7); } }
+@container account-body (min-width: 28rem) { .account-trend button { flex-basis: 10%; } }
 .account-filters { display: grid; gap: .5rem; }
 .account-rank-row { display: grid; grid-template-columns: minmax(0, 1fr) fit-content(50%); align-items: center; width: 100%; min-height: 2.75rem; gap: .5rem; }
 .account-history-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; column-gap: .375rem; row-gap: .25rem; }

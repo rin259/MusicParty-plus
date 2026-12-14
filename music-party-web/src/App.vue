@@ -66,6 +66,7 @@
 import { onMounted, onUnmounted, ref, watch, nextTick } from 'vue';
 import { VolumeX } from 'lucide-vue-next';
 import { useEventListener, useMediaQuery } from '@vueuse/core';
+import { acknowledgeAction } from './logic/interfaceMotion.js';
 import { usePlayerStore } from './stores/player';
 import { useUserStore } from './stores/user';
 import { useUiStore } from './stores/ui';
@@ -116,6 +117,7 @@ const roomStore = useRoomStore();
 const appearanceStore = useAppearanceStore();
 const wallpaper = useWallpaperStore();
 const account = useAccountStore();
+useEventListener(document, 'click', acknowledgeAction, { capture: true });
 const refreshAccount = () => account.refresh().catch(() => {});
 onMounted(refreshAccount);
 useEventListener(window, 'pageshow', refreshAccount);
