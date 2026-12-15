@@ -13,26 +13,33 @@ import androidx.core.app.ServiceCompat
  */
 class MediaPlaybackService : Service() {
 
-    override fun onCreate() {
-        super.onCreate()
-        MediaSessionManager.init(this)
-        ServiceCompat.startForeground(this, MediaSessionManager.NOTIF_ID,
-            MediaSessionManager.currentNotification(),
-            ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK)
-    }
+    private var foreground = false
 
-    override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int = START_NOT_STICKY
+    override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        val action = intent?.action
+        val hasTrack = MediaSessionManager.hasTrack()
+        if (hasTrack && !foreground) {
+            ServiceCompat.startForeground(this, MediaSessionManager.NOTIF_ID,
+                MediaSessionManager.currentNotification(),
+                ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK)
+            foreground = true
+            MediaSessionManager.setForeground(true)
+        }
+        if (!hasTrack) stopSelf(startId)
+        else if (action != null) MediaSessionManager.control(action)
+        return START_NOT_STICKY
+    }
     override fun onBind(intent: Intent?): IBinder? = null
 
     override fun onDestroy() {
-        MediaSessionManager.destroy()
+        MediaSessionManager.setForeground(false)
         ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_REMOVE)
         super.onDestroy()
     }
 
     /**
      * 划掉最近任务：进程会被前台服务保活，WebView 里的音频也不会自己停，
-     * 所以这里显式释放播放器并结束服务（stopSelf 之后 START_STICKY 不会把它拉回来）。
+     * 所以这里显式释放播放器并结束服务。
      */
     override fun onTaskRemoved(rootIntent: Intent?) {
         MusicBridge.release()

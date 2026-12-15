@@ -20,7 +20,7 @@ android {
         versionName = (project.findProperty("versionName") as String?) ?: "1.0.0"
 
         // 预置的默认服务器，用户仍可在 App 内改成任意地址
-        buildConfigField("String", "DEFAULT_SERVER", "\"https://ajdgsu.site:50820\"")
+        buildConfigField("String", "DEFAULT_SERVER", "\"https://ajdgsu.online:50820\"")
     }
 
     testOptions {

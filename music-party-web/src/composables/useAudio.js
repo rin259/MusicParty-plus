@@ -3,7 +3,7 @@
 import { ref, onMounted, onUnmounted, watch } from 'vue';
 import { shouldRestartRepeat } from '../logic/audioSync.js';
 
-export function useAudio(audioRef, playerStore, { beforePlay = () => {}, isOutputBlocked = () => false } = {}) {
+export function useAudio(audioRef, playerStore, { beforePlay = () => {}, isOutputBlocked = () => false, canControlRoom = () => true } = {}) {
     const localProgress = ref(0);
     const isBuffering = ref(false);
     const retryCount = ref(0);
@@ -17,6 +17,7 @@ export function useAudio(audioRef, playerStore, { beforePlay = () => {}, isOutpu
     let retryTimer = null;
     let playRequest = 0;
     let disposed = false;
+    let lastShellState;
 
     // 通知栏进度上报间隔（WebView 没有原生 MediaSession，只能靠轮询补偿）
     const SHELL_NOTIFY_INTERVAL = 15000;
@@ -44,6 +45,13 @@ export function useAudio(audioRef, playerStore, { beforePlay = () => {}, isOutpu
     // Safari（尤其 iOS 16 以下）没有 MediaMetadata 构造器，或 mediaSession 只读属性会抛
     const hasMediaSession = () => typeof navigator !== 'undefined' && 'mediaSession' in navigator;
 
+    const controlRoom = (action) => {
+        if (!canControlRoom() || !playerStore.connected || !playerStore.nowPlaying) return;
+        if (action === 'play' && playerStore.isPaused) playerStore.togglePause();
+        if (action === 'pause' && !playerStore.isPaused && !playerStore.isPauseLocked) playerStore.togglePause();
+        if (action === 'next' && !playerStore.isSkipLocked && !playerStore.isVoteSkipEnabled) playerStore.playNext();
+    };
+
     const setPlaybackState = (state) => {
         if (!hasMediaSession()) return;
         try {
@@ -64,7 +72,14 @@ export function useAudio(audioRef, playerStore, { beforePlay = () => {}, isOutpu
 
     // 更新系统媒体中心 (锁屏控制)
     const updateMediaSession = () => {
-        if (!hasMediaSession() || !playerStore.nowPlaying || typeof MediaMetadata === 'undefined') return;
+        notifyAndroidShell(true);
+        if (window.AndroidBridge?.updateMedia) return;
+        if (!hasMediaSession()) return;
+        if (!playerStore.nowPlaying) {
+            try { navigator.mediaSession.metadata = null; } catch { /* Older Safari can reject the update. */ }
+            return;
+        }
+        if (typeof MediaMetadata === 'undefined') return;
 
         const music = playerStore.nowPlaying.music;
 
@@ -85,15 +100,18 @@ export function useAudio(audioRef, playerStore, { beforePlay = () => {}, isOutpu
         // 2. 注册控制事件 (关键：告诉系统我们支持后台控制)
         // 这样点击锁屏的下一首/暂停，会通过 WebSocket 发送给服务器
         try {
-            navigator.mediaSession.setActionHandler('play', () => playerStore.togglePause());
-            navigator.mediaSession.setActionHandler('pause', () => playerStore.togglePause());
+            navigator.mediaSession.setActionHandler('play', () => {
+                if (playerStore.isPaused) playerStore.togglePause();
+            });
+            navigator.mediaSession.setActionHandler('pause', () => {
+                if (!playerStore.isPaused) playerStore.togglePause();
+            });
             navigator.mediaSession.setActionHandler('previoustrack', null); // 暂不支持上一首
             navigator.mediaSession.setActionHandler('nexttrack', () => playerStore.playNext());
         } catch (e) {
             console.warn('Media Session actions warning:', e);
         }
 
-        notifyAndroidShell(true);
     };
 
     // 安卓原生壳：把播放状态推给通知栏。原生侧再转进 MediaSession，
@@ -101,26 +119,45 @@ export function useAudio(audioRef, playerStore, { beforePlay = () => {}, isOutpu
     // 每 15 秒一次即可，进度条本来就只需要粗粒度。
     const notifyAndroidShell = (force = false) => {
         const bridge = typeof window !== 'undefined' ? window.AndroidBridge : null;
-        if (!bridge?.updateMedia || !playerStore.nowPlaying) return;
+        if (!bridge?.updateMedia) return;
         const now = Date.now();
         if (!force && now - lastShellNotifyAt < SHELL_NOTIFY_INTERVAL) return;
+        const music = playerStore.nowPlaying?.music;
+        const audio = audioRef.value;
+        const canControl = Boolean(music && playerStore.connected && canControlRoom());
+        const paused = playerStore.isPaused;
+        const buffering = !paused && !playerStore.audioBlocked && !isErrorState.value &&
+            (isBuffering.value || !audio || audio.paused || audio.ended);
+        const duration = music?.duration || 0;
+        const position = audio?.readyState && audio.currentSrc === audio.src
+            ? clampToMedia(audio, audio.currentTime * 1000) : playerStore.getCurrentProgress();
+        const payload = music ? {
+            title: music.name || '',
+            artist: (music.artists || []).join(' / '),
+            position: Math.max(0, Math.round(position / 1000)),
+            duration: Math.round(duration / 1000),
+            paused,
+            buffering,
+            stalled: Boolean(playerStore.audioBlocked || isErrorState.value),
+            canPlay: canControl && paused,
+            canPause: canControl && !paused && !playerStore.isPauseLocked,
+            canNext: canControl && !playerStore.isSkipLocked && !playerStore.isVoteSkipEnabled,
+            coverUrl: music.coverUrl || ''
+        } : { idle: true };
+        const serialized = JSON.stringify(payload);
         lastShellNotifyAt = now;
-        const music = playerStore.nowPlaying.music;
+        if (serialized === lastShellState) return;
         try {
-            bridge.updateMedia(
-                JSON.stringify({
-                    title: music.name || '',
-                    artist: (music.artists || []).join(' / '),
-                    position: Math.round(localProgress.value / 1000),
-                    duration: Math.round((music.duration || 0) / 1000),
-                    paused: playerStore.isPaused,
-                    coverUrl: music.coverUrl || ''
-                })
-            );
+            bridge.updateMedia(serialized);
+            lastShellState = serialized;
         } catch (err) {
             console.warn('Android bridge update failed:', err);
         }
     };
+
+    watch(() => [playerStore.isPaused, playerStore.connected, playerStore.isPauseLocked,
+        playerStore.isSkipLocked, playerStore.isVoteSkipEnabled, playerStore.audioBlocked,
+        isBuffering.value, isErrorState.value, canControlRoom()], () => notifyAndroidShell(true), { flush: 'post' });
 
     // 尝试播放并处理浏览器拦截
     const safePlay = async () => {
@@ -210,28 +247,12 @@ export function useAudio(audioRef, playerStore, { beforePlay = () => {}, isOutpu
             setPlaybackState('none');
             releaseWakeLock();
         }
-        // 更新媒体中心信息 (锁屏显示)
-        if (hasMediaSession() && playerStore.nowPlaying && typeof MediaMetadata !== 'undefined') {
-            const music = playerStore.nowPlaying.music;
-            try {
-                navigator.mediaSession.metadata = new MediaMetadata({
-                    title: music.name,
-                    artist: music.artists.join(' / '),
-                    artwork: music.coverUrl
-                        ? [{ src: music.coverUrl, sizes: '512x512', type: 'image/png' }]
-                        : []
-                });
-            } catch (err) {
-                console.warn('Media Session metadata warning:', err);
-            }
-        }
-
         retryCount.value = 0;
         isErrorState.value = false;
         // 切歌会导致 src 变化，自动触发 load -> canplay -> checkAutoPlay
         // 所以这里不需要手动 call play
         updateMediaSession();
-    });
+    }, { flush: 'post' });
 
     /**
      * Server progress can legitimately point past the end of the cached file when its
@@ -304,6 +325,7 @@ export function useAudio(audioRef, playerStore, { beforePlay = () => {}, isOutpu
     const handlePageResume = () => {
         if (!playerStore.isPaused) requestWakeLock();
         playerStore.tryReconnect();
+        notifyAndroidShell(true);
     };
 
     const handleRemoteSeek = (event) => {
@@ -316,6 +338,7 @@ export function useAudio(audioRef, playerStore, { beforePlay = () => {}, isOutpu
         }
         localProgress.value = positionMs;
         lastForcedSyncAt = Date.now();
+        notifyAndroidShell(true);
         if (!playerStore.isPaused) safePlay();
     };
 
@@ -325,15 +348,18 @@ export function useAudio(audioRef, playerStore, { beforePlay = () => {}, isOutpu
         window.addEventListener('online', handleNetworkChange);
         window.addEventListener('pageshow', handlePageResume);
         window.addEventListener('music-party:seek', handleRemoteSeek);
+        window.addEventListener('music-party:android-resume', handlePageResume);
 
         // 通知栏按钮经 evaluateJavascript 调进来
         if (typeof window !== 'undefined') {
             window.MusicPartyControl = {
                 ...(window.MusicPartyControl || {}),
                 togglePause: () => playerStore.togglePause(),
-                next: () => playerStore.playNext()
+                next: () => playerStore.playNext(),
+                mediaAction: controlRoom
             };
         }
+        notifyAndroidShell(true);
 
         syncTimer = setInterval(() => {
             if (!playerStore.nowPlaying) {
@@ -422,6 +448,7 @@ export function useAudio(audioRef, playerStore, { beforePlay = () => {}, isOutpu
         window.removeEventListener('online', handleNetworkChange);
         window.removeEventListener('pageshow', handlePageResume);
         window.removeEventListener('music-party:seek', handleRemoteSeek);
+        window.removeEventListener('music-party:android-resume', handlePageResume);
         clearInterval(syncTimer);
         releaseWakeLock();
     });

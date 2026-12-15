@@ -72,14 +72,6 @@
                 android:resource="@xml/file_paths" />
         </provider>
 
-        <!-- 媒体按钮（蓝牙耳机/车机）路由到 MediaSession 回调 -->
-        <receiver
-            android:name="androidx.media.session.MediaButtonReceiver"
-            android:exported="true">
-            <intent-filter>
-                <action android:name="android.intent.action.MEDIA_BUTTON" />
-            </intent-filter>
-        </receiver>
     </application>
 
 </manifest>

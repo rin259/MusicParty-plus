@@ -42,7 +42,7 @@
     <string name="notif_action_play">播放</string>
     <string name="notif_action_pause">暂停</string>
     <string name="notif_action_next">下一首</string>
-    <string name="notif_denied">没给通知权限，锁屏上就控制不了</string>
+    <string name="error_renderer">网页已停止响应，请重试。</string>
     <!-- 更新 -->
     <string name="update_check">检查更新</string>
     <string name="update_found_title">有新版本</string>

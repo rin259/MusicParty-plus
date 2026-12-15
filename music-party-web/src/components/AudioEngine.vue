@@ -42,6 +42,7 @@
 <script setup>
 import { ref, computed, watch, onMounted, onUnmounted } from 'vue';
 import { usePlayerStore } from '../stores/player';
+import { useUserStore } from '../stores/user';
 import { useUiStore } from '../stores/ui';
 import { useAudio } from '../composables/useAudio';
 import { useListening } from '../composables/useListening';
@@ -51,6 +52,7 @@ import {
 } from '../logic/audioGraph';
 
 const player = usePlayerStore();
+const user = useUserStore();
 const ui = useUiStore();
 const audioRef = ref(null);
 const aliveAudioRef = ref(null);
@@ -76,7 +78,8 @@ const {
   resumeAudio
 } = useAudio(audioRef, player, {
   beforePlay: () => prepareOutput(),
-  isOutputBlocked: () => output?.blocked || false
+  isOutputBlocked: () => output?.blocked || false,
+  canControlRoom: () => !user.isGuest
 });
 
 const audioSrc = computed(() => player.nowPlaying?.music.url || '');

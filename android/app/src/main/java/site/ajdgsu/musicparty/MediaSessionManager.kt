@@ -6,235 +6,248 @@ import android.app.NotificationManager
 import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
-import android.content.pm.PackageManager
-import android.Manifest
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
-import android.os.Build
 import android.os.Handler
 import android.os.Looper
-import androidx.core.app.NotificationCompat
-import androidx.core.content.ContextCompat
-import androidx.core.app.NotificationManagerCompat
 import android.support.v4.media.MediaMetadataCompat
 import android.support.v4.media.session.MediaSessionCompat
 import android.support.v4.media.session.PlaybackStateCompat
+import androidx.core.app.NotificationCompat
 import androidx.media.app.NotificationCompat.MediaStyle
-import androidx.media.session.MediaButtonReceiver
 import org.json.JSONObject
+import java.io.ByteArrayOutputStream
 import java.net.HttpURLConnection
 import java.net.URL
-import java.util.concurrent.ExecutorService
 import java.util.concurrent.Executors
-import java.util.concurrent.atomic.AtomicLong
+import java.util.concurrent.Future
 
-/** Owns the process-level MediaSession used by the foreground playback service. */
+/** The WebView owns playback. Android mirrors its state and routes system controls back to it. */
 object MediaSessionManager {
-
     const val NOTIF_ID = 1
-
     private const val CHANNEL_ID = "media_session"
-    private const val MAX_DURATION_SECONDS = 24 * 60 * 60L
+    private const val MAX_ART_BYTES = 4 * 1024 * 1024
+    private const val ART_SIZE = 512
 
-    private val unknownTrack: String
-        get() = appContext?.getString(R.string.notif_unknown_track) ?: "Music Party"
+    internal data class State(
+        val title: String, val artist: String, val cover: String, val duration: Long, val position: Long,
+        val playback: Int, val canPlay: Boolean, val canPause: Boolean, val canNext: Boolean,
+    ) {
+        val speed: Float get() = if (playback == PlaybackStateCompat.STATE_PLAYING) 1f else 0f
 
-    private val lock = Any()
-    private val mainHandler = Handler(Looper.getMainLooper())
-    private val artworkGeneration = AtomicLong(0)
-    private var artworkExecutor: ExecutorService = Executors.newSingleThreadExecutor()
+        companion object {
+            fun parse(json: JSONObject): State? {
+                if (json.optBoolean("idle")) return null
+                val title = json.optString("title").takeIf { it.isNotBlank() } ?: return null
+                val duration = json.optLong("duration").coerceIn(0, 86_400)
+                val paused = json.optBoolean("paused")
+                val playback = when {
+                    paused || json.optBoolean("stalled") -> PlaybackStateCompat.STATE_PAUSED
+                    json.optBoolean("buffering") -> PlaybackStateCompat.STATE_BUFFERING
+                    else -> PlaybackStateCompat.STATE_PLAYING
+                }
+                return State(title, json.optString("artist"), json.optString("coverUrl"), duration * 1000,
+                    json.optLong("position").coerceIn(0, if (duration > 0) duration else 86_400) * 1000,
+                    playback, json.optBoolean("canPlay", paused), json.optBoolean("canPause", !paused),
+                    json.optBoolean("canNext", true))
+            }
+        }
+    }
 
-    @Volatile
-    private var appContext: Context? = null
-    @Volatile
+    private val handler = Handler(Looper.getMainLooper())
+    private val artworkExecutor = Executors.newSingleThreadExecutor()
+    private var artworkJob: Future<*>? = null
+    private var artworkGeneration = 0
+    private var artwork: Bitmap? = null
+    private var context: Context? = null
     private var session: MediaSessionCompat? = null
-    @Volatile
+    private var state: State? = null
     private var notification: Notification? = null
-
-    /** Notification controls are forwarded to the currently visible Activity, when present. */
-    @Volatile
+    private var foreground = false
     var onControl: ((String) -> Unit)? = null
 
-    fun init(context: Context) {
-        synchronized(lock) {
-            appContext = context.applicationContext
-            if (session != null) return
-            if (artworkExecutor.isShutdown) artworkExecutor = Executors.newSingleThreadExecutor()
-
-            // 渠道建一次就够，重复建是幂等的；minSdk 已是 26，不必再判版本
-            val nm = appContext!!.getSystemService(NotificationManager::class.java)
-            nm.createNotificationChannel(
-                NotificationChannel(CHANNEL_ID, appContext!!.getString(R.string.notif_channel_media), NotificationManager.IMPORTANCE_LOW)
-            )
-
-            val context = appContext ?: return
-            session = MediaSessionCompat(context, "MusicPartySession").apply {
-                setCallback(object : MediaSessionCompat.Callback() {
-                    override fun onPlay() { onControl?.invoke("play") }
-                    override fun onPause() { onControl?.invoke("pause") }
-                    override fun onSkipToNext() { onControl?.invoke("next") }
-                })
-                isActive = true
-            }
-            notification = buildNotificationLocked(unknownTrack, "", false, null)
+    fun init(owner: Context) {
+        if (session != null) return
+        val app = owner.applicationContext
+        context = app
+        app.getSystemService(NotificationManager::class.java).createNotificationChannel(
+            NotificationChannel(CHANNEL_ID, app.getString(R.string.notif_channel_media), NotificationManager.IMPORTANCE_LOW),
+        )
+        session = MediaSessionCompat(app, "MusicPartySession").apply {
+            setSessionActivity(openAppIntent(app))
+            setCallback(object : MediaSessionCompat.Callback() {
+                override fun onPlay() = control("play")
+                override fun onPause() = control("pause")
+                override fun onSkipToNext() = control("next")
+            })
         }
     }
 
-    fun currentNotification(): Notification {
-        synchronized(lock) {
-            return notification ?: buildNotificationLocked(unknownTrack, "", false, null)
+    fun control(action: String) {
+        val current = state ?: return
+        val allowed = when (action) {
+            "play" -> current.canPlay
+            "pause" -> current.canPause
+            "next" -> current.canNext
+            else -> false
         }
+        if (allowed) onControl?.invoke(action)
     }
 
-    /** Updates the native session only; it never changes playback in the room. */
+    fun setForeground(active: Boolean) { foreground = active }
+    fun hasTrack(): Boolean = state != null
+    fun currentNotification(): Notification = notification ?: buildNotification()
+
     fun update(json: String) {
-        // 这个桥每 15 秒被网页调用一次，后台也在跑。JSON 解析与通知重建放到工作线程，
-        // 只把最终结果交回主线程，别让主线程在后台还被这块占着。
-        artworkExecutor.execute {
-            runCatching { applyUpdate(json) }
+        val payload = runCatching { JSONObject(json) }.getOrNull() ?: return
+        if (payload.optBoolean("idle")) { clear(); return }
+        val next = State.parse(payload) ?: return
+        val active = session ?: return
+        val previous = state
+        if (next == previous) return
+        state = next
+        if (previous?.cover != next.cover) {
+            artwork = null
+            loadArtwork(next.cover)
+        }
+        val metadataChanged = previous == null || previous.title != next.title || previous.artist != next.artist ||
+            previous.duration != next.duration || previous.cover != next.cover
+        if (metadataChanged) updateMetadata(next)
+
+        var actions = 0L
+        if (next.canPlay) actions = actions or PlaybackStateCompat.ACTION_PLAY or PlaybackStateCompat.ACTION_PLAY_PAUSE
+        if (next.canPause) actions = actions or PlaybackStateCompat.ACTION_PAUSE or PlaybackStateCompat.ACTION_PLAY_PAUSE
+        if (next.canNext) actions = actions or PlaybackStateCompat.ACTION_SKIP_TO_NEXT
+        active.setPlaybackState(PlaybackStateCompat.Builder().setActions(actions)
+            .setState(next.playback, next.position, next.speed).build())
+        active.isActive = true
+        if (metadataChanged || previous.canPlay != next.canPlay || previous.canPause != next.canPause || previous.canNext != next.canNext) {
+            refreshNotification()
         }
     }
 
-    private fun applyUpdate(json: String) {
-        val values = runCatching { JSONObject(json) }.getOrNull() ?: return
-        val title = values.optString("title").takeIf { it.isNotBlank() } ?: return
-        val artist = values.optString("artist")
-        val durationSec = values.optLong("duration", 0L).coerceIn(0L, MAX_DURATION_SECONDS)
-        val positionSec = values.optLong("position", 0L).coerceIn(0L, durationSec)
-        val paused = values.optBoolean("paused", false)
-        val coverUrl = values.optString("coverUrl")
-        val generation = artworkGeneration.incrementAndGet()
-
-        synchronized(lock) {
-            val active = session ?: return
-            active.setMetadata(MediaMetadataCompat.Builder()
-                .putString(MediaMetadataCompat.METADATA_KEY_TITLE, title)
-                .putString(MediaMetadataCompat.METADATA_KEY_ARTIST, artist)
-                .putLong(MediaMetadataCompat.METADATA_KEY_DURATION, durationSec * 1000L)
-                .build())
-            active.setPlaybackState(PlaybackStateCompat.Builder()
-                .setActions(
-                    PlaybackStateCompat.ACTION_PLAY
-                        or PlaybackStateCompat.ACTION_PAUSE
-                        or PlaybackStateCompat.ACTION_SKIP_TO_NEXT
-                )
-                .setState(
-                    if (paused) PlaybackStateCompat.STATE_PAUSED else PlaybackStateCompat.STATE_PLAYING,
-                    positionSec * 1000L,
-                    1f
-                )
-                .build())
-            notification = buildNotificationLocked(title, artist, paused, null)
-            val toPost = notification!!
-            mainHandler.post {
-                appContext?.let { ctx -> postNotification(ctx, toPost) }
-            }
-        }
-
-        if (coverUrl.isNotBlank()) loadArtworkAsync(coverUrl, title, artist, paused, generation)
+    fun clear() {
+        if (state == null) return
+        state = null
+        notification = null
+        artwork = null
+        artworkGeneration++
+        artworkJob?.cancel(true)
+        artworkJob = null
+        session?.isActive = false
+        session?.setMetadata(null)
+        session?.setPlaybackState(null)
     }
 
     fun destroy() {
-        artworkGeneration.incrementAndGet()
-        synchronized(lock) {
-            onControl = null
-            session?.isActive = false
-            session?.release()
-            session = null
-            notification = null
-            appContext = null
-            artworkExecutor.shutdownNow()
-        }
+        clear()
+        onControl = null
+        session?.release()
+        session = null
+        context = null
+        foreground = false
     }
 
-    private fun loadArtworkAsync(
-        coverUrl: String,
-        title: String,
-        artist: String,
-        paused: Boolean,
-        generation: Long,
-    ) {
-        artworkExecutor.execute {
-            var connection: HttpURLConnection? = null
-            try {
-                connection = URL(coverUrl).openConnection() as HttpURLConnection
-                connection.connectTimeout = 5000
-                connection.readTimeout = 5000
-                connection.setRequestProperty("User-Agent", "Mozilla/5.0")
-                connection.setRequestProperty("Referer", "https://music.163.com/")
-                val bitmap = connection.inputStream.use { BitmapFactory.decodeStream(it) } ?: return@execute
-                if (artworkGeneration.get() != generation) return@execute
-                mainHandler.post {
-                    synchronized(lock) {
-                        val active = session ?: return@synchronized
-                        if (artworkGeneration.get() != generation) return@synchronized
-                        val current = active.controller.metadata
-                        active.setMetadata((if (current != null) MediaMetadataCompat.Builder(current)
-                        else MediaMetadataCompat.Builder())
-                            .putBitmap(MediaMetadataCompat.METADATA_KEY_ALBUM_ART, bitmap)
-                            .build())
-                        notification = buildNotificationLocked(title, artist, paused, bitmap)
-                        appContext?.let { ctx -> postNotification(ctx, notification!!) }
-                    }
-                }
-            } catch (_: Exception) {
-                // Artwork failure must not affect playback controls.
-            } finally {
-                connection?.disconnect()
+    private fun loadArtwork(cover: String) {
+        val generation = ++artworkGeneration
+        artworkJob?.cancel(true)
+        artworkJob = null
+        if (cover.isBlank()) return
+        artworkJob = artworkExecutor.submit {
+            val bitmap = runCatching { fetchArtwork(cover) }.getOrNull() ?: return@submit
+            handler.post {
+                val current = state ?: return@post
+                if (generation != artworkGeneration) return@post
+                artwork = bitmap
+                updateMetadata(current)
+                refreshNotification()
             }
         }
     }
 
-    private fun buildNotificationLocked(
-        title: String,
-        artist: String,
-        paused: Boolean,
-        art: Bitmap?,
-    ): Notification {
-        val context = appContext ?: error("MediaSessionManager is not initialized")
-        val active = session ?: error("MediaSessionManager has no active session")
-        val contentIntent = PendingIntent.getActivity(
-            context,
-            0,
-            Intent(context, MainActivity::class.java).apply {
-                flags = Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP
-            },
-            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
-        )
-        val style = MediaStyle()
-            .setMediaSession(active.sessionToken)
-            .setShowActionsInCompactView(0, 1)
-        val builder = NotificationCompat.Builder(context, CHANNEL_ID)
+    private fun fetchArtwork(cover: String): Bitmap? {
+        val url = URL(cover)
+        if (url.protocol != "http" && url.protocol != "https") return null
+        val connection = url.openConnection() as HttpURLConnection
+        val bytes = try {
+            connection.connectTimeout = 5000
+            connection.readTimeout = 5000
+            connection.setRequestProperty("User-Agent", "Mozilla/5.0")
+            if (url.host.endsWith(".126.net") || url.host.endsWith(".163.com")) {
+                connection.setRequestProperty("Referer", "https://music.163.com/")
+            }
+            connection.inputStream.use { input ->
+                val output = ByteArrayOutputStream()
+                val buffer = ByteArray(8192)
+                while (!Thread.currentThread().isInterrupted) {
+                    val count = input.read(buffer)
+                    if (count < 0) break
+                    if (output.size() + count > MAX_ART_BYTES) return null
+                    output.write(buffer, 0, count)
+                }
+                if (Thread.currentThread().isInterrupted) return null
+                output.toByteArray()
+            }
+        } finally { connection.disconnect() }
+        val options = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        BitmapFactory.decodeByteArray(bytes, 0, bytes.size, options)
+        if (options.outWidth <= 0 || options.outHeight <= 0) return null
+        options.inSampleSize = 1
+        while (maxOf(options.outWidth, options.outHeight) / options.inSampleSize > ART_SIZE) options.inSampleSize *= 2
+        options.inJustDecodeBounds = false
+        return BitmapFactory.decodeByteArray(bytes, 0, bytes.size, options)
+    }
+
+    private fun updateMetadata(current: State) {
+        session?.setMetadata(MediaMetadataCompat.Builder()
+            .putString(MediaMetadataCompat.METADATA_KEY_TITLE, current.title)
+            .putString(MediaMetadataCompat.METADATA_KEY_ARTIST, current.artist)
+            .putLong(MediaMetadataCompat.METADATA_KEY_DURATION, current.duration)
+            .apply { artwork?.let { putBitmap(MediaMetadataCompat.METADATA_KEY_ALBUM_ART, it) } }
+            .build())
+    }
+
+    private fun refreshNotification() {
+        val app = context ?: return
+        val updated = buildNotification()
+        notification = updated
+        if (foreground) {
+            runCatching { app.getSystemService(NotificationManager::class.java).notify(NOTIF_ID, updated) }
+        }
+    }
+
+    private fun buildNotification(): Notification {
+        val app = checkNotNull(context)
+        val current = state
+        val style = MediaStyle().setMediaSession(session?.sessionToken)
+        val builder = NotificationCompat.Builder(app, CHANNEL_ID)
             .setSmallIcon(R.drawable.ic_notif_mark)
-            .setContentTitle(title)
-            .setContentText(artist)
-            .setContentIntent(contentIntent)
+            .setContentTitle(current?.title ?: app.getString(R.string.notif_unknown_track))
+            .setContentText(current?.artist)
+            .setContentIntent(openAppIntent(app))
             .setOnlyAlertOnce(true)
             .setOngoing(true)
             .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
+            .setLargeIcon(artwork)
             .setStyle(style)
-        if (art != null) builder.setLargeIcon(art)
-        builder.addAction(mediaAction(
-            context,
-            if (paused) R.drawable.ic_play else R.drawable.ic_pause,
-            if (paused) context.getString(R.string.notif_action_play) else context.getString(R.string.notif_action_pause),
-            if (paused) PlaybackStateCompat.ACTION_PLAY else PlaybackStateCompat.ACTION_PAUSE,
-        ))
-        builder.addAction(mediaAction(context, R.drawable.ic_next, context.getString(R.string.notif_action_next), PlaybackStateCompat.ACTION_SKIP_TO_NEXT))
+        val actions = buildList {
+            if (current?.canPlay == true) add(mediaAction(app, "play", R.drawable.ic_play, R.string.notif_action_play))
+            if (current?.canPause == true) add(mediaAction(app, "pause", R.drawable.ic_pause, R.string.notif_action_pause))
+            if (current?.canNext == true) add(mediaAction(app, "next", R.drawable.ic_next, R.string.notif_action_next))
+        }
+        actions.forEach { builder.addAction(it) }
+        if (actions.isNotEmpty()) style.setShowActionsInCompactView(*actions.indices.toList().toIntArray())
         return builder.build()
     }
 
-    private fun mediaAction(context: Context, icon: Int, title: String, action: Long): NotificationCompat.Action =
-        NotificationCompat.Action(icon, title, MediaButtonReceiver.buildMediaButtonPendingIntent(context, action))
-    /**
-     * 发通知。用户可能拒过通知权限，此时 notify 会抛 SecurityException；
-     * 锁屏控制没了，但音乐照放，不该因此崩。
-     */
-    private fun postNotification(context: Context, notification: Notification) {
-        val granted = Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU ||
-            ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) ==
-            PackageManager.PERMISSION_GRANTED
-        if (!granted) return
-        runCatching { NotificationManagerCompat.from(context).notify(NOTIF_ID, notification) }
+    private fun openAppIntent(app: Context): PendingIntent = PendingIntent.getActivity(app, 0,
+        Intent(app, MainActivity::class.java).apply {
+            flags = Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP
+        }, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
+
+    private fun mediaAction(app: Context, action: String, icon: Int, title: Int): NotificationCompat.Action {
+        val intent = Intent(app, MediaPlaybackService::class.java).setAction(action)
+        val pending = PendingIntent.getService(app, 0, intent, PendingIntent.FLAG_IMMUTABLE)
+        return NotificationCompat.Action(icon, app.getString(title), pending)
     }
 }

@@ -8,6 +8,7 @@ import android.os.Build
 import android.os.Bundle
 import android.view.View
 import android.webkit.ConsoleMessage
+import android.webkit.RenderProcessGoneDetail
 import android.webkit.WebChromeClient
 import android.webkit.WebResourceError
 import android.webkit.WebResourceRequest
@@ -59,6 +60,7 @@ class MainActivity : AppCompatActivity() {
     private lateinit var failedUrl: android.widget.TextView
 
     private val serviceIntent by lazy { Intent(this, MediaPlaybackService::class.java) }
+    private var mediaServiceRequested = false
 
     private val pickServer = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
         val url = result.data?.getStringExtra(ConnectActivity.EXTRA_URL)
@@ -68,10 +70,6 @@ class MainActivity : AppCompatActivity() {
             // 连接页不允许返回旧页面（此时 WebView 已卸载），非确认返回一律直接退出，避免露出黑/白屏
             finish()
         }
-    }
-
-    private val askNotification = registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
-        if (!granted) toast(getString(R.string.notif_denied))
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -96,7 +94,7 @@ class MainActivity : AppCompatActivity() {
                 lastNormalInsets = barsAndCutout
             }
             lastCutoutInsets = insets.getInsets(WindowInsetsCompat.Type.displayCutout())
-            if (::webView.isInitialized) {
+            if (::webView.isInitialized && webView.parent != null) {
                 pushInsets()
             }
             insets
@@ -107,7 +105,6 @@ class MainActivity : AppCompatActivity() {
         buildWeb()
         applySystemBars()
 
-        maybeAskNotification()
         UpdateDialog.maybeCheck(this)
 
         MediaSessionManager.init(this)
@@ -148,6 +145,11 @@ class MainActivity : AppCompatActivity() {
         errorView = errorB.root
         root.addView(errorView)
         errorB.retry.setOnClickListener {
+            if (webView.parent == null) {
+                val url = App.instance.roomUrl ?: return@setOnClickListener
+                connect(url, remember = false)
+                return@setOnClickListener
+            }
             errorView.visibility = View.GONE
             webHost.root.visibility = View.VISIBLE
             applySystemBars()
@@ -157,12 +159,24 @@ class MainActivity : AppCompatActivity() {
         errorView.visibility = View.GONE
     }
 
-    @SuppressLint("SetJavaScriptEnabled")
     private fun buildWeb() {
         webHost = ViewWebBinding.inflate(layoutInflater, root, false)
         root.addView(webHost.root)
         webHost.root.visibility = View.GONE
+        attachWebView()
+        webHost.root.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ ->
+            if (webView.parent != null) webView.requestLayout()
+        }
+        onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
+            override fun handleOnBackPressed() {
+                if (isShowingWeb()) exitImmersiveFromBack()
+                else finish()
+            }
+        })
+    }
 
+    @SuppressLint("SetJavaScriptEnabled")
+    private fun attachWebView() {
         // 层级：webHost.root → webView。不做下拉刷新——它总会跟页面内的滚动打架，
         // 刷新交给浏览器的正常重载。
         webView = WebView(this)
@@ -191,6 +205,7 @@ class MainActivity : AppCompatActivity() {
             }
 
             override fun onPageStarted(view: WebView, url: String, favicon: Bitmap?) {
+                clearMedia()
                 if (url == "about:blank") return
                 seedIdentity()
             }
@@ -215,6 +230,16 @@ class MainActivity : AppCompatActivity() {
             override fun onReceivedError(view: WebView, request: WebResourceRequest, err: WebResourceError) {
                 if (request.isForMainFrame) showError(err.description?.toString())
             }
+
+            override fun onRenderProcessGone(view: WebView, detail: RenderProcessGoneDetail): Boolean {
+                MusicBridge.detach(view)
+                webHost.root.removeView(view)
+                view.destroy()
+                webHost.root.visibility = View.GONE
+                splash.visibility = View.GONE
+                showError(getString(R.string.error_renderer))
+                return true
+            }
         }
 
         webView.webChromeClient = object : WebChromeClient() {
@@ -228,21 +253,9 @@ class MainActivity : AppCompatActivity() {
             }
         }
 
-        webView.addJavascriptInterface(Bridge(), "AndroidBridge")
+        webView.addJavascriptInterface(Bridge(webView), "AndroidBridge")
         MusicBridge.attach(webView)
 
-        webHost.root.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> webView.requestLayout() }
-
-        onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
-            override fun handleOnBackPressed() {
-                when {
-                    isShowingWeb() && immersiveMode -> exitImmersiveFromBack()
-                    isShowingWeb() && webView.canGoBack() -> webView.goBack()
-                    isShowingWeb() -> openConnect()
-                    else -> finish()
-                }
-            }
-        })
     }
 
     // ---------- 流程 ----------
@@ -267,8 +280,11 @@ class MainActivity : AppCompatActivity() {
         root.removeCallbacks(splashTimeout)
         immersiveMode = false
         ServerStore.setPending(this, App.instance.roomUrl ?: ServerStore.current(this))
-        webView.stopLoading()
-        webView.loadUrl("about:blank")
+        clearMedia()
+        if (webView.parent != null) {
+            webView.stopLoading()
+            webView.loadUrl("about:blank")
+        }
         webHost.root.visibility = View.GONE
         splash.visibility = View.VISIBLE
         failedPanel.visibility = View.GONE
@@ -278,6 +294,7 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun connect(url: String, remember: Boolean) {
+        if (webView.parent == null) attachWebView()
         root.removeCallbacks(splashTimeout)
         immersiveMode = false
         webLightStatusBars = false
@@ -297,7 +314,6 @@ class MainActivity : AppCompatActivity() {
         failedUrl.text = UrlNormalizer.display(url)
         applySystemBars()
 
-        ContextCompat.startForegroundService(this, serviceIntent)
         clearHistoryOnNextFinish = true
         webView.loadUrl(url)
 
@@ -318,10 +334,12 @@ class MainActivity : AppCompatActivity() {
         splash.visibility = View.GONE
         errorView.visibility = View.GONE
         webHost.root.visibility = View.VISIBLE
+        syncMediaService()
         applySystemBars()
     }
 
     private fun showError(detail: String?) {
+        clearMedia()
         root.removeCallbacks(splashTimeout)
         if (!App.instance.isOnline()) {
             errorB.detail.text = getString(R.string.error_offline)
@@ -349,7 +367,7 @@ class MainActivity : AppCompatActivity() {
         } else {
             controller.show(WindowInsetsCompat.Type.systemBars())
         }
-        if (::webView.isInitialized) {
+        if (::webView.isInitialized && webView.parent != null) {
             pushInsets()
         }
     }
@@ -358,7 +376,7 @@ class MainActivity : AppCompatActivity() {
         webLightStatusBars = state.lightStatusBars
         webLightNavBars = state.lightNavBars
         webBackgroundColor = state.backgroundColor
-        if (::webView.isInitialized) {
+        if (::webView.isInitialized && webView.parent != null) {
             webView.setBackgroundColor(state.backgroundColor)
         }
         applySystemBars()
@@ -526,26 +544,41 @@ class MainActivity : AppCompatActivity() {
     private fun escapeJs(value: String) = value.replace("\\", "\\\\").replace("'", "\\'")
 
     private fun controlWeb(action: String) {
-        val js = when (action) {
-            "play", "pause" -> "window.MusicPartyControl && window.MusicPartyControl.togglePause()"
-            "next" -> "window.MusicPartyControl && window.MusicPartyControl.next()"
-            else -> ""
+        if (!isShowingWeb()) return
+        val legacy = when (action) {
+            "play", "pause" -> "togglePause"
+            "next" -> "next"
+            else -> return
         }
-        if (js.isNotEmpty() && webHost.root.visibility == View.VISIBLE) webView.evaluateJavascript(js, null)
+        webView.evaluateJavascript("""
+            (function(){
+              var controls=window.MusicPartyControl;
+              if(!controls)return;
+              if(typeof controls.mediaAction==='function')controls.mediaAction('$action');
+              else if(typeof controls.$legacy==='function')controls.$legacy();
+            })()
+        """.trimIndent(), null)
+    }
+
+    private fun clearMedia() {
+        MediaSessionManager.clear()
+        syncMediaService()
+    }
+
+    private fun syncMediaService() {
+        if (!MediaSessionManager.hasTrack()) {
+            if (mediaServiceRequested) stopService(serviceIntent)
+            mediaServiceRequested = false
+        } else if (!mediaServiceRequested) {
+            mediaServiceRequested = runCatching {
+                startService(serviceIntent)
+            }.isSuccess
+        }
     }
 
     private fun sameHost(a: android.net.Uri, server: String): Boolean {
         val base = runCatching { android.net.Uri.parse(server) }.getOrNull() ?: return false
         return a.host == base.host && a.port == base.port
-    }
-
-    private fun maybeAskNotification() {
-        if (android.os.Build.VERSION.SDK_INT >= 33 &&
-            ContextCompat.checkSelfPermission(this, android.Manifest.permission.POST_NOTIFICATIONS) !=
-            android.content.pm.PackageManager.PERMISSION_GRANTED
-        ) {
-            askNotification.launch(android.Manifest.permission.POST_NOTIFICATIONS)
-        }
     }
 
     private fun toast(msg: String) = Toast.makeText(this, msg, Toast.LENGTH_SHORT).show()
@@ -560,6 +593,10 @@ class MainActivity : AppCompatActivity() {
     override fun onResume() {
         super.onResume()
         applySystemBars()
+        syncMediaService()
+        if (isShowingWeb()) {
+            webView.evaluateJavascript("window.dispatchEvent(new Event('music-party:android-resume'))", null)
+        }
         UpdateDialog.maybeCheck(this)
     }
 
@@ -580,21 +617,28 @@ class MainActivity : AppCompatActivity() {
     override fun onStop() = super.onStop()
 
     override fun onDestroy() {
-        MediaSessionManager.onControl = null
+        if (mediaServiceRequested) stopService(serviceIntent)
+        MediaSessionManager.destroy()
         root.removeCallbacks(splashTimeout)
-        if (isFinishing) {
-            MusicBridge.release()
-            stopService(serviceIntent)
-        } else {
-            MusicBridge.detach(webView)
+        MusicBridge.detach(webView)
+        if (webView.parent != null) {
+            webHost.root.removeView(webView)
+            webView.destroy()
         }
         super.onDestroy()
     }
 
     /** 网页 → 原生通知栏（window.AndroidBridge.updateMedia(json)）。 */
-    inner class Bridge {
+    inner class Bridge(private val source: WebView) {
         @android.webkit.JavascriptInterface
-        fun updateMedia(json: String) = MediaSessionManager.update(json)
+        fun updateMedia(json: String) {
+            if (json.length > 16_384) return
+            runOnUiThread {
+                if (isFinishing || isDestroyed || source !== webView || source.parent == null) return@runOnUiThread
+                MediaSessionManager.update(json)
+                if (isShowingWeb()) syncMediaService()
+            }
+        }
 
         /** 网页 → 原生系统栏外观（根据实际背景亮度自适应深浅图标）。 */
         @android.webkit.JavascriptInterface
