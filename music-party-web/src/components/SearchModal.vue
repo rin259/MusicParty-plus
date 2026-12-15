@@ -1,6 +1,6 @@
 <template>
   <Transition name="search" @before-leave="overlay => { overlay.firstElementChild.inert = true }">
-  <div v-if="isOpen" class="fixed inset-x-0 top-[var(--inset-top)] bottom-[var(--inset-bottom)] z-[80] bg-scrim/80 flex items-end md:items-center justify-center p-0 md:p-4">
+  <div v-if="isOpen" class="search-overlay fixed inset-x-0 top-[var(--inset-top)] bottom-[var(--inset-bottom)] z-[80] bg-scrim/80 flex items-end md:items-center justify-center p-0 md:p-4">
     <div
         ref="dialogRef"
         role="dialog"
@@ -1038,5 +1038,26 @@ watch(() => props.isOpen, async (val) => {
 .search-leave-active .search-sheet { transition: transform 165ms var(--mp-exit); }
 .search-enter-from, .search-leave-to { opacity: 0; }
 .search-enter-from .search-sheet, .search-leave-to .search-sheet { transform: var(--search-start); }
+@media (orientation: landscape) {
+  .search-overlay {
+    background-color: rgb(var(--scrim) / .48);
+    -webkit-backdrop-filter: blur(8px);
+    backdrop-filter: blur(8px);
+  }
+  .search-enter-active {
+    transition: opacity 280ms var(--mp-settle),
+      backdrop-filter 280ms var(--mp-settle),
+      -webkit-backdrop-filter 280ms var(--mp-settle);
+  }
+  .search-leave-active {
+    transition: opacity 165ms var(--mp-blend),
+      backdrop-filter 165ms var(--mp-blend),
+      -webkit-backdrop-filter 165ms var(--mp-blend);
+  }
+  .search-enter-from, .search-leave-to {
+    -webkit-backdrop-filter: blur(0px);
+    backdrop-filter: blur(0px);
+  }
+}
 .clip-tab { clip-path: polygon(0 0, 100% 0, 90% 100%, 0 100%); }
 </style>

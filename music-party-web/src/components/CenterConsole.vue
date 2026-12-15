@@ -143,6 +143,7 @@
           <button
               id="tutorial-like"
               type="button"
+              data-bedside-interactive
               :disabled="!player.nowPlaying"
               :aria-label="!player.nowPlaying ? '当前没有歌曲' : (hasLiked ? '已点赞，再点一次再次点赞' : '为当前歌曲点赞')"
               :aria-pressed="!!hasLiked"
@@ -174,6 +175,7 @@
           <div class="-mt-5 flex justify-end pr-2" :class="{ 'portrait-like': !wallpaper.active }">
             <button
                 type="button"
+                data-bedside-interactive
                 :disabled="!player.nowPlaying"
                 class="z-20 flex h-11 w-11 items-center justify-center rounded-full border border-medical-200 bg-surface-1 shadow-md transition-colors active:bg-medical-100 disabled:opacity-40"
                 :class="hasLiked ? 'text-accent-text' : 'text-medical-600'"
