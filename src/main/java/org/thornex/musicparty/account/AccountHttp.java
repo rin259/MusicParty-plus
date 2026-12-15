@@ -9,10 +9,15 @@ import org.springframework.web.server.ResponseStatusException;
 
 import java.net.URI;
 import java.util.Arrays;
+import java.util.List;
+import java.util.Objects;
+import java.util.stream.Stream;
 
 @Component
 public class AccountHttp {
     public static final String GUEST = "mp_guest";
+    private static final List<URI> TRUSTED_ORIGINS = trustedOrigins(System.getenv("BASE_URL"),
+            System.getenv("ACCOUNT_TRUSTED_ORIGINS"));
     private final AccountService accounts;
 
     public AccountHttp(AccountService accounts) { this.accounts = accounts; }
@@ -34,19 +39,34 @@ public class AccountHttp {
     }
 
     public static boolean sameOrigin(HttpServletRequest request) {
+        return sameOrigin(request, TRUSTED_ORIGINS);
+    }
+
+    static List<URI> trustedOrigins(String baseUrl, String additionalOrigins) {
+        return Stream.concat(Stream.ofNullable(baseUrl),
+                        Stream.ofNullable(additionalOrigins).flatMap(value -> Arrays.stream(value.split(","))))
+                .map(AccountHttp::parseHttpOrigin)
+                .filter(Objects::nonNull)
+                .toList();
+    }
+
+    private static URI parseHttpOrigin(String value) {
+        try {
+            URI uri = URI.create(value.strip());
+            if (uri.getHost() != null && uri.getUserInfo() == null
+                    && ("http".equalsIgnoreCase(uri.getScheme()) || "https".equalsIgnoreCase(uri.getScheme()))) return uri;
+        } catch (IllegalArgumentException invalid) { /* malformed entries do not grant access */ }
+        return null;
+    }
+
+    static boolean sameOrigin(HttpServletRequest request, List<URI> trustedOrigins) {
         String origin = request.getHeader("Origin");
         if (origin == null) return true;
-        try {
-            URI uri = URI.create(origin);
-            if (uri.getHost() == null || uri.getUserInfo() != null || !uri.getRawPath().isEmpty()
-                    || uri.getRawQuery() != null || uri.getRawFragment() != null) return false;
-            String configured = System.getenv("BASE_URL");
-            if (configured != null) {
-                URI base = URI.create(configured);
-                if (uri.getScheme().equals(base.getScheme()) && uri.getRawAuthority().equalsIgnoreCase(base.getRawAuthority())) return true;
-            }
-            return request.getScheme().equals(uri.getScheme()) && uri.getRawAuthority().equalsIgnoreCase(request.getHeader("Host"));
-        } catch (IllegalArgumentException invalid) { return false; }
+        URI uri = parseHttpOrigin(origin);
+        if (uri == null || !uri.getRawPath().isEmpty() || uri.getRawQuery() != null || uri.getRawFragment() != null) return false;
+        if (trustedOrigins.stream().anyMatch(trusted -> trusted.getScheme().equalsIgnoreCase(uri.getScheme())
+                && trusted.getRawAuthority().equalsIgnoreCase(uri.getRawAuthority()))) return true;
+        return request.getScheme().equalsIgnoreCase(uri.getScheme()) && uri.getRawAuthority().equalsIgnoreCase(request.getHeader("Host"));
     }
 
     public static void protect(HttpServletRequest request) {
