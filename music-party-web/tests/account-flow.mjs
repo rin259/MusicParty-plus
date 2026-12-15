@@ -58,7 +58,8 @@ try {
   await mobile.getByLabel('账号名').fill(username);
   await mobile.getByLabel('密码', { exact: true }).fill(password);
   await mobile.getByRole('button', { name: '登录', exact: true }).click();
-  await mobile.getByRole('button', { name: '我的聆听' }).waitFor();
+  const tabs = mobile.getByRole('navigation', { name: '账号面板' });
+  await tabs.getByRole('button', { name: '概览' }).waitFor();
   const mobileSession = (await api(mobile, account)).sessionId;
   const devices = await api(desktop, `${account}/devices`);
   assert.equal(devices.length, 2);
@@ -79,7 +80,8 @@ try {
     return route.fulfill({ json: {
       milliseconds: 987654321000, plays: 12345678, tracks: 9876543,
       days: Object.fromEntries(Array.from({ length: 30 }, (_, index) => [`2026-01-${String(index + 1).padStart(2, '0')}`, 60000])),
-      songs: [{ label: 'QA Song', count: 1, milliseconds: 60_000 }], artists: [],
+      songs: [{ label: '听歌记录 21', count: 1, milliseconds: 60_000 }],
+      artists: [{ label: 'QA Artist', count: 21, milliseconds: 1_260_000 }],
       history: filtered.slice(offset, offset + limit), historyTotal: filtered.length, more: offset + limit < filtered.length
     } });
   });
@@ -102,10 +104,33 @@ try {
   assert.equal(profileLayout.separator, profileLayout.neutralSeparator);
   assert.ok(Math.abs(profileLayout.underlineWidth - profileLayout.activeWidth) < 1);
   assert.ok(profileLayout.tapWidths.every(width => width >= 44));
+  const rankings = mobile.getByRole('button', { name: '查看排行榜' });
+  assert.equal(await mobile.locator('.account-history-row').count(), 0);
+  assert.equal(await mobile.getByLabel('排行榜排序').count(), 0);
+  await rankings.click();
+  const rankSort = mobile.getByLabel('排行榜排序');
+  await rankSort.selectOption('count');
+  await mobile.getByRole('button', { name: '歌手', exact: true }).click();
+  await mobile.getByRole('button', { name: /QA Artist/ }).waitFor();
+  await mobile.getByRole('button', { name: '歌曲', exact: true }).click();
+  await mobile.getByRole('button', { name: /听歌记录 21/ }).click();
+  const historySearch = mobile.getByLabel('搜索聆听记录');
+  assert.equal(await historySearch.inputValue(), '听歌记录 21');
+  await tabs.getByRole('button', { name: '概览' }).click();
+  const trendDay = mobile.locator('.account-trend button').first();
+  await trendDay.click();
+  assert.equal(await mobile.getByLabel('按日期筛选记录').inputValue(), '2026-01-01');
+  await mobile.getByRole('button', { name: '清除日期' }).click();
   const pager = mobile.getByRole('navigation', { name: '播放记录分页' });
   const rows = mobile.locator('.account-history-row');
   const nextPage = pager.getByRole('button', { name: '下一页' });
+  await pager.getByText('第 1 / 3 页').waitFor();
   assert.equal(await rows.count(), 10);
+  const pagerTop = (await pager.boundingBox()).y;
+  const list = mobile.getByRole('region', { name: '播放记录列表' });
+  await list.evaluate(el => { el.scrollTop = el.scrollHeight; });
+  assert.ok(await list.evaluate(el => el.scrollTop > 0));
+  assert.equal((await pager.boundingBox()).y, pagerTop);
   await nextPage.click();
   await pager.getByText('第 2 / 3 页').waitFor();
   assert.equal(await rows.count(), 10);
@@ -114,17 +139,24 @@ try {
   await pager.getByText('第 3 / 3 页').waitFor();
   assert.equal(await rows.count(), 1);
   assert.equal(await nextPage.getAttribute('aria-disabled'), 'true');
-  const rankSort = mobile.getByLabel('排行榜排序');
-  await rankSort.selectOption('count');
-  await mobile.locator('.account-history-row').waitFor();
   await pager.getByRole('button', { name: '上一页' }).click();
   await pager.getByText('第 2 / 3 页').waitFor();
-  const historySearch = mobile.getByLabel('搜索聆听记录');
   await historySearch.fill('21');
   await historySearch.press('Enter');
-  await pager.waitFor({ state: 'hidden' });
+  await rows.filter({ hasText: '听歌记录 21' }).waitFor();
   assert.equal(await rows.count(), 1);
   assert.ok((await rows.first().textContent()).includes('听歌记录 21'));
+  await tabs.getByRole('button', { name: '账号', exact: true }).click();
+  assert.equal(await mobile.getByLabel('当前密码').count(), 0);
+  await mobile.getByRole('button', { name: '设备管理' }).click();
+  await mobile.getByText('当前设备', { exact: false }).waitFor();
+  await mobile.keyboard.press('Escape');
+  assert.ok(await mobile.getByRole('button', { name: '设备管理' }).evaluate(el => el === document.activeElement));
+  await mobile.getByRole('button', { name: '聆听资料' }).click();
+  await mobile.getByRole('link', { name: '导出记录' }).waitFor();
+  await mobile.getByRole('button', { name: '清空记录' }).click();
+  await mobile.keyboard.press('Escape');
+  await mobile.getByRole('group', { name: '确认删除聆听记录' }).waitFor({ state: 'hidden' });
   await mobile.unroute('**/api/account/listening?**');
 
   const room = await api(desktop, '/api/rooms', { method: 'POST', data: { name: 'Account QA', password: 'qa-room', visibility: 'unlisted' } });

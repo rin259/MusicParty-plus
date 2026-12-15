@@ -19,7 +19,7 @@
     <!-- Keep the same media element/context across room switches, and capture
          the landing-page join gesture before its asynchronous room request. -->
     <AudioEngine />
-    <AccountPanel />
+    <AccountPanel ref="accountPanel" />
     <AboutPage :open="showAbout" :in-room="roomStore.entered" @close="showAbout = false" @tutorial="replayFromGuide" @closed="onGuideClosed" />
     <RoomLanding v-if="!roomStore.entered" ref="landing" @open-about="showAbout = true" />
 
@@ -117,6 +117,7 @@ const roomStore = useRoomStore();
 const appearanceStore = useAppearanceStore();
 const wallpaper = useWallpaperStore();
 const account = useAccountStore();
+const accountPanel = ref(null);
 useEventListener(document, 'click', acknowledgeAction, { capture: true });
 const refreshAccount = () => account.refresh().catch(() => {});
 onMounted(refreshAccount);
@@ -184,7 +185,7 @@ watch(
 );
 
 const closeOverlay = () => {
-  if (account.opened) { account.close(); return true; }
+  if (account.opened) { accountPanel.value?.backOrClose(); return true; }
   if (showAbout.value) { showAbout.value = false; return true; }
   if (appearanceStore.isOpen) { appearanceStore.cancel(); return true; }
   if (showRoomSwitcher.value) { showRoomSwitcher.value = false; return true; }
