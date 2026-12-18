@@ -37,7 +37,7 @@ const adminStore = useAdminStore();
 const appearanceStore = useAppearanceStore();
 const { success } = useToast();
 const wallpaper = useWallpaperStore();
-const { isBedside, exitFullscreen, width } = useBedsideMode();
+const { isBedside, isLandscape, exitFullscreen, width } = useBedsideMode();
 const showLite = computed(() => uiStore.isLiteMode && !wallpaper.active);
 const layout = ref(null);
 const more = ref(null);
@@ -54,6 +54,9 @@ const offsets = computed(() => Object.fromEntries(WALLPAPER_EDGES.map(edge => [
 ])));
 const menuOpen = ref(false);
 const edgeHidden = edge => wallpaper.active && ((!shown[edge] && !(edge === 'top' && menuOpen.value)) || (edge === 'bottom' && isBedside.value));
+const portraitSideBlur = computed(() =>
+  wallpaper.active && !isLandscape.value && width.value < 1280 && (shown.left || shown.right)
+);
 
 const mode = computed(() => wallpaper.active ? 'wallpaper' : showLite.value ? 'lite' : 'standard');
 const modes = [
@@ -382,6 +385,12 @@ const handleSearchClick = () => {
         <slot></slot>
       </main>
 
+      <div
+          aria-hidden="true"
+          class="wallpaper-stage-scrim"
+          :class="{ 'is-active': portraitSideBlur }"
+      ></div>
+
       <aside ref="rightPanel" data-wallpaper-edge="right" aria-label="播放队列" :class="{ 'wallpaper-edge-hidden': edgeHidden('right') }" :inert="edgeHidden('right')" class="w-80 bg-surface-1 border-l border-medical-200 hidden xl:block overflow-hidden">
         <QueueList />
       </aside>
@@ -580,6 +589,31 @@ const handleSearchClick = () => {
 .wallpaper-layout [data-wallpaper-edge="right"] :deep(.queue-list-heading::after) {
   inset: var(--wallpaper-fill-top) var(--wallpaper-fill-right) -1px 0;
   border-bottom: inherit;
+}
+.wallpaper-stage-scrim {
+  position: absolute;
+  inset: 0;
+  z-index: 45;
+  pointer-events: none;
+  visibility: hidden;
+  opacity: 0;
+  background: rgb(var(--scrim) / .24);
+  -webkit-backdrop-filter: blur(0px);
+  backdrop-filter: blur(0px);
+  transition: opacity 220ms var(--mp-blend),
+    backdrop-filter 220ms var(--mp-blend),
+    -webkit-backdrop-filter 220ms var(--mp-blend),
+    visibility 0s linear 220ms;
+}
+.wallpaper-stage-scrim.is-active {
+  visibility: visible;
+  opacity: 1;
+  -webkit-backdrop-filter: blur(8px);
+  backdrop-filter: blur(8px);
+  transition: opacity 220ms var(--mp-settle),
+    backdrop-filter 220ms var(--mp-settle),
+    -webkit-backdrop-filter 220ms var(--mp-settle),
+    visibility 0s;
 }
 .wallpaper-layout .wallpaper-edge-hidden {
   visibility: hidden;
