@@ -37,7 +37,7 @@ const adminStore = useAdminStore();
 const appearanceStore = useAppearanceStore();
 const { success } = useToast();
 const wallpaper = useWallpaperStore();
-const { isBedside, exitFullscreen, width } = useBedsideMode();
+const { isBedside, isLandscape, isMobileDevice, exitFullscreen, width } = useBedsideMode();
 const showLite = computed(() => uiStore.isLiteMode && !wallpaper.active);
 const layout = ref(null);
 const more = ref(null);
@@ -45,15 +45,40 @@ const invitePanel = ref(null);
 const panels = { top: ref(null), right: ref(null), bottom: ref(null), left: ref(null) };
 const { top: topPanel, right: rightPanel, bottom: bottomPanel, left: leftPanel } = panels;
 const disabledWallpaperEdges = computed(() => (isBedside.value ? ['bottom'] : []));
-const { shown, handlePointer, leave, focusOut } = useWallpaperEdges(wallpaper, layout, panels, {
-  disabledEdges: disabledWallpaperEdges
+const isPortrait = computed(() => !isLandscape.value);
+const menuOpen = ref(false);
+const mobileUserOpen = ref(false);
+const mobileQueueOpen = computed({
+  get: () => uiStore.mobileQueueOpen,
+  set: v => { uiStore.mobileQueueOpen = v; },
+});
+watch([showLite, width], ([lite, viewportWidth]) => {
+  if (lite || viewportWidth >= 1280) {
+    mobileQueueOpen.value = mobileUserOpen.value = false;
+  }
+});
+const wallpaperSuspended = computed(() => Boolean(
+  mobileQueueOpen.value
+  || mobileUserOpen.value
+  || appearanceStore.isOpen
+  || account.opened
+  || userStore.showNameModal
+  || adminStore.showAuthModal
+  || adminStore.showDashboard
+));
+const { shown, settling, handlePointerDown, handlePointerMove, handleClickCapture, leave, focusOut, hideAllNow } = useWallpaperEdges(wallpaper, layout, panels, {
+  disabledEdges: disabledWallpaperEdges,
+  isPortrait,
+  isMobileUa: isMobileDevice,
+  pauseAutoLeave: menuOpen,
+  suspended: wallpaperSuspended
 });
 const offsets = computed(() => Object.fromEntries(WALLPAPER_EDGES.map(edge => [
   '--wallpaper-' + edge,
   `min(${wallpaper.settings.deadZone.edges[edge]}px, ${edge === 'top' || edge === 'bottom' ? '25dvh' : '25vw'})`
 ])));
-const menuOpen = ref(false);
 const edgeHidden = edge => wallpaper.active && ((!shown[edge] && !(edge === 'top' && menuOpen.value)) || (edge === 'bottom' && isBedside.value));
+const edgeSettling = edge => wallpaper.active && settling[edge];
 
 const mode = computed(() => wallpaper.active ? 'wallpaper' : showLite.value ? 'lite' : 'standard');
 const modes = [
@@ -91,7 +116,10 @@ watch([() => roomStore.roomId, () => adminStore.showDashboard], async ([id, dash
   }
 }, { immediate: true });
 
-const switchRoom = () => emit('switch-room');
+const switchRoom = () => {
+  if (wallpaper.active) hideAllNow();
+  emit('switch-room');
+};
 
 const inviteLink = computed(() => `${window.location.origin}${window.location.pathname}?room=${roomStore.roomId}`);
 
@@ -120,21 +148,15 @@ const closeChat = () => {
   if (chatStore.isOpen) chatStore.toggleChat();
 };
 
+const toggleChat = () => {
+  chatStore.toggleChat();
+  if (chatStore.isOpen && wallpaper.active && (width.value < 768 || isMobileDevice.value)) {
+    hideAllNow();
+  }
+};
+
 onMounted(() => {
   uiStore.fetchConfig();
-});
-
-
-const mobileUserOpen = ref(false);
-watch([showLite, width], ([lite, viewportWidth]) => {
-  if (lite || viewportWidth >= 1280) {
-    mobileQueueOpen.value = mobileUserOpen.value = false;
-  }
-});
-
-const mobileQueueOpen = computed({
-  get: () => uiStore.mobileQueueOpen,
-  set: v => { uiStore.mobileQueueOpen = v; },
 });
 
 const toggleMobileQueue = () => {
@@ -187,8 +209,14 @@ watch(() => wallpaper.active, () => {
 });
 
 const handleSearchClick = () => {
+  if (wallpaper.active) hideAllNow();
   emit('search');
-}
+};
+
+const openAbout = () => {
+  if (wallpaper.active) hideAllNow();
+  emit('open-about');
+};
 
 </script>
 
@@ -200,8 +228,9 @@ const handleSearchClick = () => {
       :class="{ 'wallpaper-layout': wallpaper.active }"
       :style="wallpaper.active ? offsets : undefined"
       tabindex="-1"
-      @pointermove="event => event.pointerType !== 'touch' && handlePointer(event)"
-      @pointerdown.capture="event => event.pointerType === 'touch' && handlePointer(event)"
+      @pointermove="handlePointerMove"
+      @pointerdown.capture="handlePointerDown"
+      @click.capture="handleClickCapture"
       @pointerleave="leave"
       @focusout="focusOut"
   >
@@ -211,8 +240,8 @@ const handleSearchClick = () => {
         v-if="!showLite"
         ref="topPanel"
         data-wallpaper-edge="top"
-        :class="{ 'wallpaper-edge-hidden': edgeHidden('top') }"
-        :inert="edgeHidden('top')"
+        :class="{ 'wallpaper-edge-hidden': edgeHidden('top'), 'wallpaper-edge-settling': edgeSettling('top') }"
+        :inert="edgeHidden('top') || edgeSettling('top')"
         class="min-h-[4.25rem] pt-[0.375rem] pb-[0.375rem] bg-surface-1 border-b border-medical-200 flex justify-between items-center gap-3 px-3 md:px-6 flex-shrink-0 relative z-50">
       <div class="room-header-identity flex min-w-0 items-center gap-2">
         <div class="mp-mark w-2.5 h-2.5 md:w-3 md:h-3 bg-accent flex-shrink-0"></div>
@@ -270,7 +299,7 @@ const handleSearchClick = () => {
         <button
             id="tutorial-chat-mobile"
             type="button"
-            @click="chatStore.toggleChat"
+            @click="toggleChat"
             :aria-expanded="chatStore.isOpen"
             class="toolbar-icon relative flex border-medical-200 bg-medical-50"
             :class="[wallpaper.active ? '' : 'md:hidden', chatStore.unreadCount > 0 ? 'border-accent text-accent-text' : 'text-medical-600']"
@@ -344,7 +373,7 @@ const handleSearchClick = () => {
         </section>
         <section class="navigation-group" aria-label="设置与帮助">
           <button type="button" class="navigation-row" aria-haspopup="dialog" @click="choose(appearanceStore.open)"><Palette class="h-4 w-4" aria-hidden="true" />外观</button>
-          <button type="button" class="navigation-row" aria-haspopup="dialog" @click="choose(() => emit('open-about'))"><CircleHelp class="h-4 w-4" aria-hidden="true" />使用说明</button>
+          <button type="button" class="navigation-row" aria-haspopup="dialog" @click="choose(openAbout)"><CircleHelp class="h-4 w-4" aria-hidden="true" />使用说明</button>
         </section>
       </template>
     </NavigationPanel>
@@ -372,7 +401,7 @@ const handleSearchClick = () => {
 
     <!-- 2. 主体内容区 -->
     <div v-if="!showLite" class="flex min-h-0 flex-1 overflow-hidden relative">
-      <aside ref="leftPanel" data-wallpaper-edge="left" aria-label="在线用户" :class="{ 'wallpaper-edge-hidden': edgeHidden('left') }" :inert="edgeHidden('left')" class="w-64 bg-medical-50 border-r border-medical-200 hidden xl:block">
+      <aside ref="leftPanel" data-wallpaper-edge="left" aria-label="在线用户" :class="{ 'wallpaper-edge-hidden': edgeHidden('left'), 'wallpaper-edge-settling': edgeSettling('left') }" :inert="edgeHidden('left') || edgeSettling('left')" class="w-64 bg-medical-50 border-r border-medical-200 hidden xl:block">
         <div class="h-full overflow-y-auto">
           <UserList />
         </div>
@@ -382,7 +411,7 @@ const handleSearchClick = () => {
         <slot></slot>
       </main>
 
-      <aside ref="rightPanel" data-wallpaper-edge="right" aria-label="播放队列" :class="{ 'wallpaper-edge-hidden': edgeHidden('right') }" :inert="edgeHidden('right')" class="w-80 bg-surface-1 border-l border-medical-200 hidden xl:block overflow-hidden">
+      <aside ref="rightPanel" data-wallpaper-edge="right" aria-label="播放队列" :class="{ 'wallpaper-edge-hidden': edgeHidden('right'), 'wallpaper-edge-settling': edgeSettling('right') }" :inert="edgeHidden('right') || edgeSettling('right')" class="w-80 bg-surface-1 border-l border-medical-200 hidden xl:block overflow-hidden">
         <QueueList />
       </aside>
 
@@ -490,7 +519,7 @@ const handleSearchClick = () => {
       </div>
     </div>
 
-    <div v-if="!showLite" ref="bottomPanel" data-wallpaper-edge="bottom" :class="{ 'wallpaper-edge-hidden': edgeHidden('bottom') }" :inert="edgeHidden('bottom')" class="shrink-0">
+    <div v-if="!showLite" ref="bottomPanel" data-wallpaper-edge="bottom" :class="{ 'wallpaper-edge-hidden': edgeHidden('bottom'), 'wallpaper-edge-settling': edgeSettling('bottom') }" :inert="edgeHidden('bottom') || edgeSettling('bottom')" class="shrink-0">
       <slot name="player"></slot>
     </div>
   </div>
@@ -580,6 +609,9 @@ const handleSearchClick = () => {
 .wallpaper-layout [data-wallpaper-edge="right"] :deep(.queue-list-heading::after) {
   inset: var(--wallpaper-fill-top) var(--wallpaper-fill-right) -1px 0;
   border-bottom: inherit;
+}
+.wallpaper-layout .wallpaper-edge-settling {
+  pointer-events: none;
 }
 .wallpaper-layout .wallpaper-edge-hidden {
   visibility: hidden;
