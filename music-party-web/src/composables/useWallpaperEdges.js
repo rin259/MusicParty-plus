@@ -24,7 +24,13 @@ export function useWallpaperEdges(wallpaper, layout, panels, options = {}) {
     let lastTouchAt = -Infinity;
     let lastPenUpAt = -Infinity;
     let idleLeaveTimer = null;
-    let clickSuppression = { pointerId: null, until: 0 };
+    let suppressedGesture = {
+        active: false,
+        pointerId: null,
+        pointerType: null,
+        released: false,
+        until: 0
+    };
 
     const ignoreSelector = options.ignoreSelector ?? '[data-bedside-interactive]';
     const dialogSelector = options.dialogSelector ?? 'dialog[open]';
@@ -34,6 +40,9 @@ export function useWallpaperEdges(wallpaper, layout, panels, options = {}) {
     const windowTarget = options.windowTarget !== undefined
         ? options.windowTarget
         : (typeof window !== 'undefined' ? window : null);
+    const docTarget = options.document !== undefined
+        ? options.document
+        : (typeof document !== 'undefined' ? document : null);
 
     function getDisabledSet() {
         const raw = unref(options.disabledEdges);
@@ -65,6 +74,19 @@ export function useWallpaperEdges(wallpaper, layout, panels, options = {}) {
 
     function hasOpenDialog() {
         return Boolean(unref(options.pauseAutoLeave) || layout.value?.querySelector?.(dialogSelector));
+    }
+
+    function hasExternalModal() {
+        if (!docTarget?.querySelectorAll) return false;
+        const nodes = docTarget.querySelectorAll('dialog[open], [aria-modal="true"]');
+        for (const node of nodes) {
+            if (!layout.value?.contains?.(node)) return true;
+        }
+        return false;
+    }
+
+    function isSuspended() {
+        return Boolean(unref(options.suspended)) || hasExternalModal();
     }
 
     function hasPinnedFocus(edge) {
@@ -99,12 +121,35 @@ export function useWallpaperEdges(wallpaper, layout, panels, options = {}) {
         }
     }
 
-    function armClickSuppression(pointerId, durationMs = 1500) {
-        clickSuppression = { pointerId: pointerId ?? null, until: now() + durationMs };
+    function clearGestureSuppression() {
+        suppressedGesture = {
+            active: false,
+            pointerId: null,
+            pointerType: null,
+            released: false,
+            until: 0
+        };
     }
 
-    function clearClickSuppression() {
-        clickSuppression = { pointerId: null, until: 0 };
+    function consumeGesture(event, durationMs = 1500) {
+        event?.preventDefault?.();
+        event?.stopPropagation?.();
+        suppressedGesture = {
+            active: true,
+            pointerId: event?.pointerId ?? null,
+            pointerType: event?.pointerType ?? null,
+            released: false,
+            until: now() + durationMs
+        };
+    }
+
+    function isSuppressedActive() {
+        if (!suppressedGesture.active) return false;
+        if (now() > suppressedGesture.until) {
+            clearGestureSuppression();
+            return false;
+        }
+        return true;
     }
 
     function show(edge) {
@@ -145,12 +190,12 @@ export function useWallpaperEdges(wallpaper, layout, panels, options = {}) {
 
     function scheduleIdleLeave() {
         clearIdleLeave();
-        if (!wallpaper.active || !directMode) return;
+        if (!wallpaper.active || !directMode || isSuspended()) return;
         if (hasOpenDialog() || activePointerIds.size > 0) return;
         if (openEdges().length === 0) return;
         idleLeaveTimer = schedule(() => {
             idleLeaveTimer = null;
-            if (!wallpaper.active || !directMode) return;
+            if (!wallpaper.active || !directMode || isSuspended()) return;
             if (hasOpenDialog() || activePointerIds.size > 0) return;
             hovered.clear();
             WALLPAPER_EDGES.forEach(hideLater);
@@ -186,17 +231,18 @@ export function useWallpaperEdges(wallpaper, layout, panels, options = {}) {
         }, delay));
     }
 
-    function revealDirect(edge, pointerId) {
+    function revealDirect(edge, event) {
+        const pointerId = event?.pointerId ?? null;
         const settleMs = unref(options.isMobileUa) ? MOBILE_UA_REVEAL_SETTLE_MS : REVEAL_SETTLE_MS;
         const timestamp = now();
         show(edge);
         settling[edge] = true;
         settleState.set(edge, {
-            pointerId: pointerId ?? null,
+            pointerId,
             unlockAt: timestamp + settleMs,
             pointerReleased: pointerId == null
         });
-        armClickSuppression(pointerId, 1500);
+        consumeGesture(event, 1500);
         scheduleSettleCheck(edge);
     }
 
@@ -234,7 +280,7 @@ export function useWallpaperEdges(wallpaper, layout, panels, options = {}) {
     }
 
     function handlePointerMove(event) {
-        if (!wallpaper.active || !layout.value) return;
+        if (!wallpaper.active || !layout.value || isSuspended()) return;
         if (event.isPrimary === false) return;
 
         if (event.pointerType === 'touch') {
@@ -261,6 +307,9 @@ export function useWallpaperEdges(wallpaper, layout, panels, options = {}) {
             directMode = false;
             clearIdleLeave();
         } else {
+            if (event.pointerType === 'mouse' && event.buttons) {
+                return;
+            }
             directMode = false;
             penHoverActive = false;
             clearIdleLeave();
@@ -317,7 +366,15 @@ export function useWallpaperEdges(wallpaper, layout, panels, options = {}) {
 
         if (isTouch) {
             lastTouchAt = now();
-        } else if (isMouse && now() - lastTouchAt < SYNTHETIC_MOUSE_IGNORE_MS) {
+        }
+
+        if (isSuspended()) return;
+
+        if (isMouse && now() - lastTouchAt < SYNTHETIC_MOUSE_IGNORE_MS) {
+            if (isSuppressedActive()) {
+                event.preventDefault?.();
+                event.stopPropagation?.();
+            }
             return;
         }
 
@@ -325,7 +382,8 @@ export function useWallpaperEdges(wallpaper, layout, panels, options = {}) {
             activePointerIds.add(event.pointerId);
         }
 
-        if (isInsideOpenDialog(event.target)) {
+        if (isInsideOpenDialog(event.target) || hasOpenDialog()) {
+            clearGestureSuppression();
             if (isTouch || isPen) clearIdleLeave();
             return;
         }
@@ -339,23 +397,26 @@ export function useWallpaperEdges(wallpaper, layout, panels, options = {}) {
 
         if ((isTouch || isPen) && findSettlingEdgeAtPoint(event.clientX, event.clientY, disabled)) {
             directMode = true;
-            armClickSuppression(event.pointerId, 300);
+            consumeGesture(event, 300);
             clearIdleLeave();
             return;
         }
 
         if (isMouse || (isPen && penHoverActive)) {
             if (targetPanel && !disabled.has(targetPanel)) {
-                clearClickSuppression();
+                clearGestureSuppression();
                 return;
             }
             if (portrait && currentlyOpen.length > 0) {
                 for (const edge of currentlyOpen) hideNow(edge);
                 hovered.clear();
-                if (isPen) armClickSuppression(event.pointerId, 1500);
+                consumeGesture(event, 1500);
                 return;
             }
-            if (isMouse) return;
+            if (isMouse) {
+                clearGestureSuppression();
+                return;
+            }
         }
 
         directMode = true;
@@ -364,7 +425,7 @@ export function useWallpaperEdges(wallpaper, layout, panels, options = {}) {
 
         // Case 1: Tapping inside an already-open & settled panel -> normal interaction, no competing edges.
         if (targetPanel && !disabled.has(targetPanel)) {
-            clearClickSuppression();
+            clearGestureSuppression();
             hovered.clear();
             hovered.add(targetPanel);
             show(targetPanel);
@@ -376,7 +437,7 @@ export function useWallpaperEdges(wallpaper, layout, panels, options = {}) {
             if (portrait) {
                 for (const edge of currentlyOpen) hideNow(edge);
                 hovered.clear();
-                armClickSuppression(event.pointerId, 1500);
+                consumeGesture(event, 1500);
                 return;
             }
 
@@ -395,16 +456,17 @@ export function useWallpaperEdges(wallpaper, layout, panels, options = {}) {
             if (winner && !currentlyOpen.includes(winner)) {
                 hovered.clear();
                 hovered.add(winner);
-                revealDirect(winner, event.pointerId);
+                revealDirect(winner, event);
             } else {
                 hovered.clear();
-                armClickSuppression(event.pointerId, 1500);
+                consumeGesture(event, 1500);
             }
             return;
         }
 
         // Case 3: No panel currently open.
         if (isInteractiveIgnored(event.target)) {
+            clearGestureSuppression();
             return;
         }
 
@@ -417,16 +479,53 @@ export function useWallpaperEdges(wallpaper, layout, panels, options = {}) {
         if (winner) {
             hovered.clear();
             hovered.add(winner);
-            revealDirect(winner, event.pointerId);
+            revealDirect(winner, event);
+        } else {
+            clearGestureSuppression();
         }
     }
 
-    function handleClickCapture(event) {
-        if (!wallpaper.active) return;
-        if (now() > clickSuppression.until) return;
+    function handleTouchStartCapture(event) {
+        if (!wallpaper.active || isSuspended()) return;
+        if (!isSuppressedActive()) return;
+        if (suppressedGesture.pointerType !== 'touch' || suppressedGesture.released) return;
         if (isInsideOpenDialog(event.target)) return;
-        event.preventDefault();
-        event.stopPropagation();
+        event.preventDefault?.();
+        event.stopPropagation?.();
+    }
+
+    function handleTouchFollowupCapture(event) {
+        if (!wallpaper.active || isSuspended()) return;
+        if (!isSuppressedActive()) return;
+        if (suppressedGesture.pointerType !== 'touch') return;
+        if (isInsideOpenDialog(event.target)) return;
+        event.preventDefault?.();
+        event.stopPropagation?.();
+    }
+
+    function handlePointerFollowupCapture(event) {
+        if (!wallpaper.active || isSuspended()) return;
+        if (!isSuppressedActive()) return;
+        if (suppressedGesture.pointerId === null || event.pointerId !== suppressedGesture.pointerId) return;
+        if (isInsideOpenDialog(event.target)) return;
+        event.preventDefault?.();
+        event.stopPropagation?.();
+    }
+
+    function handleMouseDownCapture(event) {
+        if (!wallpaper.active || isSuspended()) return;
+        if (!isSuppressedActive()) return;
+        if (isInsideOpenDialog(event.target)) return;
+        event.preventDefault?.();
+        event.stopPropagation?.();
+    }
+
+    function handleClickCapture(event) {
+        if (!wallpaper.active || isSuspended()) return;
+        if (!isSuppressedActive()) return;
+        if (isInsideOpenDialog(event.target)) return;
+        event.preventDefault?.();
+        event.stopPropagation?.();
     }
 
     function leave(event) {
@@ -440,7 +539,7 @@ export function useWallpaperEdges(wallpaper, layout, panels, options = {}) {
 
     function focusOut() {
         queueMicrotask(() => {
-            if (!wallpaper.active) return;
+            if (!wallpaper.active || isSuspended()) return;
             if (directMode) {
                 scheduleIdleLeave();
                 return;
@@ -467,24 +566,26 @@ export function useWallpaperEdges(wallpaper, layout, panels, options = {}) {
             }
         }
 
-        if (clickSuppression.pointerId === event.pointerId) {
-            clickSuppression.until = now() + POST_UP_CLICK_GUARD_MS;
+        if (suppressedGesture.active && suppressedGesture.pointerId === (event.pointerId ?? null)) {
+            suppressedGesture.released = true;
+            suppressedGesture.until = now() + POST_UP_CLICK_GUARD_MS;
         }
 
-        if (directMode && openEdges().length > 0 && activePointerIds.size === 0) {
+        if (directMode && openEdges().length > 0 && activePointerIds.size === 0 && !isSuspended()) {
             scheduleIdleLeave();
         }
     }
 
     function onWindowBlur() {
         activePointerIds.clear();
-        if (directMode && openEdges().length > 0) {
+        clearGestureSuppression();
+        if (directMode && openEdges().length > 0 && !isSuspended()) {
             scheduleIdleLeave();
         }
     }
 
     function onLayoutActivity(event) {
-        if (!wallpaper.active || !directMode) return;
+        if (!wallpaper.active || !directMode || isSuspended()) return;
         if (panelContaining(event.target)) {
             scheduleIdleLeave();
         }
@@ -496,7 +597,7 @@ export function useWallpaperEdges(wallpaper, layout, panels, options = {}) {
         directMode = false;
         penHoverActive = false;
         clearIdleLeave();
-        clearClickSuppression();
+        clearGestureSuppression();
         for (const edge of WALLPAPER_EDGES) {
             cancel(edge);
             clearSettling(edge);
@@ -510,15 +611,31 @@ export function useWallpaperEdges(wallpaper, layout, panels, options = {}) {
         windowTarget.addEventListener('blur', onWindowBlur);
     }
 
-    watch(layout, (el, _, onCleanup) => {
+    watch([layout, () => Boolean(wallpaper.active)], ([el, active], _, onCleanup) => {
         if (!el?.addEventListener) return;
         el.addEventListener('scroll', onLayoutActivity, { capture: true, passive: true });
         el.addEventListener('input', onLayoutActivity, { capture: true, passive: true });
         el.addEventListener('keydown', onLayoutActivity, { capture: true, passive: true });
+        if (active) {
+            el.addEventListener('touchstart', handleTouchStartCapture, { capture: true, passive: false });
+            el.addEventListener('touchmove', handleTouchFollowupCapture, { capture: true, passive: false });
+            el.addEventListener('touchend', handleTouchFollowupCapture, { capture: true, passive: false });
+            el.addEventListener('mousedown', handleMouseDownCapture, { capture: true });
+            el.addEventListener('pointermove', handlePointerFollowupCapture, { capture: true });
+            el.addEventListener('pointerup', handlePointerFollowupCapture, { capture: true });
+        }
         onCleanup(() => {
             el.removeEventListener('scroll', onLayoutActivity, { capture: true });
             el.removeEventListener('input', onLayoutActivity, { capture: true });
             el.removeEventListener('keydown', onLayoutActivity, { capture: true });
+            if (active) {
+                el.removeEventListener('touchstart', handleTouchStartCapture, { capture: true });
+                el.removeEventListener('touchmove', handleTouchFollowupCapture, { capture: true });
+                el.removeEventListener('touchend', handleTouchFollowupCapture, { capture: true });
+                el.removeEventListener('mousedown', handleMouseDownCapture, { capture: true });
+                el.removeEventListener('pointermove', handlePointerFollowupCapture, { capture: true });
+                el.removeEventListener('pointerup', handlePointerFollowupCapture, { capture: true });
+            }
         });
     }, { immediate: true });
 
@@ -530,6 +647,16 @@ export function useWallpaperEdges(wallpaper, layout, panels, options = {}) {
                 hideNow(edge);
             }
         });
+    }
+
+    if (options.suspended) {
+        watch(() => Boolean(unref(options.suspended)), (suspended) => {
+            if (suspended) {
+                activePointerIds.clear();
+                clearGestureSuppression();
+                hideAllNow();
+            }
+        }, { flush: 'sync' });
     }
 
     if (options.pauseAutoLeave) {

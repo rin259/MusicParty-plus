@@ -47,11 +47,31 @@ const { top: topPanel, right: rightPanel, bottom: bottomPanel, left: leftPanel }
 const disabledWallpaperEdges = computed(() => (isBedside.value ? ['bottom'] : []));
 const isPortrait = computed(() => !isLandscape.value);
 const menuOpen = ref(false);
+const mobileUserOpen = ref(false);
+const mobileQueueOpen = computed({
+  get: () => uiStore.mobileQueueOpen,
+  set: v => { uiStore.mobileQueueOpen = v; },
+});
+watch([showLite, width], ([lite, viewportWidth]) => {
+  if (lite || viewportWidth >= 1280) {
+    mobileQueueOpen.value = mobileUserOpen.value = false;
+  }
+});
+const wallpaperSuspended = computed(() => Boolean(
+  mobileQueueOpen.value
+  || mobileUserOpen.value
+  || appearanceStore.isOpen
+  || account.opened
+  || userStore.showNameModal
+  || adminStore.showAuthModal
+  || adminStore.showDashboard
+));
 const { shown, settling, handlePointerDown, handlePointerMove, handleClickCapture, leave, focusOut, hideAllNow } = useWallpaperEdges(wallpaper, layout, panels, {
   disabledEdges: disabledWallpaperEdges,
   isPortrait,
   isMobileUa: isMobileDevice,
-  pauseAutoLeave: menuOpen
+  pauseAutoLeave: menuOpen,
+  suspended: wallpaperSuspended
 });
 const offsets = computed(() => Object.fromEntries(WALLPAPER_EDGES.map(edge => [
   '--wallpaper-' + edge,
@@ -59,9 +79,6 @@ const offsets = computed(() => Object.fromEntries(WALLPAPER_EDGES.map(edge => [
 ])));
 const edgeHidden = edge => wallpaper.active && ((!shown[edge] && !(edge === 'top' && menuOpen.value)) || (edge === 'bottom' && isBedside.value));
 const edgeSettling = edge => wallpaper.active && settling[edge];
-const portraitSideBlur = computed(() =>
-  wallpaper.active && isPortrait.value && width.value < 1280 && (shown.left || shown.right)
-);
 
 const mode = computed(() => wallpaper.active ? 'wallpaper' : showLite.value ? 'lite' : 'standard');
 const modes = [
@@ -99,7 +116,10 @@ watch([() => roomStore.roomId, () => adminStore.showDashboard], async ([id, dash
   }
 }, { immediate: true });
 
-const switchRoom = () => emit('switch-room');
+const switchRoom = () => {
+  if (wallpaper.active) hideAllNow();
+  emit('switch-room');
+};
 
 const inviteLink = computed(() => `${window.location.origin}${window.location.pathname}?room=${roomStore.roomId}`);
 
@@ -128,21 +148,15 @@ const closeChat = () => {
   if (chatStore.isOpen) chatStore.toggleChat();
 };
 
+const toggleChat = () => {
+  chatStore.toggleChat();
+  if (chatStore.isOpen && wallpaper.active && (width.value < 768 || isMobileDevice.value)) {
+    hideAllNow();
+  }
+};
+
 onMounted(() => {
   uiStore.fetchConfig();
-});
-
-
-const mobileUserOpen = ref(false);
-watch([showLite, width], ([lite, viewportWidth]) => {
-  if (lite || viewportWidth >= 1280) {
-    mobileQueueOpen.value = mobileUserOpen.value = false;
-  }
-});
-
-const mobileQueueOpen = computed({
-  get: () => uiStore.mobileQueueOpen,
-  set: v => { uiStore.mobileQueueOpen = v; },
 });
 
 const toggleMobileQueue = () => {
@@ -183,9 +197,6 @@ defineExpose({ closeNavigation });
 
 watch([menuOpen, mobileQueueOpen, mobileUserOpen], ([menu, queue, users]) => {
   uiStore.mobileOverlayOpen = !!(menu || queue || users);
-  if ((queue || users) && wallpaper.active) {
-    hideAllNow();
-  }
 });
 
 onUnmounted(() => {
@@ -198,8 +209,14 @@ watch(() => wallpaper.active, () => {
 });
 
 const handleSearchClick = () => {
+  if (wallpaper.active) hideAllNow();
   emit('search');
-}
+};
+
+const openAbout = () => {
+  if (wallpaper.active) hideAllNow();
+  emit('open-about');
+};
 
 </script>
 
@@ -282,7 +299,7 @@ const handleSearchClick = () => {
         <button
             id="tutorial-chat-mobile"
             type="button"
-            @click="chatStore.toggleChat"
+            @click="toggleChat"
             :aria-expanded="chatStore.isOpen"
             class="toolbar-icon relative flex border-medical-200 bg-medical-50"
             :class="[wallpaper.active ? '' : 'md:hidden', chatStore.unreadCount > 0 ? 'border-accent text-accent-text' : 'text-medical-600']"
@@ -356,7 +373,7 @@ const handleSearchClick = () => {
         </section>
         <section class="navigation-group" aria-label="设置与帮助">
           <button type="button" class="navigation-row" aria-haspopup="dialog" @click="choose(appearanceStore.open)"><Palette class="h-4 w-4" aria-hidden="true" />外观</button>
-          <button type="button" class="navigation-row" aria-haspopup="dialog" @click="choose(() => emit('open-about'))"><CircleHelp class="h-4 w-4" aria-hidden="true" />使用说明</button>
+          <button type="button" class="navigation-row" aria-haspopup="dialog" @click="choose(openAbout)"><CircleHelp class="h-4 w-4" aria-hidden="true" />使用说明</button>
         </section>
       </template>
     </NavigationPanel>
@@ -393,12 +410,6 @@ const handleSearchClick = () => {
       <main class="stage-arrival flex-1 bg-medical-100/30 relative flex flex-col overflow-hidden z-10 min-w-0">
         <slot></slot>
       </main>
-
-      <div
-          aria-hidden="true"
-          class="wallpaper-stage-scrim"
-          :class="{ 'is-active': portraitSideBlur }"
-      ></div>
 
       <aside ref="rightPanel" data-wallpaper-edge="right" aria-label="播放队列" :class="{ 'wallpaper-edge-hidden': edgeHidden('right'), 'wallpaper-edge-settling': edgeSettling('right') }" :inert="edgeHidden('right') || edgeSettling('right')" class="w-80 bg-surface-1 border-l border-medical-200 hidden xl:block overflow-hidden">
         <QueueList />
@@ -598,31 +609,6 @@ const handleSearchClick = () => {
 .wallpaper-layout [data-wallpaper-edge="right"] :deep(.queue-list-heading::after) {
   inset: var(--wallpaper-fill-top) var(--wallpaper-fill-right) -1px 0;
   border-bottom: inherit;
-}
-.wallpaper-stage-scrim {
-  position: absolute;
-  inset: 0;
-  z-index: 45;
-  pointer-events: none;
-  visibility: hidden;
-  opacity: 0;
-  background: rgb(var(--scrim) / .24);
-  -webkit-backdrop-filter: blur(0px);
-  backdrop-filter: blur(0px);
-  transition: opacity 220ms var(--mp-blend),
-    backdrop-filter 220ms var(--mp-blend),
-    -webkit-backdrop-filter 220ms var(--mp-blend),
-    visibility 0s linear 220ms;
-}
-.wallpaper-stage-scrim.is-active {
-  visibility: visible;
-  opacity: 1;
-  -webkit-backdrop-filter: blur(8px);
-  backdrop-filter: blur(8px);
-  transition: opacity 220ms var(--mp-settle),
-    backdrop-filter 220ms var(--mp-settle),
-    -webkit-backdrop-filter 220ms var(--mp-settle),
-    visibility 0s;
 }
 .wallpaper-layout .wallpaper-edge-settling {
   pointer-events: none;

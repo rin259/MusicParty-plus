@@ -76,37 +76,6 @@ defineExpose({ open, close });
 .navigation-content :deep(.navigation-row) { display: flex; align-items: center; gap: .65rem; width: 100%; min-height: 2.75rem; padding: 0 .5rem; text-align: left; font-size: .875rem; }
 .navigation-content :deep(.navigation-row:hover), .navigation-content :deep(.navigation-row:focus-visible) { background: rgb(var(--medical-100)); color: rgb(var(--accent-text)); }
 @keyframes navigation-in { from { opacity: .4; transform: translateX(24px); } }
-@keyframes navigation-backdrop-in {
-  from {
-    opacity: 0;
-    -webkit-backdrop-filter: blur(0px);
-    backdrop-filter: blur(0px);
-  }
-}
-@media (max-width: 1279px) and (orientation: portrait) {
-  .navigation-panel::backdrop {
-    background: rgb(var(--scrim) / .38);
-    -webkit-backdrop-filter: blur(8px);
-    backdrop-filter: blur(8px);
-  }
-  .navigation-panel[open]::backdrop {
-    animation: navigation-backdrop-in 220ms var(--mp-settle);
-  }
-  @supports (transition-behavior: allow-discrete) and (overlay: auto) {
-    .navigation-panel::backdrop {
-      transition: opacity 180ms var(--mp-blend),
-        backdrop-filter 180ms var(--mp-blend),
-        -webkit-backdrop-filter 180ms var(--mp-blend),
-        display 180ms allow-discrete,
-        overlay 180ms allow-discrete;
-    }
-    .navigation-panel:not([open])::backdrop {
-      opacity: 0;
-      -webkit-backdrop-filter: blur(0px);
-      backdrop-filter: blur(0px);
-    }
-  }
-}
 @media (min-width: 1280px) {
   .navigation-panel {
     inset: var(--menu-top) max(var(--menu-right), var(--inset-right)) auto auto;
